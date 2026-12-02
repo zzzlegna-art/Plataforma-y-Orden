@@ -966,14 +966,49 @@ export const devolverGarantiasABodega = (
   // o no se modifica, evitando que un serial inválido deje el lote a medias.
   const preparados = ids.map((id) => {
     const warranty = findWarranty(db, id);
-    if (warranty.status !== "recibido") throw new DomainError("errors.invalidTransition");
-    if (garantiaSinImeiPendiente(warranty)) {
-      throw new DomainError("Registra el IMEI real antes de devolver el equipo a bodega.");
-    }
     const unit = warranty.unitId ? db.units.find((item) => item.id === warranty.unitId) : undefined;
-    if (warranty.unitId && !unit) throw new DomainError("errors.notFound");
-    if (unit && !["en_reparacion", "en_bodega", "liberado"].includes(unit.status)) {
-      throw new DomainError("errors.invalidTransition");
+    const caso = warranty.code + " · " + (unit?.serial ?? warranty.imeiManual ?? "sin IMEI");
+    const rechazar = (motivo: string): never => { throw new DomainError(caso + ": " + motivo); };
+    if (warranty.status !== "recibido") rechazar("la garantía ya no está en Recibidos.");
+    if (garantiaSinImeiPendiente(warranty)) {
+      rechazar("registra el IMEI real antes de devolver el equipo a bodega.");
+    }
+    if (warranty.unitId && !unit) rechazar("no se encontró la unidad vinculada.");
+    if (unit) {
+      const links = db.orderItemUnits.filter(row => row.unitId === unit.id);
+      // Nunca liberar reservas de un pedido activo.
+      if (links.some(row => {
+        const line = db.orderItems.find(item => item.id === row.orderItemId);
+        const order = line && db.orders.find(item => item.id === line.orderId);
+        return !order || order.status === "en_preparacion" || order.status === "preparado";
+      })) rechazar("el IMEI está reservado en un pedido activo o tiene un vínculo inválido.");
+      if (db.warranties.some(other => other.id !== warranty.id && isOpenWarranty(other.status) &&
+        (other.unitId === unit.id || other.replacementUnitId === unit.id ||
+          (other.imeiManual && isSameText(other.imeiManual, unit.serial))))) {
+        rechazar("el IMEI está vinculado a otra garantía abierta.");
+      }
+      if (unit.status === "vendido") {
+        // Caso histórico: solo una recepción documentada de ESTE expediente,
+        // sin salidas posteriores y con su pedido original despachado,
+        // acredita el retorno de una unidad que conserva el estado vendido.
+        const original = db.orders.find(order => order.id === warranty.orderId);
+        const ultimo = db.movements.filter(m => m.unitId === unit.id)
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+        const entradaVerificada = ultimo?.type === "garantia" &&
+          ultimo.referenceType === "garantia" && ultimo.referenceId === warranty.id &&
+          ultimo.productId === unit.productId && ultimo.quantity === 1;
+        const vinculosCorrectos = links.length > 0 && links.every(row =>
+          db.orderItems.some(line => line.id === row.orderItemId &&
+            line.orderId === original?.id && line.productId === unit.productId));
+        if (original?.status !== "despachado" || !entradaVerificada || !vinculosCorrectos ||
+          warranty.productId !== unit.productId || warranty.replacementUnitId ||
+          db.movements.some(m => m.unitId === unit.id && m.type === "salida" &&
+            Date.parse(m.createdAt) >= Date.parse(ultimo?.createdAt ?? ""))) {
+          rechazar("figura vendido y no se pudo verificar la recepción en esta garantía y su pedido original.");
+        }
+      } else if (!["en_reparacion", "en_bodega", "liberado"].includes(unit.status)) {
+        rechazar("estado de inventario incompatible: " + unit.status + ".");
+      }
     }
     let productId = unit?.productId ?? warranty.productId;
     if (!unit && warranty.imeiManual) {
