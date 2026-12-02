@@ -448,6 +448,42 @@ describe("entregarGarantia · cambio en una garantía previa: el equipo original
 });
 
 describe("devolverGarantiasABodega · cierre por lote desde Recibidos", () => {
+  const historicaRecibida = () => {
+    const db = dbCon({ status: "recibido", productId: "p1", orderId: "o1", customerId: "c1", resolucion: undefined }, { status: "vendido", condition: "nuevo" });
+    db.orders.push({ id: "o1", code: "PED-1", customerId: "c1", status: "despachado", orderDate: now, createdBy: "u1", createdAt: now, updatedAt: now });
+    db.orderItems.push({ id: "i1", orderId: "o1", productId: "p1", quantity: 1 });
+    db.orderItemUnits.push({ id: "link", orderItemId: "i1", unitId: "un1", createdAt: now });
+    db.movements.push({ id: "recibo", unitId: "un1", productId: "p1", type: "garantia", quantity: 1, referenceType: "garantia", referenceId: "w1", createdAt: now, createdBy: "u1" });
+    return db;
+  };
+  const inspeccion = { warrantyIds: ["w1"], inspeccionAptaVenta: true, observacionInspeccion: "Equipo devuelto y revisado físicamente." };
+  it("admite un vendido histórico cuya última entrada corresponde a la garantía recibida", () => {
+    const db = historicaRecibida();
+    expect(devolverGarantiasABodega(db, admin, inspeccion)).toBe(1);
+    expect(db.units[0].status).toBe("en_bodega");
+    expect(db.units[0].condition).toBe("seminuevo");
+    expect(db.orderItemUnits).toHaveLength(0);
+    expect(db.warranties[0].orderId).toBe("o1");
+    expect(db.warranties[0].status).toBe("devuelto");
+    expect(db.movements.filter(m => m.type === "devolucion")).toHaveLength(1);
+  });
+  it.each(["sin recepción", "pedido activo", "salida posterior", "otra garantía"] as const)("bloquea el caso %s sin alterar existencias", (caso) => {
+    const db = historicaRecibida();
+    if (caso === "sin recepción") db.movements = [];
+    if (caso === "pedido activo") db.orders[0].status = "en_preparacion";
+    if (caso === "salida posterior") db.movements.push({ ...db.movements[0], id: "salida", type: "salida", referenceType: "pedido", referenceId: "o1", createdAt: new Date(Date.parse(now) + 1000).toISOString() });
+    if (caso === "otra garantía") db.warranties.push(garantia({ id: "w2", status: "recibido" }));
+    expect(() => devolverGarantiasABodega(db, admin, inspeccion)).toThrow(/GAR-1/);
+    expect(db.units[0].status).toBe("vendido");
+    expect(db.warranties[0].status).toBe("recibido");
+    expect(db.orderItemUnits).toHaveLength(1);
+  });
+  it("conserva la inspección física obligatoria para los casos históricos", () => {
+    const db = historicaRecibida();
+    expect(() => devolverGarantiasABodega(db, admin, { ...inspeccion, inspeccionAptaVenta: false })).toThrow();
+    expect(db.units[0].status).toBe("vendido");
+  });
+
   it("devuelve garantías de cliente y de inventario a bodega como disponibles", () => {
     const db = emptyDb();
     db.units = [
