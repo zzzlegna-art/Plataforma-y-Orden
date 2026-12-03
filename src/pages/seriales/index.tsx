@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, Clock3, Database, Download, FileText, History, LockOpen, PencilLine, Printer, ShieldAlert, ShoppingCart, Smartphone, Tag, Undo2, UserRound } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock3, Database, Download, FileText, History, LockOpen, PencilLine, Printer, ShieldAlert, ShoppingCart, Smartphone, Tag, Undo2, UserRound } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { CodeLink, TextWithCodeLink } from "@/components/shared/code-link";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -16,6 +17,7 @@ import {
   WarrantyStatusBadge,
 } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -57,7 +59,7 @@ import type { Unit } from "@/lib/types";
 import { getArchivedImeiTrace, type ArchivedImeiTrace } from "@/lib/nexora-archived-imei-trace";
 import { ArchivedImeiHistoryPanel } from "./ArchivedImeiHistoryPanel";
 import { listSuppliers, type Supplier } from "@/lib/suppliers";
-import { MultisiteImeiHistory } from "./MultisiteImeiHistory";
+import { buildUnifiedImeiCsv, collectMultisiteEventsForExport } from "@/lib/nexora-imei-unified-csv";
 import "./seriales-premium.css";
 
 const exportarCsv = (serial: string, fechaIngreso: string, rows: ReturnType<typeof getUnitTimeline>) => {
@@ -74,6 +76,62 @@ const exportarCsv = (serial: string, fechaIngreso: string, rows: ReturnType<type
   link.download = `historial-${serial}.csv`;
   link.click();
   URL.revokeObjectURL(url);
+};
+
+/** Una única acción de exportación en la ficha; el registro inicial solo se
+ * consulta al solicitar la hoja de vida completa, sin ocupar espacio en pantalla. */
+const SerialExportMenu = ({ unit, timeline }: {
+  unit: Unit;
+  timeline: ReturnType<typeof getUnitTimeline>;
+}) => {
+  const { t } = useTranslation();
+  const [exporting, setExporting] = useState(false);
+
+  const exportarCompleta = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const multisite = await collectMultisiteEventsForExport(unit.id, unit.serial);
+      const csv = buildUnifiedImeiCsv({
+        serial: unit.serial, receivedAt: unit.receivedAt, legacy: timeline, multisite,
+      });
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      try {
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `hoja-de-vida-${unit.serial.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80) || "imei"}.csv`;
+        document.body.appendChild(anchor);
+        try { anchor.click(); } finally { anchor.remove(); }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch (reason: unknown) {
+      toast.error((reason instanceof Error ? reason.message : "No fue posible verificar la hoja de vida completa.") +
+        " No se descargó ningún archivo incompleto.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" disabled={exporting}>
+          <Download />
+          {exporting ? "Preparando CSV…" : t("serialHistory.export")}
+          <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => exportarCsv(unit.serial, unit.receivedAt, timeline)}>
+          Historial del equipo
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void exportarCompleta()}>
+          Hoja de vida completa
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 };
 
 /** Abre la bandeja operativa actual, no la ficha de detalle. */
@@ -481,14 +539,7 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                   <Printer />
                   {t("serialHistory.printLabel")}
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => exportarCsv(unit.serial, unit.receivedAt, timeline)}
-                >
-                  <Download />
-                  {t("serialHistory.export")}
-                </Button>
+                <SerialExportMenu key={unit.id} unit={unit} timeline={timeline} />
               </div>
             </div>
 
@@ -680,9 +731,6 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
               ) : null}
             </div>
           </section>
-
-          <MultisiteImeiHistory key={unit.id} unitId={unit.id} serial={unit.serial}
-            receivedAt={unit.receivedAt} legacyTimeline={timeline} />
 
           <section className="nx-trace-timeline-card rounded-lg border bg-card p-4 shadow-sm">
             <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold">
