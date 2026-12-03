@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CalendarDays, ChevronDown, Clock3, Database, Download, FileText, History, LockOpen, PencilLine, Printer, ShieldAlert, ShoppingCart, Smartphone, Tag, Undo2, UserRound } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock3, Database, Download, FileText, History, LockOpen, PencilLine, Printer, RefreshCw, ShieldAlert, ShoppingCart, Smartphone, Tag, Undo2, UserRound } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CodeLink, TextWithCodeLink } from "@/components/shared/code-link";
@@ -42,7 +42,7 @@ import {
   recuperarSerialDesvinculado,
   reportarNovedad,
 } from "@/lib/actions/units";
-import { formatCurrency, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { describeImeiOrderAssociation } from "@/lib/nexora-imei-order-state";
 import { findProductForReference } from "@/lib/product-reference";
 import { imprimirEtiquetas } from "@/lib/print-labels";
@@ -269,10 +269,12 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
     <div className="nx-serial-center nx-trace-history space-y-5 stagger">
       {!embedded ? <PageHeader title={t("serialHistory.title")} description={t("serialHistory.subtitle")} /> : null}
 
-      <section className="nx-trace-history-scanner space-y-2 rounded-lg border bg-card p-4 shadow-sm">
-        <div className="nx-trace-section-kicker">CONSULTA FORENSE / SERIAL O IMEI</div>
+      <section className="nx-history-search" aria-label="Consulta de serial o IMEI">
+        <div className="nx-history-search-heading">
+          <h2>Buscar equipo</h2>
+          {search ? <Button type="button" variant="ghost" size="sm" onClick={() => void refrescar()}><RefreshCw className="h-3.5 w-3.5" />Actualizar inventario</Button> : null}
+        </div>
         <SerialScanInput onScan={handleScan} />
-        {search ? <Button type="button" variant="outline" size="sm" onClick={() => void refrescar()}>Actualizar inventario</Button> : null}
       </section>
 
 {unit?.status === "vendido" && !order ? (
@@ -514,15 +516,13 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
 
       {unit ? (
         <>
-          <section className="nx-trace-identity-card rounded-lg border bg-card p-4 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <section className="nx-history-dossier" aria-label="Ficha del equipo">
+            <div className="nx-history-identity flex flex-wrap items-start justify-between gap-4">
               <div className="flex min-w-0 items-start gap-3">
                 <ProductThumbnail src={product?.imageUrl} alt={product?.name ?? "Referencia"} size="lg" />
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold">{product?.name ?? "—"}</p>
-                  <p className="font-tabular mt-1 text-sm text-muted-foreground">
-                    {unit.serial} · {product?.sku ?? ""}
-                  </p>
+                  <h2 className="nx-history-product-name break-words">{product?.name ?? "—"}</h2>
+                  <p className="nx-history-serial font-tabular mt-1 break-all">{unit.serial}{product?.sku ? <span className="text-muted-foreground"> · {product.sku}</span> : null}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {enPedidoActivo ? <Badge label="En pedido · no disponible" withDot={false} />
                       : <UnitStatusBadge status={unit.status} />}
@@ -544,11 +544,10 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
             </div>
 
             {(product?.colorVariants?.length ?? 0) > 0 ? (
-              <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+              <div className="nx-history-color flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-foreground">Color del IMEI</p>
                   <p className="mt-1 text-sm text-muted-foreground">{unit.color || "Sin color asignado"}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Los equipos ya registrados pueden clasificarse sin crear otra referencia.</p>
                 </div>
                 {can("inventory.manage") && ["en_bodega","defectuoso"].includes(unit.status) ? (
                   <div className="w-full max-w-[240px]">
@@ -566,20 +565,12 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
             ) : unit.color ? (
               <p className="mt-3 text-sm text-muted-foreground">Color: <strong>{unit.color}</strong></p>
             ) : null}
-            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div className="nx-history-facts">
               <div>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
                   {t("unit.location")}
                 </p>
                 <p className="mt-1 font-medium">{t(`unitLocation.${unitLocation(unit.status)}`)}</p>
-              </div>
-              <div>
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">
-                  {t("unit.cost")}
-                </p>
-                <p className="font-tabular mt-1 font-medium">
-                  {unit.cost != null ? formatCurrency(unit.cost) : "—"}
-                </p>
               </div>
               <div>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -599,11 +590,10 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                   )}
                 </p>
               </div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-              <span className="text-xs uppercase tracking-wide text-muted-foreground">Proveedor</span>
+              <div className="min-w-0">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Proveedor</p>
               {sourceReceptions.length > 0 ? (
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+                <div className="mt-1 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                   {sourceReceptions.map((receipt) => (
                     <span key={receipt.id} className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                       <span className={receipt.supplierId ? "break-words font-medium" : "text-muted-foreground"}>
@@ -618,8 +608,9 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                   ))}
                 </div>
               ) : (
-                <span className="text-muted-foreground">Sin proveedor asignado</span>
+                <p className="mt-1 text-muted-foreground">Sin proveedor asignado</p>
               )}
+              </div>
             </div>
             {(unit.previousSerials?.length ?? 0) > 0 ? (
               <p className="mt-2 break-all text-xs text-muted-foreground">
@@ -628,7 +619,7 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
             ) : null}
 
             {order ? (
-              <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm dark:border-amber-400/25 dark:bg-amber-400/10">
+              <div className="nx-history-order text-sm">
                 <p className="font-semibold text-foreground">
                   {describeImeiOrderAssociation(order.status).label}
                 </p>
@@ -644,16 +635,16 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
             ) : null}
 
             {garantiasRelacionadas.length > 0 ? (
-              <div className="mt-4 space-y-2 rounded-xl border bg-muted/20 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Garantías vinculadas al serial ({garantiasRelacionadas.length})</p>
-                <div className="grid gap-2 sm:grid-cols-2">
+              <div className="nx-history-related">
+                <h3 className="nx-history-subtitle">Garantías vinculadas <span className="text-muted-foreground font-normal">({garantiasRelacionadas.length})</span></h3>
+                <div className="nx-history-warranty-list">
                   {garantiasRelacionadas.map((warranty) => {
                     const esReemplazo = warranty.replacementUnitId === unit.id && warranty.unitId !== unit.id;
                     const serialOriginal = db.units.find((item) => item.id === warranty.unitId)?.serial ?? warranty.imeiManual ?? "Sin serial original";
                     const serialNuevo = db.units.find((item) => item.id === warranty.replacementUnitId)?.serial;
                     return (
-                      <Link key={warranty.id} to={rutaOperativaGarantia(warranty)} className="rounded-lg border bg-card p-3 transition-colors hover:border-primary/40 hover:bg-muted/40">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Link key={warranty.id} to={rutaOperativaGarantia(warranty)} className="nx-history-warranty-row">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                           <span className="text-sm font-semibold text-primary">{warranty.code}</span>
                           <Badge label={t(`warrantyStatus.${warranty.status}`)} withDot={false} />
                         </div>
@@ -674,14 +665,14 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
               </div>
             ) : null}
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setDialog("novedad")}>
+            <div className="nx-history-actions">
+              <Button variant="ghost" size="sm" onClick={() => setDialog("novedad")}>
                 <ShieldAlert />
                 {t("serialHistory.reportIssue")}
               </Button>
               {isAdmin ? (
                 <>
-                  <Button variant="outline" size="sm" onClick={() => {
+                  <Button variant="default" size="sm" onClick={() => {
                     setNuevoSerial(unit.serial);
                     setCorregirMotivo("");
                     setDialog("corregir");
@@ -707,7 +698,7 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                   ) : liberable ? (
                     <ConfirmDialog
                       trigger={
-                        <Button variant="outline" size="sm" className="text-destructive">
+                        <Button variant="ghost" size="sm" className="nx-history-danger text-destructive">
                           <LockOpen />
                           {t("unit.liberar")}
                         </Button>
@@ -727,36 +718,38 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                 </>
               ) : null}
             </div>
-          </section>
-
-          <section className="nx-trace-timeline-card rounded-lg border bg-card p-4 shadow-sm">
-            <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold">
-              <History className="h-4 w-4 text-primary" />
-              {t("serialHistory.timeline")}
-            </h3>
+            <section className="nx-history-timeline" aria-label={t("serialHistory.timeline")}>
+            <div className="nx-history-timeline-heading">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <History className="h-4 w-4 text-primary" />
+                {t("serialHistory.timeline")}
+              </h3>
+              <span className="text-xs text-muted-foreground">{timeline.length} {timeline.length === 1 ? "evento" : "eventos"}</span>
+            </div>
             {timeline.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("serialHistory.noEvents")}</p>
             ) : (
-              <ol className="space-y-4">
+              <ol className="nx-history-events">
                 {timeline.map((item) => (
-                  <li key={item.id} className="relative border-l pl-4">
-                    <span className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-primary" />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge label={t(`movement.${item.tipo}`)} withDot={false} />
-                      <span className="text-xs text-muted-foreground">
-                        {formatDateTime(item.fecha)}
-                      </span>
+                  <li key={item.id} className="nx-history-event" data-kind={item.tipo}>
+                    <span className="nx-history-event-dot" aria-hidden="true" />
+                    <div className="nx-history-event-meta">
+                      <span className="nx-history-event-kind">{t(`movement.${item.tipo}`)}</span>
+                      <time dateTime={item.fecha}>{formatDateTime(item.fecha)}</time>
                     </div>
-                    <p className="mt-1 text-sm">
+                    <div className="nx-history-event-body">
+                    <p className="text-sm break-words leading-relaxed">
                       <TextWithCodeLink text={item.descripcion} enlace={item.enlace?.to.startsWith("/garantias/") ? { ...item.enlace, to: rutaOperativaGarantia(db.warranties.find((w) => item.enlace?.to === `/garantias/${w.id}`) ?? { id: item.enlace.to.split("/")[2], status: "entregado" }) } : item.enlace} />
                     </p>
                     {item.usuario ? (
-                      <p className="mt-0.5 text-xs text-muted-foreground">{item.usuario}</p>
+                      <p className="mt-1 text-xs text-muted-foreground break-all">{item.usuario}</p>
                     ) : null}
+                    </div>
                   </li>
                 ))}
               </ol>
             )}
+            </section>
           </section>
 
           <PrintLabelsDialog
