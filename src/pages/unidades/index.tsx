@@ -238,7 +238,6 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
         emptyDescription={t("unit.emptyDescription")}
         emptyIcon={ScanLine}
         renderCard={renderCard}
-        footer={t("common.resultsCount", { count: rows.length })}
         columns={[
           {
             key: "serial",
