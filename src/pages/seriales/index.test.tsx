@@ -21,6 +21,7 @@ vi.mock("@/lib/print-labels", () => ({ imprimirEtiquetas: vi.fn() }));
 
 import { emptyDb } from "@/lib/db";
 import { imprimirEtiquetas } from "@/lib/print-labels";
+import { fetchMultisiteImeiTimeline } from "@/lib/nexora-imei-timeline";
 import { getArchivedImeiTrace, type ArchivedImeiTrace } from "@/lib/nexora-archived-imei-trace";
 import type { Db, Warranty } from "@/lib/types";
 import { AppContext, type AppValue } from "@/store/contexts";
@@ -63,6 +64,7 @@ beforeEach(() => {
   vi.mocked(getArchivedImeiTrace).mockReset();
   vi.mocked(getArchivedImeiTrace).mockResolvedValue(null);
   vi.mocked(imprimirEtiquetas).mockClear();
+  vi.mocked(fetchMultisiteImeiTimeline).mockClear();
 });
 afterEach(cleanup);
 
@@ -191,6 +193,11 @@ describe("Historial de seriales", () => {
     expect(screen.getByText(/no disponible para asignarlo a otro/)).toBeTruthy();
     expect(screen.getByText(/Cliente de prueba/)).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Ver pedido completo" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Historial de ubicación inicial del IMEI" })).toBeNull();
+    expect(screen.queryByText("Hoja de vida · ubicación inicial")).toBeNull();
+    expect(screen.getByText(i18n.t("serialHistory.timeline"))).toBeTruthy();
+    expect(screen.getByRole("button", { name: i18n.t("serialHistory.export") })).toBeTruthy();
+    expect(fetchMultisiteImeiTimeline).not.toHaveBeenCalled();
     expect(unit.id).toBe("unit-1");
     expect(unit.status).toBe("en_bodega");
     expect(db.orderItemUnits[0].unitId).toBe("unit-1");
