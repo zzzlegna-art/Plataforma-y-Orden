@@ -112,6 +112,28 @@ const historicalTrace: ArchivedImeiTrace = {
 };
 
 describe("Historial de seriales", () => {
+  it("integra los eventos y garantías en una ficha única sin costo ni tarjetas internas", async () => {
+    const db = emptyDb();
+    const receivedAt = "2026-12-03T20:16:00.000Z";
+    const serial = "354070964857184";
+    db.products.push({ id: "p1", sku: "IP13PM-128", name: "iPhone 13 Pro Max 128 GB", minStock: 0, isActive: true, createdAt: receivedAt, updatedAt: receivedAt });
+    db.units.push({ id: "unit-1", productId: "p1", serial, status: "en_bodega", condition: "seminuevo", receivedAt, createdBy: "u1" });
+    db.warranties.push({ id: "w1", code: "GAR-TEST-001", unitId: "unit-1", productId: "p1", reason: "Revisado", status: "devuelto", receivedAt, createdBy: "u1" });
+    db.movements.push({ id: "m1", productId: "p1", unitId: "unit-1", type: "entrada", quantity: 1, referenceType: "manual", notes: "Ingreso verificado de prueba", createdBy: "u1", createdAt: receivedAt });
+    const { container } = render(<I18nextProvider i18n={i18n}><Almacen db={db} serial={serial}/></I18nextProvider>);
+    const ficha = await screen.findByRole("region", { name: "Ficha del equipo" });
+    const historial = screen.getByRole("region", { name: i18n.t("serialHistory.timeline") });
+    expect(ficha.contains(historial)).toBe(true);
+    expect(historial.textContent).toContain("Ingreso verificado de prueba");
+    expect(ficha.textContent).not.toContain(i18n.t("unit.cost"));
+    expect(container.querySelectorAll(".nx-history-warranty-row")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: i18n.t("serialHistory.export") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: i18n.t("serialHistory.printLabel") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Actualizar serial / correo" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: i18n.t("unit.liberar") })).toBeTruthy();
+    expect(db.units[0].status).toBe("en_bodega");
+  });
+
   it.each([false, true])("muestra el proveedor en una línea sin tarjeta (asignado: %s)", async (assigned) => {
     const db = emptyDb();
     const receivedAt = "2026-11-01T10:00:00.000Z";
