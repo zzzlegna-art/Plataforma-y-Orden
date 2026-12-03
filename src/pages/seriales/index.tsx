@@ -600,35 +600,32 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                 </p>
               </div>
             </div>
-            <div className="mt-3 rounded-lg border bg-muted/20 px-3 py-2.5 text-sm">
-              {(unit.previousSerials?.length ?? 0) > 0 ? (
-                <p className="mt-2 break-all text-xs text-muted-foreground">Seriales anteriores: {unit.previousSerials?.join(" · ")}</p>
-              ) : null}
-            </div>
-
-            {sourceReceptions.length > 0 ? (
-              <div className="mt-3 rounded-lg border bg-primary/5 p-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Procedencia · Proveedor
-                </p>
-                <div className="mt-2 space-y-2">
+            <div className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">Proveedor</span>
+              {sourceReceptions.length > 0 ? (
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
                   {sourceReceptions.map((receipt) => (
-                    <div key={receipt.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <CodeLink to={rutaDeRecepcion(receipt, unit?.serial)}>{receipt.code}</CodeLink>
-                      <span className="font-medium">
+                    <span key={receipt.id} className="inline-flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <span className={receipt.supplierId ? "break-words font-medium" : "text-muted-foreground"}>
                         {receipt.supplierId
                           ? (supplierName(receipt.supplierId) ?? "Proveedor registrado (nombre no disponible)")
                           : "Sin proveedor asignado"}
                       </span>
-                    </div>
+                      {(sourceReceptions.length > 1 || receipt.id !== reception?.id) ? (
+                        <span className="text-xs"><CodeLink to={rutaDeRecepcion(receipt, unit.serial)}>{receipt.code}</CodeLink></span>
+                      ) : null}
+                    </span>
                   ))}
                 </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Este dato se actualiza automáticamente cuando corriges el proveedor de la recepción.
-                </p>
-              </div>
+              ) : (
+                <span className="text-muted-foreground">Sin proveedor asignado</span>
+              )}
+            </div>
+            {(unit.previousSerials?.length ?? 0) > 0 ? (
+              <p className="mt-2 break-all text-xs text-muted-foreground">
+                Seriales anteriores: {unit.previousSerials?.join(" · ")}
+              </p>
             ) : null}
-
 
             {order ? (
               <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm dark:border-amber-400/25 dark:bg-amber-400/10">
