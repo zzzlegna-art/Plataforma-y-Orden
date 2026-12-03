@@ -89,8 +89,8 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
         </div>
       </div>
 
-      <div className="grid gap-4 rounded-xl border bg-muted/20 p-4 md:grid-cols-[132px_minmax(0,1fr)]">
-        <div className="grid h-40 place-items-center rounded-xl border bg-card p-2">
+      <div className="grid items-center gap-4 md:grid-cols-[100px_minmax(0,1fr)]">
+        <div className="grid h-28 place-items-center p-1">
           {hasImage ? (
             <ProductThumbnail
               src={trace.product.imageUrl}
@@ -130,8 +130,8 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-xl border p-3">
+      <div className="grid gap-4 border-y py-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="min-w-0 break-words">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Package className="h-4 w-4" /> Pedido original
           </div>
@@ -140,7 +140,7 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
             {trace.order.code}
           </Link>
         </div>
-        <div className="rounded-xl border p-3">
+        <div className="min-w-0 break-words">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <UserRound className="h-4 w-4" /> Vendido / asignado a
           </div>
@@ -149,13 +149,13 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
             <p className="mt-1 text-xs text-muted-foreground">Pedido no despachado: no se afirma venta.</p>
           ) : null}
         </div>
-        <div className="rounded-xl border p-3">
+        <div className="min-w-0 break-words">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <CalendarDays className="h-4 w-4" /> Fecha del pedido
           </div>
           <p className="mt-1 text-sm font-semibold">{formatDateTime(trace.order.orderDate)}</p>
         </div>
-        <div className="rounded-xl border p-3">
+        <div className="min-w-0 break-words">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <CheckCircle2 className="h-4 w-4" /> Estado
           </div>
@@ -166,7 +166,7 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background/60 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-sm text-muted-foreground">
           Cantidad original de la línea: <strong className="text-foreground">{trace.line.quantity}</strong>
         </div>
@@ -175,7 +175,7 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
         </Button>
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-3 border-t pt-4">
         <div className="flex items-center gap-2">
           <Clock3 className="h-4 w-4 text-primary" aria-hidden="true" />
           <h3 className="text-sm font-semibold">Línea de tiempo</h3>
@@ -207,7 +207,7 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
         <div className="space-y-2 border-t pt-4">
           <h3 className="text-sm font-semibold">Garantías relacionadas ({trace.warranties.length})</h3>
           {trace.warranties.map((warranty) => (
-            <div key={warranty.id} className="rounded-lg border p-3 text-sm">
+            <div key={warranty.id} className="border-b py-2 text-sm last:border-b-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold">{warranty.code || "Garantía histórica"}</span>
                 <Badge variant="secondary">{readable(warranty.status)}</Badge>
