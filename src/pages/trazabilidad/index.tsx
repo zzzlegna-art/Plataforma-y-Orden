@@ -48,13 +48,13 @@ const TrazabilidadSeriales = () => {
   };
 
   return (
-    <div className={`nx-serial-trace-premium nx-trace-lab space-y-5 stagger${activeTab === "historial" ? " nx-trace-history-view" : ""}`}>
-      {activeTab === "historial" ? (
+    <div className={`nx-serial-trace-premium nx-trace-lab space-y-5 stagger${activeTab === "historial" ? " nx-trace-history-view" : activeTab === "seriales" ? " nx-trace-units-view" : ""}`}>
+      {activeTab === "historial" || activeTab === "seriales" ? (
         <header className="nx-history-heading">
-          <span className="nx-history-heading-icon"><History aria-hidden="true" /></span>
+          <span className="nx-history-heading-icon">{activeTab === "historial" ? <History aria-hidden="true" /> : <ScanLine aria-hidden="true" />}</span>
           <div className="min-w-0">
-            <h1>Historial</h1>
-            <p>Consulta la trazabilidad de un equipo por serial o IMEI.</p>
+            <h1>{activeTab === "historial" ? t("serialHistory.title") : t("nav.units")}</h1>
+            <p>{activeTab === "historial" ? "Consulta la trazabilidad de un equipo por serial o IMEI." : "Consulta y localiza equipos registrados por serial, IMEI o referencia."}</p>
           </div>
         </header>
       ) : (

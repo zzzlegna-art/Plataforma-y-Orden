@@ -1,0 +1,38 @@
+/* NEXORA · Seriales / listado compacto. Estilos locales, sin alterar lógica ni otras vistas. */
+.nx-trace-units-view.nx-serial-trace-premium.nx-trace-lab > .nx-trace-nav { position:static; backdrop-filter:none; }
+.nx-trace-units { min-width:0; }
+.nx-units-tools { min-width:0; padding:.15rem 0 .8rem; border-bottom:1px solid hsl(var(--border)/.75); }
+.nx-units-search-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:1rem; align-items:start; }
+.nx-units-label { display:block; margin-bottom:.4rem; font-size:.73rem; line-height:1.4; color:hsl(var(--muted-foreground)); font-weight:650; }
+.nx-units-search-grid input { border-radius:9px; background:hsl(var(--card)); }
+.nx-units-filters { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr); gap:.75rem; margin-top:.65rem; }
+.nx-units-filters [role="combobox"] { min-width:0; border-radius:9px; background:hsl(var(--card)); }
+.nx-units-select { width:100%; height:2.5rem; min-width:0; padding:0 .65rem; font-size:.875rem; border:1px solid hsl(var(--input)); border-radius:9px; background:hsl(var(--card)); color:hsl(var(--foreground)); }
+.nx-units-select:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
+.nx-units-filter-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.5rem; }
+.nx-units-filter-actions button { color:hsl(var(--muted-foreground)); font-size:.75rem; }
+.nx-units-filter-actions .nx-units-more { padding-left:.2rem; }
+.nx-units-extra { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:.7rem; padding:.65rem 0; }
+.nx-units-extra > p { grid-column:1/-1; }
+.nx-units-list-heading { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.65rem; }
+.nx-units-list-heading h2 { font-weight:730; font-size:.95rem; letter-spacing:-.02em; }
+.nx-trace-units .nx-units-table { border:1px solid hsl(var(--border)/.8); border-radius:12px; background:hsl(var(--card)); box-shadow:none; }
+.nx-trace-units .nx-units-table thead tr { background:hsl(var(--muted)/.38); }
+.nx-trace-lab .nx-trace-units .nx-units-table th,
+.nx-trace-units .nx-units-table th { height:42px; padding:.6rem .8rem; font-size:.67rem; letter-spacing:.06em; text-transform:uppercase; }
+.nx-trace-lab .nx-trace-units .nx-units-table tbody tr,
+.nx-trace-units .nx-units-table tbody tr { height:60px; background:transparent; border-color:hsl(var(--border)/.65); }
+.nx-trace-lab .nx-trace-units .nx-units-table tbody td,
+.nx-trace-units .nx-units-table tbody td { padding:.55rem .8rem; }
+.nx-trace-lab .nx-trace-units .nx-units-table tbody tr:hover { background:hsl(var(--primary)/.045); }
+.nx-trace-units .nx-units-table .nx-trace-serial-value { font-size:.78rem; font-weight:650; white-space:nowrap; }
+.nx-trace-units .nx-units-table > .divide-y > div { padding:.85rem .9rem; }
+@media(max-width:767px) {
+  .nx-units-search-grid { grid-template-columns:minmax(0,1fr); gap:.8rem; }
+  .nx-units-filters { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+  .nx-units-filters > div:last-child { grid-column:1/-1; }
+  .nx-units-extra { grid-template-columns:minmax(0,1fr); }
+  .nx-units-list-heading { align-items:baseline; flex-wrap:wrap; }
+  .nx-unit-mobile-row > div:first-child { flex-wrap:wrap; }
+  .nx-unit-mobile-row > div:first-child > div:first-child { flex:1 1 100%; }
+}

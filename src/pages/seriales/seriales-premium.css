@@ -92,7 +92,7 @@
 
 /* Historial · dossier operativo. Una superficie, jerarquía y líneas discretas.
    Scope exclusivo de Historial; conserva las demás vistas del centro de seriales. */
-.nx-trace-history-view.nx-trace-lab .nx-history-heading {
+:is(.nx-trace-history-view,.nx-trace-units-view).nx-trace-lab .nx-history-heading {
   display:flex; align-items:center; gap:.85rem; padding:.4rem .1rem;
 }
 .nx-history-heading-icon {
@@ -102,16 +102,16 @@
 .nx-history-heading-icon svg { width:21px; height:21px; }
 .nx-history-heading h1 { font-size:clamp(1.4rem,2.2vw,1.85rem); font-weight:780; line-height:1.2; letter-spacing:-.045em; }
 .nx-history-heading p { margin-top:.22rem; font-size:.8rem; color:hsl(var(--muted-foreground)); }
-.nx-trace-history-view.nx-serial-trace-premium.nx-trace-lab > .nx-trace-nav {
+:is(.nx-trace-history-view,.nx-trace-units-view).nx-serial-trace-premium.nx-trace-lab > .nx-trace-nav {
   display:flex; flex-wrap:wrap; gap:.25rem; padding:0; border:0;
   border-bottom:1px solid hsl(var(--border)); border-radius:0;
   box-shadow:none; background:hsl(var(--background)/.96);
 }
-.nx-trace-history-view.nx-trace-lab > .nx-trace-nav > .nx-trace-nav-item {
+:is(.nx-trace-history-view,.nx-trace-units-view).nx-trace-lab > .nx-trace-nav > .nx-trace-nav-item {
   flex:1 1 auto; min-height:43px; border:0; border-radius:8px 8px 0 0;
   background:transparent; box-shadow:none; padding-inline:.7rem; white-space:normal;
 }
-.nx-trace-history-view.nx-trace-lab > .nx-trace-nav > .nx-trace-nav-item[aria-pressed="true"] {
+:is(.nx-trace-history-view,.nx-trace-units-view).nx-trace-lab > .nx-trace-nav > .nx-trace-nav-item[aria-pressed="true"] {
   background:hsl(var(--primary)/.07); box-shadow:inset 0 -2px hsl(var(--primary));
   color:hsl(var(--foreground));
 }
@@ -157,8 +157,8 @@
 .nx-history-event-meta time { font-size:.7rem; color:hsl(var(--muted-foreground)); font-variant-numeric:tabular-nums; }
 .nx-history-event-body { min-width:0; }
 @media(max-width:767px) {
-  .nx-trace-history-view.nx-serial-trace-premium.nx-trace-lab > .nx-trace-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.15rem; }
-  .nx-trace-history-view.nx-trace-lab > .nx-trace-nav > .nx-trace-nav-item { font-size:.76rem; min-height:42px; }
+  :is(.nx-trace-history-view,.nx-trace-units-view).nx-serial-trace-premium.nx-trace-lab > .nx-trace-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.15rem; }
+  :is(.nx-trace-history-view,.nx-trace-units-view).nx-trace-lab > .nx-trace-nav > .nx-trace-nav-item { font-size:.76rem; min-height:42px; }
   .nx-history-facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.9rem .65rem; }
   .nx-history-event { grid-template-columns:minmax(0,1fr); gap:.45rem; padding-bottom:1.15rem; }
   .nx-history-event-meta { flex-direction:row; align-items:baseline; flex-wrap:wrap; gap:.3rem .7rem; }

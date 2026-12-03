@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ScanLine, AlertTriangle, Clock3, ShieldCheck, ArrowRight } from "lucide-react";
+import { ScanLine, SlidersHorizontal, ChevronDown, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { CopySerialButton } from "@/components/shared/copy-serial-button";
@@ -17,6 +17,7 @@ import { formatDate } from "@/lib/format";
 import { findUnitBySerial, getActiveOrderByUnit, getUnitRows, type UnitRow } from "@/lib/selectors";
 import { ordenarProductos } from "@/lib/product-order";
 import { UnitDetailSheet } from "./UnitDetailSheet";
+import "./unidades-compact.css";
 
 const STATUSES = [
   "en_bodega",
@@ -40,6 +41,7 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [controlFiltro, setControlFiltro] = useState<"todos" | "duplicados" | "antiguos">("todos");
   const [diasMinimos, setDiasMinimos] = useState(60);
+  const [mostrarFiltrosAvanzados, setMostrarFiltrosAvanzados] = useState(false);
   const pedidosActivos = useMemo(() => getActiveOrderByUnit(db),
     [db.orders, db.orderItems, db.orderItemUnits]);
   const estadoComercial = (row: UnitRow) => {
@@ -50,11 +52,14 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
   };
 
   const control = useMemo(() => {
+    if (!mostrarFiltrosAvanzados && controlFiltro === "todos") return { duplicados: new Set<string>(), antiguos: new Set<string>(), grupos: 0 };
     const grupos = new Map<string, string[]>();
     for (const unit of db.units) {
       const serial = unit.serial.trim().toLocaleUpperCase("es");
       if (!serial) continue;
-      grupos.set(serial, [...(grupos.get(serial) ?? []), unit.id]);
+      const ids = grupos.get(serial);
+      if (ids) ids.push(unit.id);
+      else grupos.set(serial, [unit.id]);
     }
     const duplicados = new Set([...grupos.values()].filter((ids) => ids.length > 1).flat());
     const ahora = Date.now();
@@ -64,7 +69,7 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
       ahora - Date.parse(unit.receivedAt) >= diasMinimos * 86400000,
     ).map((unit) => unit.id));
     return { duplicados, antiguos, grupos: [...grupos.values()].filter((ids) => ids.length > 1).length };
-  }, [db.units, diasMinimos]);
+  }, [db.units, diasMinimos, mostrarFiltrosAvanzados, controlFiltro]);
 
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -103,29 +108,30 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
   };
 
   const renderCard = (row: UnitRow) => (
-    <div className="space-y-2">
+    <div className="nx-unit-mobile-row space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
           <ProductThumbnail
             src={row.product?.imageUrl}
             alt={row.product?.name ?? "Referencia"}
-            size="lg"
-            className="rounded-xl p-0"
+            size="md"
+            className="rounded-lg border-0 bg-transparent p-0"
           />
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1">
-              <p className="font-tabular truncate font-medium">{row.unit.serial}</p>
+              <p className="font-tabular break-all text-sm font-medium">{row.unit.serial}</p>
               <CopySerialButton serial={row.unit.serial} />
             </div>
-            <p className="truncate text-xs text-muted-foreground">{row.product?.name ?? "—"}</p>
+            <p className="break-words text-sm font-medium">{row.product?.name ?? "—"}</p>
+            {row.product?.sku ? <p className="text-xs text-muted-foreground">{row.product.sku}</p> : null}
           </div>
         </div>
         {estadoComercial(row)}
       </div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <ConditionBadge condition={row.unit.condition} />
         <span className="text-xs text-muted-foreground">
-          {formatDate(row.unit.receivedAt)}
+          {formatDate(row.unit.receivedAt)}{row.unit.location ? ` · ${row.unit.location}` : ""}
         </span>
       </div>
     </div>
@@ -135,75 +141,31 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
     <div className="nx-trace-units space-y-5 stagger">
       {!embedded ? <PageHeader title={t("unit.title")} description={t("unit.subtitle")} /> : null}
 
-      <section className="nx-trace-monitor space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="nx-trace-section-kicker">MONITOREO / ALERTAS INFORMATIVAS</div>
-            <h2 className="text-sm font-semibold">Control inteligente de inventario</h2>
-            <p className="text-xs text-muted-foreground">Alertas informativas. Ningún equipo cambia de estado automáticamente.</p>
+      <section className="nx-units-tools" aria-label="Búsqueda y filtros de seriales">
+        <div className="nx-units-search-grid">
+          <div className="min-w-0">
+            <h2 className="nx-units-label">{t("common.search")}</h2>
+            <SearchField
+              value={search}
+              onChange={handleSearch}
+              placeholder={t("unit.searchPlaceholder")}
+            />
           </div>
-          {controlFiltro !== "todos" ? <Button size="sm" variant="outline" onClick={() => setControlFiltro("todos")}>Quitar filtro</Button> : null}
+          <div className="min-w-0">
+            <h2 className="nx-units-label">{t("unit.scanTitle")}</h2>
+            <SerialScanInput onScan={handleScan} hint="Lector USB, Bluetooth o cámara." />
+          </div>
         </div>
-        <div className="nx-trace-monitor-grid grid gap-3 sm:grid-cols-3">
-          <button type="button" aria-pressed={controlFiltro === "duplicados"} onClick={() => setControlFiltro(controlFiltro === "duplicados" ? "todos" : "duplicados")} className={`nx-trace-monitor-item rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 ${controlFiltro === "duplicados" ? "border-primary bg-primary/5" : ""}`}>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground"><AlertTriangle className="h-4 w-4" /> Seriales duplicados</div>
-            <p className="mt-2 text-2xl font-bold tabular-nums">{control.grupos}</p>
-            <p className="text-xs text-muted-foreground">{control.duplicados.size} registros involucrados · Ver equipos <ArrowRight className="inline h-3 w-3" /></p>
-          </button>
-          <button type="button" aria-pressed={controlFiltro === "antiguos"} onClick={() => setControlFiltro(controlFiltro === "antiguos" ? "todos" : "antiguos")} className={`nx-trace-monitor-item rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 ${controlFiltro === "antiguos" ? "border-primary bg-primary/5" : ""}`}>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-4 w-4" /> Equipos sin vender</div>
-            <p className="mt-2 text-2xl font-bold tabular-nums">{control.antiguos.size}</p>
-            <p className="text-xs text-muted-foreground">Con {diasMinimos} días o más desde su ingreso · Ver equipos <ArrowRight className="inline h-3 w-3" /></p>
-          </button>
-          <div className="nx-trace-monitor-config rounded-lg border p-3">
-            <label htmlFor="antiguedad-inventario" className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4" /> Umbral de antigüedad</label>
-            <select id="antiguedad-inventario" value={diasMinimos} onChange={(event) => setDiasMinimos(Number(event.target.value))} className="mt-3 h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
-              <option value={30}>30 días</option>
-              <option value={60}>60 días</option>
-              <option value={90}>90 días</option>
+        <div className="nx-units-filters">
+          <div className="min-w-0">
+            <label htmlFor="unit-status-filter" className="nx-units-label">{t("common.status")}</label>
+            <select id="unit-status-filter" value={status} onChange={(event) => setStatus(event.target.value)} className="nx-units-select">
+              <option value="">Todos los estados</option>
+              {STATUSES.map((option) => <option key={option} value={option}>{t(`unitStatus.${option}`)}</option>)}
             </select>
-            <p className="mt-2 text-xs text-muted-foreground">Solo equipos disponibles en bodega o local.</p>
           </div>
-        </div>
-        {controlFiltro !== "todos" ? <p className="text-xs text-muted-foreground">Mostrando {controlFiltro === "duplicados" ? "registros con serial repetido" : `equipos disponibles con al menos ${diasMinimos} días desde su ingreso`}. Puedes combinarlo con los filtros de abajo.</p> : null}
-      </section>
-
-      <div className="nx-trace-workbench grid gap-4 lg:grid-cols-[22rem_1fr]">
-        <section className="nx-trace-scan-panel space-y-2 rounded-lg border bg-card p-4 shadow-sm">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <ScanLine className="h-4 w-4 text-primary" />
-            {t("unit.scanTitle")}
-          </h3>
-          <SerialScanInput onScan={handleScan} />
-        </section>
-        <div className="nx-trace-query-panel space-y-3 rounded-lg border bg-card p-4 shadow-sm">
-          <SearchField
-            value={search}
-            onChange={handleSearch}
-            placeholder={t("unit.searchPlaceholder")}
-          />
-          <div className="nx-trace-status-tabs flex flex-wrap gap-2">
-            <Button
-              variant={status === "" ? "default" : "outline"}
-              aria-pressed={status === ""}
-              size="sm"
-              onClick={() => setStatus("")}
-            >
-              {t("common.all")}
-            </Button>
-            {STATUSES.map((option) => (
-              <Button
-                key={option}
-                variant={status === option ? "default" : "outline"}
-                aria-pressed={status === option}
-                size="sm"
-                onClick={() => setStatus(option)}
-              >
-                {t(`unitStatus.${option}`)}
-              </Button>
-            ))}
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="min-w-0">
+            <p className="nx-units-label">{t("unit.condition")}</p>
             <OptionSelect
               value={condition}
               onChange={setCondition}
@@ -213,6 +175,9 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
                 { value: "seminuevo", label: t("condition.seminuevo") },
               ]}
             />
+          </div>
+          <div className="min-w-0">
+            <p className="nx-units-label">{t("product.title")}</p>
             <OptionSelect
               value={productId}
               onChange={setProductId}
@@ -224,10 +189,48 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
             />
           </div>
         </div>
-      </div>
+        <div className="nx-units-filter-actions">
+          <Button type="button" size="sm" variant="ghost" className="nx-units-more" aria-expanded={mostrarFiltrosAvanzados} aria-controls="unit-extra-filters" onClick={() => setMostrarFiltrosAvanzados(value => !value)}>
+            <SlidersHorizontal className="h-4 w-4" /> Más filtros
+            {controlFiltro !== "todos" ? <span className="text-primary">· Activo</span> : null}
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${mostrarFiltrosAvanzados ? "rotate-180" : ""}`} />
+          </Button>
+          {(status || condition || productId || controlFiltro !== "todos") ? (
+            <Button type="button" size="sm" variant="ghost" onClick={clearFiltersForExactSerial}><X className="h-4 w-4" /> Limpiar filtros</Button>
+          ) : null}
+        </div>
+        {mostrarFiltrosAvanzados ? (
+          <div id="unit-extra-filters" className="nx-units-extra">
+            <div className="min-w-0">
+              <label htmlFor="unit-extra-filter" className="nx-units-label">Consulta adicional</label>
+              <select id="unit-extra-filter" className="nx-units-select" value={controlFiltro} onChange={(event) => {
+                const value = event.target.value;
+                if (value === "todos" || value === "duplicados" || value === "antiguos") setControlFiltro(value);
+              }}>
+                <option value="todos">Todos los equipos</option>
+                <option value="duplicados">Seriales duplicados ({control.grupos})</option>
+                <option value="antiguos">Equipos sin vender ({control.antiguos.size})</option>
+              </select>
+            </div>
+            <div className="min-w-0">
+              <label htmlFor="antiguedad-inventario" className="nx-units-label">Antigüedad mínima</label>
+              <select id="antiguedad-inventario" className="nx-units-select" value={diasMinimos} onChange={(event) => setDiasMinimos(Number(event.target.value))}>
+                <option value={30}>30 días</option>
+                <option value={60}>60 días</option>
+                <option value={90}>90 días</option>
+              </select>
+            </div>
+            <p className="text-xs text-muted-foreground">Antigüedad: equipos disponibles en bodega o local. Estos filtros no modifican inventario.</p>
+          </div>
+        ) : null}
+      </section>
 
+      <div className="nx-units-list-heading">
+        <h2>Equipos registrados</h2>
+        <span className="text-xs text-muted-foreground tabular-nums">{t("common.resultsCount", { count: rows.length })}</span>
+      </div>
       <DataTable<UnitRow>
-        className="nx-trace-table"
+        className="nx-trace-table nx-units-table"
         rows={rows}
         rowKey={(row) => row.unit.id}
         onRowClick={(row) => setSelectedId(row.unit.id)}
@@ -255,11 +258,11 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
                 <ProductThumbnail
                   src={row.product?.imageUrl}
                   alt={row.product?.name ?? "Referencia"}
-                  size="lg"
-                  className="rounded-xl p-0"
+                  size="md"
+                  className="rounded-lg border-0 bg-transparent p-0"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold leading-snug">{row.product?.name ?? "—"}</p>
+                  <p className="break-words text-sm font-semibold leading-snug">{row.product?.name ?? "—"}</p>
                   <p className="font-tabular mt-0.5 text-xs text-muted-foreground">
                     {row.product?.sku ?? ""}
                   </p>
