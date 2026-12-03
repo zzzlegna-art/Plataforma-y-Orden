@@ -18,6 +18,7 @@ vi.mock("@/lib/nexora-imei-timeline",()=>({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/print-labels", () => ({ imprimirEtiquetas: vi.fn() }));
+vi.mock("@/lib/suppliers", () => ({ listSuppliers: vi.fn(async () => [{ id: "supplier-1", name: "Proveedor de prueba", isActive: true }]) }));
 
 import { emptyDb } from "@/lib/db";
 import { imprimirEtiquetas } from "@/lib/print-labels";
@@ -111,6 +112,22 @@ const historicalTrace: ArchivedImeiTrace = {
 };
 
 describe("Historial de seriales", () => {
+  it.each([false, true])("muestra el proveedor en una línea sin tarjeta (asignado: %s)", async (assigned) => {
+    const db = emptyDb();
+    const receivedAt = "2026-11-01T10:00:00.000Z";
+    db.products.push({ id: "p1", sku: "IP13-128", name: "iPhone 13", minStock: 0, isActive: true, createdAt: receivedAt, updatedAt: receivedAt });
+    db.receptions.push({ id: "r1", code: "REC-TEST-001", supplierId: assigned ? "supplier-1" : undefined, status: "confirmada", receivedAt, createdAt: receivedAt, createdBy: "u1" });
+    db.units.push({ id: "unit-1", productId: "p1", serial: "354070964857184", status: "en_bodega", condition: "seminuevo", receptionId: "r1", receivedAt, createdBy: "u1" });
+    const { container } = render(<I18nextProvider i18n={i18n}><Almacen db={db} serial={db.units[0].serial}/></I18nextProvider>);
+    expect(await screen.findByText(assigned ? "Proveedor de prueba" : "Sin proveedor asignado")).toBeTruthy();
+    expect(screen.getByText("Proveedor")).toBeTruthy();
+    expect(screen.queryByText("Procedencia · Proveedor")).toBeNull();
+    expect(screen.queryByText(/Este dato se actualiza automáticamente/)).toBeNull();
+    expect(screen.getByRole("link", { name: "REC-TEST-001" })).toBeTruthy();
+    expect(container.querySelector(".nx-trace-identity-card .mt-3.rounded-lg.border.bg-muted\\/20.px-3")).toBeNull();
+    expect(db.receptions[0].supplierId).toBe(assigned ? "supplier-1" : undefined);
+  });
+
   it("muestra el recorrido de una garantía previa sin romper la pantalla", async () => {
     const warranty: Warranty = {
       id: "w1",
