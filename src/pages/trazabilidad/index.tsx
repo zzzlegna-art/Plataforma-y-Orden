@@ -48,7 +48,16 @@ const TrazabilidadSeriales = () => {
   };
 
   return (
-    <div className="nx-serial-trace-premium nx-trace-lab space-y-5 stagger">
+    <div className={`nx-serial-trace-premium nx-trace-lab space-y-5 stagger${activeTab === "historial" ? " nx-trace-history-view" : ""}`}>
+      {activeTab === "historial" ? (
+        <header className="nx-history-heading">
+          <span className="nx-history-heading-icon"><History aria-hidden="true" /></span>
+          <div className="min-w-0">
+            <h1>Historial</h1>
+            <p>Consulta la trazabilidad de un equipo por serial o IMEI.</p>
+          </div>
+        </header>
+      ) : (
       <header className="nx-trace-masthead">
         <div className="nx-trace-masthead-top">
           <span className="nx-trace-identity"><ScanLine size={15} aria-hidden="true" /> NEXORA / INTELLIGENCE CENTER</span>
@@ -60,6 +69,7 @@ const TrazabilidadSeriales = () => {
           <span>CONSULTA / HISTORIAL / CONTROL</span>
         </div>
       </header>
+      )}
 
       <div
         className="nx-trace-nav grid grid-cols-2 gap-2 rounded-lg border bg-card p-2 shadow-sm sm:grid-cols-4"
