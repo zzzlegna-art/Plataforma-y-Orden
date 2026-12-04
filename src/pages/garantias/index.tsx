@@ -1553,7 +1553,7 @@ const Garantias = () => {
     const finalRetirado = notaFinalNormalizada.includes("retirado del inventario");
     const estancadaDias = isOpen ? (diasPorCaso.get(view.warranty.id) ?? 0) : 0;
     return (
-      <div id={`garantia-operativa-${view.warranty.id}`} key={view.warranty.id} className={cn("nx-service-ticket surface-hover scroll-mt-24 rounded-lg border bg-card p-4 shadow-sm", focusId === view.warranty.id && "border-primary ring-2 ring-primary/35 shadow-lg shadow-primary/10")}>
+      <div id={`garantia-operativa-${view.warranty.id}`} key={view.warranty.id} data-selected={seleccionados.has(view.warranty.id)} data-focused={focusId === view.warranty.id} className={cn("nx-service-ticket surface-hover scroll-mt-24 rounded-lg border bg-card p-4 shadow-sm", focusId === view.warranty.id && "border-primary ring-2 ring-primary/35 shadow-lg shadow-primary/10")}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-tabular truncate text-sm font-semibold">
@@ -2387,7 +2387,7 @@ const Garantias = () => {
 
       {/* ============ RECIBIDOS ============ */}
       {tab === "recibidos" ? (
-        <div className="animate-fade-in space-y-3">
+        <div className="nx-received-refined animate-fade-in space-y-3">
           {porTab(["recibido"]).length > 0 || isAdmin ? (
             <div className="nx-warranty-actions flex flex-wrap items-center gap-2">
               {porTab(["recibido"]).length > 0 ? (
@@ -2447,7 +2447,7 @@ const Garantias = () => {
               description={t("warranty.emptyRecibidosHint")}
             />
           ) : (
-            <div className="space-y-4">
+            <div className="nx-received-lots space-y-3">
               {agruparEnLotes(porTab(["recibido"])).map((lote) => {
                 const todosMarcados = lote.views.every((view) => seleccionados.has(view.warranty.id));
                 return (
@@ -2456,7 +2456,7 @@ const Garantias = () => {
                     lote={lote}
                     cerrado={!lotesAbiertos.has(lote.key)}
                     onToggle={() => toggleLoteAbierto(lote.key)}
-                    renderCard={renderCard}
+                    renderCard={(view) => renderCard(view, lote.origin)}
                     t={t}
                     acciones={
                       <Button type="button" size="sm" variant="outline" onClick={() => toggleSeleccionLote(lote)}>

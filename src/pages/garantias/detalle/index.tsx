@@ -38,7 +38,7 @@ import { DocumentosGarantiaSection } from "../warranty-documents";
 const InfoRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex items-start justify-between gap-4 border-b py-3 last:border-0">
     <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
-    <span className="text-right text-sm">{children}</span>
+    <span className="nx-case-value min-w-0 text-right text-sm">{children}</span>
   </div>
 );
 
@@ -84,7 +84,7 @@ const GarantiaDetalle = () => {
   const finalEntregado = notaFinal.toLowerCase().includes("entregado al cliente");
 
   return (
-    <div className="nx-service-detail space-y-5 stagger">
+    <div className="nx-service-detail nx-service-detail-refined space-y-4 stagger">
       <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
         <Link
           to={`/garantias?tab=${tabDeEstado(warranty.status)}`}
@@ -109,7 +109,6 @@ const GarantiaDetalle = () => {
             <ProductThumbnail src={product?.imageUrl} alt={producto} size="md" />
             <span>{producto}</span>
             {unit ? <ConditionBadge condition={unit.condition} /> : null}
-            {serial && esCodigoInterno(serial) ? <PendingImeiBadge /> : null}
             <WarrantyStatusBadge status={warranty.status} />
             {!open && finalDisponible ? <Badge label={t("warranty.finalDestination.stock")} withDot={false} /> : null}
             {!open && finalEntregado ? <Badge label={t("warranty.finalDestination.customer")} withDot={false} /> : null}
@@ -181,7 +180,8 @@ const GarantiaDetalle = () => {
         }
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
+      <div className="nx-case-layout grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,.78fr)]">
+        <div className="nx-case-column">
         <section className="nx-service-detail-case rounded-lg border bg-card p-4">
           <h3 className="mb-2 text-sm font-semibold">{t("warranty.caseTitle")}</h3>
           <InfoRow label={t("unit.serial")}>
@@ -285,7 +285,7 @@ const GarantiaDetalle = () => {
               <p className="text-xs uppercase tracking-wide text-muted-foreground">
                 {t("warranty.diagnosis")}
               </p>
-              <p className="mt-1 text-sm">{warranty.diagnostico}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm">{warranty.diagnostico}</p>
             </div>
           ) : null}
           {warranty.resolucion ? (
@@ -293,36 +293,6 @@ const GarantiaDetalle = () => {
               <Badge label={t(`warrantyResolution.${warranty.resolucion}`)} withDot={false} />
             </div>
           ) : null}
-        </section>
-
-        <section className="nx-service-detail-timeline rounded-lg border bg-card p-4">
-          <h3 className="mb-3 text-sm font-semibold">{t("warranty.timeline")}</h3>
-          <ol className="space-y-4">
-            {events.map((event) => {
-              const user = db.users.find((item) => item.id === event.createdBy);
-              return (
-                <li key={event.id} className="relative border-l pl-4">
-                  <span className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-primary" />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <WarrantyStatusBadge status={event.status} />
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTime(event.createdAt)}
-                    </span>
-                  </div>
-                  {event.notes ? (
-                    <p className="mt-1 text-sm text-muted-foreground">{event.notes}</p>
-                  ) : null}
-                  {user ? <p className="mt-1 text-xs text-muted-foreground">{user.fullName}</p> : null}
-                </li>
-              );
-            })}
-          </ol>
-          <div className="mt-4 border-t pt-3">
-            <Badge
-              tone={open ? "warning" : "success"}
-              label={t(open ? "warranty.openCase" : "warranty.closedCase")}
-            />
-          </div>
         </section>
 
         <div className="space-y-3">
@@ -363,15 +333,48 @@ const GarantiaDetalle = () => {
             </section>
           ) : null}
           {warranty.imeiManual ? (
-            <div className="rounded-lg border bg-card p-3 text-sm">
+            <div className="nx-case-history-link text-sm">
               <Link to={`/seriales?view=historial&serial=${encodeURIComponent(warranty.imeiManual)}`}
                 className="text-primary underline-offset-2 hover:underline">
-                Consultar la hoja de vida del IMEI y su venta histórica
+                Consultar historial del IMEI y venta histórica
               </Link>
             </div>
           ) : null}
         </div>
-        <DocumentosGarantiaSection warrantyId={warranty.id} />
+        </div>
+        <div className="nx-case-column">
+        <section className="nx-service-detail-timeline rounded-lg border bg-card p-4">
+          <h3 className="mb-3 text-sm font-semibold">{t("warranty.timeline")}</h3>
+          <ol className="space-y-4">
+            {events.map((event) => {
+              const user = db.users.find((item) => item.id === event.createdBy);
+              return (
+                <li key={event.id} className="relative border-l pl-4">
+                  <span className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-primary" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <WarrantyStatusBadge status={event.status} />
+                    <span className="text-xs text-muted-foreground">
+                      {formatDateTime(event.createdAt)}
+                    </span>
+                  </div>
+                  {event.notes ? (
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm">{event.notes}</p>
+                  ) : null}
+                  {user ? <p className="mt-1 text-xs text-muted-foreground">{user.fullName}</p> : null}
+                </li>
+              );
+            })}
+          </ol>
+          <div className="mt-4 border-t pt-3">
+            <Badge
+              tone={open ? "warning" : "success"}
+              label={t(open ? "warranty.openCase" : "warranty.closedCase")}
+            />
+          </div>
+        </section>
+
+          <div className="nx-case-documents"><DocumentosGarantiaSection warrantyId={warranty.id} /></div>
+        </div>
       </div>
     </div>
   );
