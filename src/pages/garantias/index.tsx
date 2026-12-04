@@ -1543,7 +1543,7 @@ const Garantias = () => {
       </div>
     ) : null;
 
-  const renderCard = (view: WarrantyView, compactGroupOrigin?: WarrantyOrigin) => {
+  const renderCard = (view: WarrantyView, compactGroupOrigin?: WarrantyOrigin, serviceCompact = false) => {
     const info = warrantyInfo(view);
     const isOpen = view.open;
     const notaFinal = view.events.length > 0 ? view.events[view.events.length - 1].notes ?? "" : "";
@@ -1594,12 +1594,17 @@ const Garantias = () => {
             {view.events[view.events.length - 1].notes}
           </p>
         ) : null}
-        <p className="nx-ticket-date mt-1 text-xs text-muted-foreground">{formatDateTime(view.warranty.receivedAt)}</p>
-        {view.tecnico ? (
-          <p className="nx-ticket-technician mt-1 text-xs text-muted-foreground">
-            {t("warranty.tecnico")}: {view.tecnico.nombre}
-          </p>
-        ) : null}
+        {serviceCompact ? (
+          <div className="nx-service-ticket-meta">
+            <p className="nx-ticket-date text-xs text-muted-foreground">{formatDateTime(view.warranty.receivedAt)}</p>
+            {view.tecnico ? <p className="nx-ticket-technician text-xs text-muted-foreground">{t("warranty.tecnico")}: {view.tecnico.nombre}</p> : null}
+          </div>
+        ) : (
+          <>
+            <p className="nx-ticket-date mt-1 text-xs text-muted-foreground">{formatDateTime(view.warranty.receivedAt)}</p>
+            {view.tecnico ? <p className="nx-ticket-technician mt-1 text-xs text-muted-foreground">{t("warranty.tecnico")}: {view.tecnico.nombre}</p> : null}
+          </>
+        )}
         {view.warranty.resolucion ? (
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge
@@ -2473,7 +2478,7 @@ const Garantias = () => {
 
       {/* ============ EN SERVICIO TÉCNICO ============ */}
       {tab === "servicio" ? (
-        <div className="nx-service-queue-refined animate-fade-in space-y-3">
+        <div className="nx-service-queue-refined nx-service-queue-polished animate-fade-in space-y-3">
           {(() => {
             // El modelo/capacidad define el orden principal en todas las bandejas.
             // Dentro de cada referencia, Servicio conserva primero los casos más antiguos.
@@ -2502,7 +2507,7 @@ const Garantias = () => {
                         lote={lote}
                         cerrado={!lotesAbiertos.has(lote.key)}
                         onToggle={() => toggleLoteAbierto(lote.key)}
-                        renderCard={(view) => renderCard(view, lote.origin)}
+                        renderCard={(view) => renderCard(view, lote.origin, true)}
                         t={t}
                       />
                     ))}
