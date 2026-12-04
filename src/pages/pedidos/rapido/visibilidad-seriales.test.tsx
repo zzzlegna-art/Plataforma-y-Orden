@@ -119,6 +119,9 @@ describe("Pedido rápido · visibilidad de seriales", () => {
       expect(within(list).getByText(serial)).toBeTruthy();
     }
     expect(screen.getByText("5", { selector: ".nx-quick-summary strong" })).toBeTruthy();
+    expect(screen.queryByText("Borrador guardado en este dispositivo")).toBeNull();
+    expect(screen.queryByText("Al confirmar se crea el pedido y queda preparado, pendiente de despacho.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Descartar borrador" })).toBeTruthy();
     expect(screen.getByText("1", { selector: ".nx-quick-summary strong" })).toBeTruthy();
 
     await user.click(within(list).getByRole("button", { name: "Quitar serial " + seriales[0] }));
@@ -171,7 +174,8 @@ describe("Pedido rápido · autoguardado", () => {
     expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.serials).toEqual([{ serial: seriales[0], color: "Negro" }]);
     first.unmount();
     render(<I18nextProvider i18n={i18n}><Almacen withColors /></I18nextProvider>);
-    expect(screen.getByText("Borrador recuperado")).toBeTruthy();
+    expect(screen.queryByText("Borrador recuperado")).toBeNull();
+    expect(screen.getByRole("button", { name: "Descartar borrador" })).toBeTruthy();
     expect(screen.getByText(seriales[0])).toBeTruthy();
     expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.customerId).toBe("buyer");
     expect(screen.getByText("Faltan 2 IMEI de este color.")).toBeTruthy();

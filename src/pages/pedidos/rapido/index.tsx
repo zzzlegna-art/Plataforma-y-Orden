@@ -315,18 +315,8 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
           className="nx-quick-hero-heading flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
           title={<span className="nx-quick-heading-title"><Zap className="h-5 w-5" aria-hidden="true" /> Pedido rápido por seriales</span>}
           description="Selecciona el cliente, escanea los equipos y confirma."
-          actions={<Button variant="outline" size="sm" asChild><Link to="/pedidos/nuevo"><ShoppingBag className="h-4 w-4" /> Pedido normal</Link></Button>}
-        />
-      </header>
-
-      <section className="nx-quick-draft" data-warning={draftStatus === "unavailable"} aria-label="Borrador del pedido rápido">
-        <div role="status" className="min-w-0 text-xs">
-          <p className={draftStatus === "unavailable" ? "font-semibold text-warning" : "font-semibold text-primary"}>
-            {draftStatus === "restored" ? "Borrador recuperado" : draftStatus === "saved" ? "Borrador guardado en este dispositivo" : draftStatus === "empty" ? "Autoguardado local activo" : "No se pudo recuperar o guardar el borrador"}
-          </p>
-          <p className="text-muted-foreground">{draftStatus === "unavailable" ? "No salgas ni recargues sin confirmar; el borrador puede no estar guardado." : "Puedes volver a este mismo espacio Next sin perder la captura."}</p>
-        </div>
-        {customerId || serials.length || draftStatus === "unavailable" ? (
+          actions={<>
+            {customerId || serials.length || draftStatus === "unavailable" ? (
           <ConfirmDialog
             trigger={<Button type="button" variant="ghost" size="sm" className="text-destructive" disabled={confirming}>Descartar borrador</Button>}
             title="Descartar borrador"
@@ -336,7 +326,19 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
             onConfirm={discardDraft}
           />
         ) : null}
-      </section>
+            <Button variant="outline" size="sm" asChild><Link to="/pedidos/nuevo"><ShoppingBag className="h-4 w-4" /> Pedido normal</Link></Button>
+          </>}
+        />
+      </header>
+
+      {draftStatus === "unavailable" ? (
+        <section className="nx-quick-draft" data-warning={true} aria-label="Borrador del pedido rápido">
+          <div role="status" className="min-w-0 text-xs">
+            <p className="font-semibold text-warning">No se pudo recuperar o guardar el borrador</p>
+            <p className="text-muted-foreground">No salgas ni recargues sin confirmar; el borrador puede no estar guardado.</p>
+          </div>
+        </section>
+      ) : null}
 
       <section className="nx-quick-customer">
         <div className="nx-quick-section-title">
@@ -510,9 +512,9 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
       <section className="nx-quick-confirm-bar">
         <div className="nx-quick-confirm-copy">
           <strong>{serials.length} IMEI · {groups.length} referencias</strong>
-          <span>{pendingSerial ? "Define el lote del primer IMEI." : colorBatch ? "Completa o finaliza el lote activo antes de confirmar." : missingColors ? "Selecciona los " + missingColors + " colores pendientes." :
-            changedStock ? "Revisa seriales: alguno ya no está disponible." :
-            "Al confirmar se crea el pedido y queda preparado, pendiente de despacho."}</span>
+          {pendingSerial || colorBatch || missingColors || changedStock ? (
+            <span role="status">{pendingSerial ? "Define el lote del primer IMEI." : colorBatch ? "Completa o finaliza el lote activo antes de confirmar." : missingColors ? "Selecciona los " + missingColors + " colores pendientes." : "Revisa seriales: alguno ya no está disponible."}</span>
+          ) : null}
         </div>
         <ConfirmDialog
           trigger={<Button size="lg" disabled={!canSubmit} loading={confirming || runAction.pending}><Check /> Confirmar pedido rápido</Button>}
