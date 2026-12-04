@@ -94,6 +94,9 @@ describe("Pedido rápido · visibilidad de seriales", () => {
     expect(css).toContain("@media(max-width:980px)");
     expect(css).toContain(".nx-quick-confirm-bar {");
     expect(css).toContain("position: static;");
+    expect(css).toMatch(/\.nx-quick-compact \.nx-quick-group\s*\{[^}]*flex:0 0 auto/);
+    expect(css).toMatch(/\.nx-quick-compact \.nx-quick-imei\s*\{[^}]*white-space:normal/);
+    expect(css).toMatch(/\.nx-quick-compact \.nx-quick-confirm-bar\s*\{[^}]*position:static/);
   });
 
   it("muestra cinco IMEI agrupados de forma compacta, permite copiar y quitar sin cambiar el flujo", async () => {

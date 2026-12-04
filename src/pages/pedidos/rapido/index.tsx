@@ -305,7 +305,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   };
 
   return (
-    <main className="nx-quick-order space-y-3">
+    <main className="nx-quick-order nx-quick-compact space-y-4">
       <Button asChild variant="ghost" size="sm" className="nx-quick-back">
         <Link to="/pedidos"><ArrowLeft className="h-4 w-4" /> Volver a pedidos</Link>
       </Button>
@@ -319,16 +319,16 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
         />
       </header>
 
-      <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2" aria-label="Borrador del pedido rápido">
+      <section className="nx-quick-draft" data-warning={draftStatus === "unavailable"} aria-label="Borrador del pedido rápido">
         <div role="status" className="min-w-0 text-xs">
           <p className={draftStatus === "unavailable" ? "font-semibold text-warning" : "font-semibold text-primary"}>
             {draftStatus === "restored" ? "Borrador recuperado" : draftStatus === "saved" ? "Borrador guardado en este dispositivo" : draftStatus === "empty" ? "Autoguardado local activo" : "No se pudo recuperar o guardar el borrador"}
           </p>
-          <p className="text-muted-foreground">{draftStatus === "unavailable" ? "No salgas ni recargues sin confirmar; el borrador puede no estar guardado." : "Puedes volver a este mismo espacio Next sin perder la captura. No reserva equipos."}</p>
+          <p className="text-muted-foreground">{draftStatus === "unavailable" ? "No salgas ni recargues sin confirmar; el borrador puede no estar guardado." : "Puedes volver a este mismo espacio Next sin perder la captura."}</p>
         </div>
         {customerId || serials.length || draftStatus === "unavailable" ? (
           <ConfirmDialog
-            trigger={<Button type="button" variant="outline" size="sm" className="text-destructive" disabled={confirming}>Descartar borrador</Button>}
+            trigger={<Button type="button" variant="ghost" size="sm" className="text-destructive" disabled={confirming}>Descartar borrador</Button>}
             title="Descartar borrador"
             description="Se eliminarán el cliente y los IMEI capturados en este espacio Next. No se modificará el inventario."
             confirmLabel="Descartar borrador"
@@ -341,7 +341,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
       <section className="nx-quick-customer">
         <div className="nx-quick-section-title">
           <span className="nx-quick-section-number">01</span>
-          <div><h2>Cliente del pedido</h2><p>Selecciona el comprador.</p></div>
+          <div><h2>Cliente del pedido</h2></div>
         </div>
         <OptionSelect
           value={customerId}
@@ -362,7 +362,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
             <div><h2>Escanear serial</h2><p>Lector, cámara o teclado.</p></div>
           </div>
           {pendingSerial ? (
-            <div className="mt-3 space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-3" aria-label="Configurar lote de color">
+            <div className="nx-quick-batch space-y-3" aria-label="Configurar lote de color">
               <div>
                 <p className="text-sm font-semibold">Configurar lote de color</p>
                 <p className="text-xs text-muted-foreground">{pendingPreview?.product.name ?? "Referencia no disponible"} · {pendingPreview?.unit.condition ?? ""}</p>
@@ -398,7 +398,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
           </div>
           )}
           {colorBatch ? (
-            <div className="mt-3 space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3" aria-label="Lote de color activo">
+            <div className="nx-quick-batch space-y-2" aria-label="Lote de color activo">
               <p className="text-xs font-medium text-primary">LOTE ACTIVO · {colorBatch.color}</p>
               <p className="text-sm font-semibold">{db.products.find((p) => p.id === colorBatch.productId)?.name ?? "Referencia"} · {colorBatch.condition}</p>
               <p className="text-xl font-bold tabular-nums" role="status">{colorBatch.serials.length} / {colorBatch.quantity}</p>
@@ -524,7 +524,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
           onConfirm={confirm}
         />
       </section>
-      <p className="nx-quick-footer-note"><FileText size={14} /> La relación de seriales en PDF y el despacho están disponibles en el detalle del pedido.</p>
+      <p className="nx-quick-footer-note"><FileText size={14} aria-hidden="true" /> PDF y despacho disponibles en el detalle del pedido.</p>
     </main>
   );
 };

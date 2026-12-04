@@ -316,3 +316,77 @@
 @media(prefers-reduced-motion:reduce) {
   .nx-quick-order button,.nx-quick-order a { transition: none !important; transform: none !important; }
 }
+
+/* Pedido rápido · captura sin ruido. Conserva la altura natural de los grupos,
+   el desplazamiento independiente y la confirmación fuera del listado. */
+.nx-quick-order.nx-quick-compact { min-width:0; }
+.nx-quick-compact .nx-quick-hero {
+  border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible;
+}
+.nx-quick-compact .nx-quick-hero::before { display:none; }
+.nx-quick-order.nx-quick-compact .nx-quick-hero-heading { padding:.15rem 0; gap:.75rem; }
+.nx-quick-compact .nx-quick-hero-heading h1 { font-size:clamp(1.25rem,2.2vw,1.85rem); font-weight:780; white-space:normal; }
+.nx-quick-compact .nx-quick-heading-title { gap:.7rem; }
+.nx-quick-compact .nx-quick-heading-title svg { width:40px; height:40px; padding:10px; border-radius:10px; background:hsl(var(--primary)/.09); }
+.nx-quick-compact .nx-quick-hero-heading p { font-size:.8rem; }
+.nx-quick-compact .nx-quick-draft { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.35rem .8rem; padding:.15rem 0 .65rem; border-bottom:1px solid var(--qo-line); }
+.nx-quick-compact .nx-quick-draft[data-warning="true"] { border-left:2px solid hsl(var(--warning)); padding-left:.65rem; }
+.nx-quick-compact .nx-quick-draft button { font-size:.73rem; min-height:32px; }
+.nx-quick-compact .nx-quick-customer,
+.nx-quick-compact .nx-quick-scan-panel,
+.nx-quick-compact .nx-quick-review-panel { background:transparent; border:0; border-radius:0; box-shadow:none; }
+.nx-quick-compact .nx-quick-customer { padding:.2rem 0 .8rem; border-bottom:1px solid var(--qo-line); grid-template-columns:minmax(170px,215px) minmax(0,1fr) auto; }
+.nx-quick-compact .nx-quick-customer-hint { border:0; background:transparent; border-radius:0; padding:0; white-space:normal; font-weight:550; }
+.nx-quick-compact .nx-quick-section-number { width:26px; height:26px; border:0; border-radius:7px; font-size:.7rem; }
+.nx-quick-compact .nx-quick-section-title h2 { font-weight:720; font-size:.9rem; }
+.nx-quick-compact .nx-quick-section-title p { font-size:.72rem; }
+.nx-quick-compact .nx-quick-customer-picker { background:var(--qo-card); border-radius:8px; min-width:0; }
+.nx-quick-compact .nx-quick-workspace { gap:1.1rem; }
+.nx-quick-compact .nx-quick-scan-panel { padding:.35rem 0; }
+.nx-quick-compact .nx-quick-scanner { margin-top:.8rem; }
+.nx-quick-compact .nx-quick-scanner input { background:var(--qo-card); border-radius:8px; }
+.nx-quick-compact .nx-quick-scanner button { border-radius:8px; box-shadow:none; }
+.nx-quick-compact .nx-quick-scan-footnote { margin-top:.65rem; }
+.nx-quick-compact .nx-quick-batch { margin-top:.9rem; padding:.8rem 0 .25rem .7rem; border-left:2px solid hsl(var(--primary)/.65); }
+.nx-quick-compact .nx-quick-batch button { border-radius:8px; }
+.nx-quick-compact .nx-quick-review-panel { padding:.65rem 1rem .45rem; border:1px solid var(--qo-line); border-radius:12px; background:var(--qo-card); }
+.nx-quick-compact .nx-quick-review-top { padding-bottom:.65rem; }
+.nx-quick-compact .nx-quick-summary { gap:.7rem; }
+.nx-quick-compact .nx-quick-summary span { border:0; background:transparent; border-radius:0; padding:0; font-weight:550; }
+.nx-quick-compact .nx-quick-summary strong { font-weight:720; }
+.nx-quick-compact .nx-quick-empty > span { width:44px; height:44px; border:0; border-radius:10px; margin-bottom:.6rem; }
+.nx-quick-compact .nx-quick-groups { gap:0; margin-top:.25rem; padding-bottom:.3rem; }
+.nx-quick-compact .nx-quick-group { flex:0 0 auto; border:0; border-radius:0; background:transparent; overflow:visible; padding:.4rem 0 .6rem; }
+.nx-quick-compact .nx-quick-group + .nx-quick-group { border-top:1px solid var(--qo-line); }
+.nx-quick-compact .nx-quick-group-head { background:transparent; padding:.25rem 0 .35rem; gap:.65rem; }
+.nx-quick-compact .nx-quick-thumb { width:38px; height:38px; border:0; border-radius:7px; background:transparent; }
+.nx-quick-compact .nx-quick-product-info h3 { font-weight:700; font-size:.84rem; }
+.nx-quick-compact .nx-quick-product-info p { font-size:.71rem; overflow-wrap:anywhere; }
+.nx-quick-compact .nx-quick-quantity { border:0; background:transparent; border-radius:0; padding:0; font-weight:650; }
+.nx-quick-compact .nx-quick-serial-list { gap:.15rem .65rem; padding:.1rem 0 .25rem; }
+.nx-quick-compact .nx-quick-serial-chip { min-height:34px; padding:.15rem 0 .15rem .25rem; border:0; border-bottom:1px solid hsl(var(--border)/.65); border-radius:4px; background:transparent; box-shadow:none; }
+.nx-quick-compact .nx-quick-serial-chip:hover { background:hsl(var(--primary)/.04); }
+.nx-quick-compact .nx-quick-serial-chip:focus-within { box-shadow:0 0 0 1px hsl(var(--primary)/.55); }
+.nx-quick-compact .nx-quick-imei { overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:anywhere; font-weight:650; font-size:.75rem; }
+.nx-quick-compact .nx-quick-chip-remove { color:hsl(var(--destructive)/.8); }
+.nx-quick-compact .nx-quick-chip-remove:hover { color:hsl(var(--destructive)); }
+.nx-quick-compact .nx-quick-color-picker { padding-bottom:.2rem; }
+.nx-quick-compact .nx-quick-confirm-bar { position:static; border:0; border-top:1px solid var(--qo-line); border-radius:0; background:transparent; box-shadow:none; padding:.8rem 0 .15rem; }
+.nx-quick-compact .nx-quick-confirm-copy { gap:.2rem; }
+.nx-quick-compact .nx-quick-confirm-copy strong { font-weight:720; }
+.nx-quick-compact .nx-quick-confirm-bar > button { min-height:42px; border-radius:8px; box-shadow:none; font-weight:700; }
+.nx-quick-compact .nx-quick-footer-note { margin-top:.5rem; }
+@media(max-width:980px) {
+  .nx-quick-compact .nx-quick-workspace { gap:.85rem; }
+  .nx-quick-compact .nx-quick-scan-panel { padding-bottom:.65rem; }
+}
+@media(max-width:850px) {
+  .nx-quick-compact .nx-quick-customer { grid-template-columns:minmax(0,1fr); gap:.5rem; }
+}
+@media(max-width:700px) {
+  .nx-quick-compact .nx-quick-heading-title svg { width:34px; height:34px; padding:8px; }
+  .nx-quick-compact .nx-quick-review-panel { padding:.65rem .7rem .35rem; }
+  .nx-quick-compact .nx-quick-review-actions { gap:.5rem; }
+  .nx-quick-compact .nx-quick-confirm-bar { padding:.75rem 0 .1rem; gap:.65rem; }
+  .nx-quick-compact .nx-quick-serial-list { grid-template-columns:repeat(auto-fill,minmax(min(100%,10.5rem),1fr)); }
+}
