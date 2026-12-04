@@ -19,6 +19,7 @@ import { isSameText, requirePermission, requireText } from "./guards";
 import { unitEstaEnPedidoActivo } from "../unit-availability";
 import { errorDeImei, esCodigoInterno, normalizarImei } from "../imei";
 import { garantiaSinImeiPendiente, MARCA_IMEI_PENDIENTE } from "../warranty-pending-imei";
+import { corregirUnitSerial } from "./units";
 
 /** Estados del caso que siguen en trámite. */
 export const isOpenWarranty = (status: WarrantyStatus) =>
@@ -361,7 +362,9 @@ export const registrarImeiRealGarantia = (
 ): Warranty => {
   requirePermission(actor, "warranties.manage");
   const warranty = findWarranty(db, input.warrantyId);
-  if (!garantiaSinImeiPendiente(warranty) || !isOpenWarranty(warranty.status)) {
+  const linked = warranty.unitId ? db.units.find((unit) => unit.id === warranty.unitId) : undefined;
+  const linkedPending = linked && esCodigoInterno(linked.serial);
+  if ((!garantiaSinImeiPendiente(warranty) && !linkedPending) || !isOpenWarranty(warranty.status)) {
     throw new DomainError("Esta garantía no tiene un IMEI pendiente por registrar.");
   }
   const real = normalizarImei(requireText(input.imei, "errors.serialRequired"));
@@ -375,8 +378,21 @@ export const registrarImeiRealGarantia = (
     other.id !== warranty.id && isOpenWarranty(other.status) &&
     isSameText(other.imeiManual ?? "", real));
   if (abiertaManual) throw new DomainError("errors.warrantyOpen", { code: abiertaManual.code });
+  const temporal = linked?.serial ?? warranty.imeiManual!;
+  if (db.units.some((unit) => (unit.previousSerials ?? []).some((serial) => isSameText(serial, real)))) {
+    throw new DomainError("errors.serialAlreadyInStock", { serial: real });
+  }
   const unit = findUnitBySerial(db, real);
-  if (unit) {
+  if (unit && db.warranties.some((other) => other.id !== warranty.id && isOpenWarranty(other.status) && other.replacementUnitId === unit.id)) {
+    throw new DomainError("errors.unitNotAvailable", { serial: real });
+  }
+  if (linked && linkedPending) {
+    // La unidad ya existe. Reutiliza la corrección administrativa, sin mover stock ni duplicar unidades.
+    if (linked.status !== "en_reparacion") throw new DomainError("errors.invalidTransition");
+    corregirUnitSerial(db, actor, { id: linked.id, nuevoSerial: real,
+      motivo: "IMEI real identificado para garantía " + warranty.code + ": " + temporal + " → " + real });
+    if (warranty.imeiManual && esCodigoInterno(warranty.imeiManual)) warranty.imeiManual = real;
+  } else if (unit) {
     if (unit.status !== "vendido" && unit.status !== "entregado_garantia") {
       throw new DomainError("errors.unitNotReturnable", { serial: real });
     }
@@ -404,9 +420,9 @@ export const registrarImeiRealGarantia = (
     // como dato manual, sin crear ventas ni incorporar inventario ficticio.
     warranty.imeiManual = real;
   }
-  warranty.notes = undefined;
+  if (warranty.notes === MARCA_IMEI_PENDIENTE) warranty.notes = undefined;
   addEvent(db, actor, warranty.id, warranty.status,
-    "IMEI real registrado: " + real + ". Reemplaza código temporal de recepción.");
+    "IMEI real registrado: " + real + ". Reemplaza código temporal " + temporal + ".");
   logAudit(db, actor, {
     action: "update", entity: "warranty", entityId: warranty.id,
     details: warranty.code + " · IMEI real registrado " + real,

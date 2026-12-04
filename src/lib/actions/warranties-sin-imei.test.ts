@@ -5,6 +5,7 @@ import { getWarrantyOrigin } from "../warranty-origin";
 import { garantiaSinImeiPendiente } from "../warranty-pending-imei";
 import {
   createWarrantySinImei,
+  createWarrantyPrevia,
   createWarrantiesByImeisYSinSerial,
   devolverGarantia,
   devolverGarantiasABodega,
@@ -145,6 +146,42 @@ describe("Garantías apagado / sin serial en recepción por IMEI", () => {
     })).toThrow(DomainError);
     expect(() => registrarImeiRealGarantia(db, actor, { warrantyId: warranty.id, imei: "123456789012345" })).toThrow(DomainError);
     expect(garantiaSinImeiPendiente(warranty)).toBe(true);
+  });
+
+  it("permite identificar una garantía previa antigua sin marcador y conserva notas, cliente y código", () => {
+    const db = fixture();
+    const warranty = createWarrantyPrevia(db, actor, {
+      imeiManual: TEMP, referenciaManual: "iPhone 13 128 GB", clienteManual: "Cliente anterior", observacion: "Apagado",
+    });
+    warranty.notes = "Nota histórica";
+    const originalCode = warranty.code;
+    expect(garantiaSinImeiPendiente(warranty)).toBe(true);
+    expect(getWarrantyOrigin(warranty)).toBe("previa");
+    registrarImeiRealGarantia(db, actor, { warrantyId: warranty.id, imei: IMEI_PREVIO });
+    expect(warranty).toMatchObject({ code: originalCode, imeiManual: IMEI_PREVIO, notes: "Nota histórica", clienteManual: "Cliente anterior", status: "recibido" });
+    expect(garantiaSinImeiPendiente(warranty)).toBe(false);
+    expect(db.warranties).toHaveLength(1);
+    expect(db.warrantyEvents.some((event) => event.notes?.includes(TEMP) && event.notes.includes(IMEI_PREVIO))).toBe(true);
+  });
+
+  it("corrige una unidad vinculada con código temporal sin crear otra unidad", () => {
+    const db = fixture();
+    const warranty = intake(db);
+    warranty.unitId = db.units[0].id;
+    db.units[0].serial = TEMP;
+    db.units[0].status = "en_reparacion";
+    registrarImeiRealGarantia(db, actor, { warrantyId: warranty.id, imei: IMEI_REAL });
+    expect(db.units).toHaveLength(1);
+    expect(db.units[0]).toMatchObject({ serial: IMEI_REAL, previousSerials: [TEMP], status: "en_reparacion" });
+    expect(warranty).toMatchObject({ unitId: "unit1", imeiManual: IMEI_REAL, status: "recibido" });
+  });
+
+  it("rechaza un IMEI histórico de otra unidad y conserva el expediente provisional", () => {
+    const db = fixture();
+    db.units[0].previousSerials = [IMEI_PREVIO];
+    const warranty = intake(db);
+    expect(() => registrarImeiRealGarantia(db, actor, { warrantyId: warranty.id, imei: IMEI_PREVIO })).toThrow(DomainError);
+    expect(warranty.imeiManual).toBe(TEMP);
   });
 
   it("no deja duplicar el código temporal en otro expediente", () => {

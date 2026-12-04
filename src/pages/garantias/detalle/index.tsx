@@ -73,6 +73,7 @@ const GarantiaDetalle = () => {
 
   const { warranty, unit, product, customer, order, tecnico, events, open } = view;
   const serial = warranty.unitId ? unit?.serial : warranty.imeiManual;
+  const puedeRegistrarImei = open && can("warranties.manage") && (garantiaSinImeiPendiente(warranty) || (isAdmin && unit?.status === "en_reparacion" && esCodigoInterno(unit.serial)));
   const producto = product?.name ?? warranty.referenciaManual ?? "—";
   const cliente = warranty.clienteManual?.trim() || customer?.name || "—";
   const serialReemplazo = warranty.replacementUnitId
@@ -143,12 +144,6 @@ const GarantiaDetalle = () => {
                 }
               />
             ) : null}
-            {garantiaSinImeiPendiente(warranty) ? (
-              <RegistrarImeiDialog
-                warranty={warranty}
-                trigger={<Button className="bg-amber-600 text-white hover:bg-amber-700">Registrar IMEI obligatorio</Button>}
-              />
-            ) : null}
                         {warranty.status === "en_servicio_tecnico" ? (
               <>
                 <DiagnosticoDialog
@@ -190,9 +185,17 @@ const GarantiaDetalle = () => {
         <section className="nx-service-detail-case rounded-lg border bg-card p-4">
           <h3 className="mb-2 text-sm font-semibold">{t("warranty.caseTitle")}</h3>
           <InfoRow label={t("unit.serial")}>
-            <span className="flex items-center gap-2">
-              <span className="font-tabular">{serial ?? "—"}</span>
+            <span className="flex flex-wrap items-center justify-end gap-2">
+              <span className="font-tabular break-all">{serial ?? "—"}</span>
               {serial && esCodigoInterno(serial) ? <PendingImeiBadge /> : null}
+              {puedeRegistrarImei ? (
+                <RegistrarImeiDialog warranty={warranty} trigger={
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-primary"
+                    aria-label="Editar IMEI provisional" title="Registrar IMEI real">
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                } />
+              ) : null}
             </span>
           </InfoRow>
           {serialReemplazo ? (

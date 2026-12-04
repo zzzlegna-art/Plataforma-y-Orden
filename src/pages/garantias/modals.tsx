@@ -37,7 +37,7 @@ import {
 } from "@/lib/actions/warranties";
 import type { Warranty, WarrantyResolution } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { errorDeImei } from "@/lib/imei";
+import { errorDeImei, esCodigoInterno } from "@/lib/imei";
 
 import { ReplacementSerialField } from "./replacement-serial-field";
 
@@ -51,7 +51,7 @@ export const RegistrarImeiDialog = ({
   const runAction = useRunAction();
   const [open, setOpen] = useState(false);
   const [imei, setImei] = useState("");
-  const validacion = imei.trim() ? errorDeImei(imei) : null;
+  const validacion = imei.trim() ? (esCodigoInterno(imei) ? "interno" : errorDeImei(imei)) : null;
   const save = async () => {
     const result = await runAction(
       (db, actor) => registrarImeiRealGarantia(db, actor, { warrantyId: warranty.id, imei }),
@@ -67,7 +67,7 @@ export const RegistrarImeiDialog = ({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent className="nx-warranty-dialog--centered sm:max-w-md nx-warranty-dialog--premium">
         <DialogHeader>
-          <DialogTitle>Registrar IMEI al regresar del servicio</DialogTitle>
+          <DialogTitle>Registrar IMEI real</DialogTitle>
           <DialogDescription>
             Garantía {warranty.code}. El código de custodia temporal se reemplazará por el IMEI real,
             sin perder el cliente, las observaciones, los documentos ni el historial.
@@ -85,7 +85,7 @@ export const RegistrarImeiDialog = ({
             className="font-mono"
           />
           {validacion ? (
-            <p role="alert" className="text-xs text-destructive">El IMEI debe tener 15 dígitos y un dígito de control válido.</p>
+            <p role="alert" className="text-xs text-destructive">{validacion === "interno" ? "Introduce el IMEI real, no otro código provisional." : "El IMEI debe tener 15 dígitos y un dígito de control válido."}</p>
           ) : null}
           <p className="text-xs text-muted-foreground">
             Si el IMEI pertenece a una unidad vendida registrada, NEXORA recuperará su pedido original.
