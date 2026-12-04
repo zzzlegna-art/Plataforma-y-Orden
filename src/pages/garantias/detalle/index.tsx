@@ -36,7 +36,7 @@ import { DeshacerEstadoButton } from "../deshacer-estado";
 import { DocumentosGarantiaSection } from "../warranty-documents";
 
 const InfoRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="flex items-start justify-between gap-4 border-b py-3 last:border-0">
+  <div className="nx-case-field flex items-start justify-between gap-4 border-b py-3 last:border-0">
     <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
     <span className="nx-case-value min-w-0 text-right text-sm">{children}</span>
   </div>
@@ -84,7 +84,7 @@ const GarantiaDetalle = () => {
   const finalEntregado = notaFinal.toLowerCase().includes("entregado al cliente");
 
   return (
-    <div className="nx-service-detail nx-service-detail-refined space-y-4 stagger">
+    <div className="nx-service-detail nx-service-detail-refined nx-service-detail-wide w-full min-w-0 space-y-4 stagger">
       <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
         <Link
           to={`/garantias?tab=${tabDeEstado(warranty.status)}`}
@@ -180,8 +180,8 @@ const GarantiaDetalle = () => {
         }
       />
 
-      <div className="nx-case-layout grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,.78fr)]">
-        <div className="nx-case-column">
+      <div className="nx-case-layout grid gap-4">
+        <div className="nx-case-column nx-case-main-column">
         <section className="nx-service-detail-case rounded-lg border bg-card p-4">
           <h3 className="mb-2 text-sm font-semibold">{t("warranty.caseTitle")}</h3>
           <InfoRow label={t("unit.serial")}>
@@ -293,6 +293,14 @@ const GarantiaDetalle = () => {
               <Badge label={t(`warrantyResolution.${warranty.resolucion}`)} withDot={false} />
             </div>
           ) : null}
+          {warranty.imeiManual ? (
+            <div className="nx-case-history-link text-sm">
+              <Link to={`/seriales?view=historial&serial=${encodeURIComponent(warranty.imeiManual)}`}
+                className="text-primary underline-offset-2 hover:underline">
+                Consultar historial del IMEI y venta histórica
+              </Link>
+            </div>
+          ) : null}
         </section>
 
         <div className="space-y-3">
@@ -332,17 +340,10 @@ const GarantiaDetalle = () => {
               } />
             </section>
           ) : null}
-          {warranty.imeiManual ? (
-            <div className="nx-case-history-link text-sm">
-              <Link to={`/seriales?view=historial&serial=${encodeURIComponent(warranty.imeiManual)}`}
-                className="text-primary underline-offset-2 hover:underline">
-                Consultar historial del IMEI y venta histórica
-              </Link>
-            </div>
-          ) : null}
+
         </div>
         </div>
-        <div className="nx-case-column">
+        <div className="nx-case-column nx-case-activity-column">
         <section className="nx-service-detail-timeline rounded-lg border bg-card p-4">
           <h3 className="mb-3 text-sm font-semibold">{t("warranty.timeline")}</h3>
           <ol className="space-y-4">
