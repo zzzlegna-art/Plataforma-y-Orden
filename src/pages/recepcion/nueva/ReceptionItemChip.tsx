@@ -104,7 +104,7 @@ export const ReceptionItemChip = ({
       )}
     >
       {readOnly || esRepuesto ? (
-        <span className="font-tabular min-w-0 flex-1 truncate text-[13px]">{item.serial}</span>
+        <span className="font-tabular min-w-0 flex-1 break-all text-[13px]">{item.serial}</span>
       ) : (
         <button
           type="button"
@@ -112,7 +112,7 @@ export const ReceptionItemChip = ({
           aria-label={`${t("common.edit")} ${item.serial}`}
           onClick={() => setEditando(true)}
         >
-          <span className="font-tabular block truncate text-[13px]">{item.serial}</span>
+          <span className="font-tabular block break-all text-[13px]">{item.serial}</span>
           {pendiente ? <PendingImeiBadge /> : null}
         </button>
       )}

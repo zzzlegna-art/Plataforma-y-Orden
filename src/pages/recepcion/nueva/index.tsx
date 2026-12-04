@@ -474,7 +474,7 @@ const NuevaRecepcion = () => {
 
 
   return (
-    <div className="nx-reception-entry flex flex-1 flex-col gap-5 animate-fade-in">
+    <div className="nx-reception-entry nx-entry-compact flex flex-1 flex-col gap-4 animate-fade-in">
       <PageHeader
         title={
           <span className="flex items-center gap-2">
@@ -524,7 +524,7 @@ const NuevaRecepcion = () => {
       </section>:null}
       <div className="nx-reception-entry__workspace grid gap-5 lg:grid-cols-[minmax(21rem,26rem)_minmax(0,1fr)] lg:items-start">
         <div className="nx-reception-entry__controls flex flex-col gap-4">
-          <section className="nx-reception-entry__details order-2 space-y-3 rounded-xl border bg-card p-5 shadow-sm lg:order-2">
+          <section className="nx-reception-entry__details order-2 space-y-3 lg:order-2">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <IconoSeccion>
                 <ClipboardList />
@@ -571,7 +571,7 @@ const NuevaRecepcion = () => {
                   ))}
               </select>
               <p className="text-xs text-muted-foreground">
-                El proveedor seleccionado quedará guardado con esta recepción. Puedes crear uno sin salir de aquí.
+                El proveedor se guarda con la recepción.
               </p>
             </div>
             <div className="space-y-2">
@@ -609,7 +609,7 @@ const NuevaRecepcion = () => {
             </div>
           </section>
 
-          <section className="nx-reception-entry__capture order-1 space-y-4 rounded-xl border border-primary/20 bg-card p-5 shadow-sm lg:order-1">
+          <section className="nx-reception-entry__capture order-1 space-y-3 lg:order-1">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <IconoSeccion>
                 <ScanLine />
@@ -627,7 +627,8 @@ const NuevaRecepcion = () => {
                     key={option.value || "all"}
                     type="button"
                     size="sm"
-                    variant={catFilter === option.value ? "default" : "outline"}
+                    variant={catFilter === option.value ? "default" : "ghost"}
+                    aria-pressed={catFilter === option.value}
                     disabled={confirmed}
                     onClick={() => cambiarCategoria(option.value)}
                   >
@@ -716,7 +717,7 @@ const NuevaRecepcion = () => {
                   placeholder={t("receptions.serialPlaceholder")}
                   hint={productId ? undefined : t("receptions.selectProductFirst")}
                 />
-                {(items.length > 0 || rechazados.length > 0 || pendientes > 0) ? <div className="grid grid-cols-3 gap-2 rounded-lg border bg-muted/30 p-3 text-center text-xs"><div><strong className="block text-lg text-primary">{items.length}</strong>Registrados</div><div><strong className="block text-lg text-destructive">{rechazados.length}</strong>Rechazados</div><div><strong className="block text-lg">{pendientes}</strong>Pendientes</div></div> : null}
+                {(items.length > 0 || rechazados.length > 0 || pendientes > 0) ? <div className="nx-entry-scan-summary grid grid-cols-3 gap-2 text-center text-xs"><div><strong className="block text-lg text-primary">{items.length}</strong>Registrados</div><div><strong className="block text-lg text-destructive">{rechazados.length}</strong>Rechazados</div><div><strong className="block text-lg">{pendientes}</strong>Pendientes</div></div> : null}
                 {rechazados.length > 0 ? (
                   <div className="space-y-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs">
                     <p className="font-medium text-destructive">Lecturas sin registrar: revisa el motivo y reintenta.</p>
@@ -732,7 +733,7 @@ const NuevaRecepcion = () => {
                   </div>
                 ) : null}
                 {pendientes > 0 ? <p role="status" aria-live="polite" className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm font-medium text-primary">Procesando {pendientes} {pendientes === 1 ? "lectura" : "lecturas"}… Puedes seguir escaneando; espera antes de confirmar.</p> : null}
-                {ultimoSerialAgregado ? <p role="status" className="flex items-center gap-2 rounded-lg bg-primary/10 p-3 text-xs text-primary"><Check className="h-4 w-4 shrink-0" /> Último equipo registrado: <strong className="break-all">{ultimoSerialAgregado}</strong></p> : null}
+                {ultimoSerialAgregado ? <p role="status" className="nx-entry-last-scan flex flex-wrap items-center gap-1.5 text-xs text-primary"><Check className="h-4 w-4 shrink-0" /> Último equipo registrado: <strong className="break-all">{ultimoSerialAgregado}</strong></p> : null}
                 {selectedProduct?.categoria === "celular" ? (
                   <Button
                     type="button"
@@ -767,7 +768,7 @@ const NuevaRecepcion = () => {
                 </p>
               </div>
             </div>
-            <Badge tone="primary" label={t("receptions.itemsCount", { count: items.length })} />
+            <span className="text-xs font-semibold text-primary tabular-nums">{t("receptions.itemsCount", { count: items.length })}</span>
           </div>
 
           {items.length === 0 ? (
@@ -781,14 +782,14 @@ const NuevaRecepcion = () => {
             </div>
           ) : (
             <>
-              <div className="nx-reception-entry__manifest-list min-h-0 flex-1 space-y-5 overflow-y-auto -mr-4 p-4 pr-4">
+              <div className="nx-reception-entry__manifest-list min-h-0 flex-1 overflow-y-auto">
                 {grupos.map((grupo) => (
                   <div key={grupo.clave}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <ProductThumbnail src={grupo.product?.imageUrl} alt={grupo.product?.name ?? "Referencia"} size="xl" className="h-16 w-16 sm:h-20 sm:w-20" />
+                        <ProductThumbnail src={grupo.product?.imageUrl} alt={grupo.product?.name ?? "Referencia"} size="md" className="h-12 w-12" />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium">{grupo.product?.name ?? "—"}</p>
+                          <p className="break-words text-sm font-semibold">{grupo.product?.name ?? "—"}</p>
                           <p className="font-tabular truncate text-xs text-muted-foreground">
                             {grupo.product?.sku ?? ""}
                           </p>
@@ -796,7 +797,7 @@ const NuevaRecepcion = () => {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {grupo.esRepuesto ? null : <ConditionBadge condition={grupo.condition} />}
-                        <span className="font-tabular rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">
+                        <span className="font-tabular text-xs font-semibold">
                           {grupo.items.length}
                         </span>
                       </div>

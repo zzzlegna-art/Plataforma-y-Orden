@@ -333,3 +333,45 @@
   .nx-reception-entry__capture input,.nx-reception-entry__details input,
   .nx-reception-entry__serial-grid > li{transition:none;}
 }
+
+/* Nueva recepción: superficie de trabajo limpia, con captura y lista independientes. */
+.nx-reception-entry.nx-entry-compact .nx-reception-entry__workspace { gap:1.1rem; }
+.nx-entry-compact .nx-reception-entry__controls { gap:1rem; }
+.nx-entry-compact .nx-reception-entry__capture,
+.nx-entry-compact .nx-reception-entry__details { background:transparent; border:0; border-radius:0; box-shadow:none; padding:.2rem 0; }
+.nx-entry-compact .nx-reception-entry__details { border-top:1px solid hsl(var(--border)); padding-top:1rem; }
+.nx-entry-compact .nx-reception-entry__capture > h3,
+.nx-entry-compact .nx-reception-entry__details > h3 { padding-bottom:.5rem; font-weight:700; }
+.nx-entry-compact .nx-reception-entry__capture input,
+.nx-entry-compact .nx-reception-entry__capture [role="combobox"],
+.nx-entry-compact .nx-reception-entry__details :is(input,select,textarea) { min-height:40px; border-radius:8px; background:hsl(var(--card)); }
+.nx-entry-compact .nx-reception-entry__capture .flex.flex-wrap.gap-2 > button { border-radius:7px; min-height:32px; padding-inline:.6rem; font-size:.75rem; }
+.nx-entry-compact .nx-reception-entry__capture button[aria-pressed="false"] { color:hsl(var(--muted-foreground)); }
+.nx-entry-compact .nx-entry-scan-summary { padding:.6rem 0; border-block:1px solid hsl(var(--border)/.7); background:transparent; border-radius:0; }
+.nx-entry-compact .nx-entry-scan-summary > div + div { border-left:1px solid hsl(var(--border)/.7); }
+.nx-entry-compact .nx-entry-last-scan { padding:.25rem 0; overflow-wrap:anywhere; }
+.nx-entry-compact .nx-reception-entry__manifest { border:1px solid hsl(var(--border)); background:hsl(var(--card)); border-radius:13px; box-shadow:none; min-width:0; }
+.nx-entry-compact .nx-reception-entry__manifest-head { min-height:0; padding:.85rem 1rem; background:transparent; }
+.nx-entry-compact .nx-reception-entry__manifest-head h3 { font-weight:700; }
+.nx-entry-compact .nx-reception-entry__manifest-head p { white-space:normal; }
+.nx-entry-compact .nx-reception-entry__manifest-list { padding:.5rem 1rem; scrollbar-gutter:stable; }
+.nx-entry-compact .nx-reception-entry__manifest-list > div { padding:.65rem 0 .9rem; background:transparent; border:0; border-radius:0; box-shadow:none; }
+.nx-entry-compact .nx-reception-entry__manifest-list > div + div { border-top:1px solid hsl(var(--border)); margin-top:0; }
+.nx-entry-compact .nx-reception-entry__manifest-list > div > div:first-child { padding-bottom:.35rem; border-bottom:0; }
+.nx-entry-compact .nx-reception-entry__manifest-list img { border-radius:7px; box-shadow:none; }
+.nx-entry-compact .nx-reception-entry__serial-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,12rem),1fr)); gap:.2rem .65rem; padding-top:.1rem; }
+.nx-entry-compact .nx-reception-entry__serial-grid > li { min-height:35px; border:0; border-bottom:1px solid hsl(var(--border)/.6); border-radius:4px; background:transparent; box-shadow:none; }
+.nx-entry-compact .nx-reception-entry__serial-grid > li.col-span-full { border:1px solid hsl(var(--primary)/.4); background:hsl(var(--primary)/.04); border-radius:8px; }
+.nx-entry-compact .nx-reception-entry__serial-grid > li:hover { background:hsl(var(--primary)/.045); box-shadow:none; }
+.nx-entry-compact .nx-reception-entry__manifest-foot { min-height:0; padding:.65rem 1rem; background:transparent; }
+@media(min-width:1024px) {
+ .nx-reception-entry.nx-entry-compact .nx-reception-entry__workspace { grid-template-columns:minmax(19rem,23rem) minmax(0,1fr); }
+ .nx-entry-compact .nx-reception-entry__manifest { height:auto; min-height: min(22rem,calc(100dvh - 9.5rem)); max-height:calc(100dvh - 9.5rem); }
+}
+@media(max-width:767px) {
+ .nx-entry-compact .nx-reception-entry__manifest-list { padding:.45rem .75rem; }
+ .nx-entry-compact .nx-reception-entry__serial-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,10.5rem),1fr)); }
+ .nx-entry-compact > .fixed.inset-x-0 { flex-wrap:wrap; gap:.35rem; }
+ .nx-entry-compact > .fixed.inset-x-0 > div:last-child { flex-wrap:wrap; max-width:100%; }
+ .nx-entry-compact { padding-bottom:9rem; }
+}
