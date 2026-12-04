@@ -143,6 +143,7 @@ export const OrderLineCard = ({
     <div
       id={`linea-${line.item.id}`}
       data-complete={complete}
+      data-highlighted={destacada}
       className={cn(
         "nx-order-line-card rounded-lg border bg-card p-4 shadow-sm transition-[box-shadow,border-color] duration-300 motion-reduce:transition-none",
         destacada && "border-primary shadow-elegant ring-2 ring-primary/60",
@@ -164,7 +165,7 @@ export const OrderLineCard = ({
               />
             </div>
           ) : null}
-          <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border bg-background text-muted-foreground">
+          <div className="nx-order-line-photo grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-xl border bg-background text-muted-foreground">
             {productImageUrl && failedImageUrl !== productImageUrl ? (
               <img
                 key={productImageUrl}
@@ -180,7 +181,7 @@ export const OrderLineCard = ({
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{line.product?.name ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{line.product?.name ?? "—"}</p>
             <p className="font-tabular truncate text-xs text-muted-foreground">
               {line.product?.sku ?? ""}
             </p>
@@ -222,7 +223,7 @@ export const OrderLineCard = ({
         {editable && !complete && !line.esRepuesto &&
           (line.product?.colorVariants?.length ?? 0) > 0 && !line.item.color ? (
           <p className="col-span-2 text-xs font-medium text-amber-600 dark:text-amber-400">
-            Elige el color de esta línea para habilitar la serialización. No hace falta haberlo registrado en recepción.
+            Selecciona el color para habilitar la serialización.
           </p>
         ) : null}
         {mostrarEscaner ? (
@@ -278,16 +279,15 @@ export const OrderLineCard = ({
       {autoRepuesto ? null : line.units.length > 0 ? (
         <>
           <div className="nx-order-serials-heading">
-            <span>IMEI VINCULADOS</span>
-            <span>{line.units.length} / {line.item.quantity}</span>
+            <span>{line.esRepuesto ? "SERIALES VINCULADOS" : "IMEI VINCULADOS"}</span>
           </div>
           <ul className="nx-order-serial-grid mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-1.5">
           {line.units.map((unit) => (
             <li
               key={unit.id}
-              className="nx-order-imei flex min-w-0 flex-wrap animate-fade-in items-center gap-1.5 rounded-md border bg-background/40 py-1 pl-2.5 pr-1 motion-reduce:animate-none"
+              className="nx-order-imei flex min-w-0 flex-wrap animate-fade-in items-center gap-1.5 py-1 motion-reduce:animate-none"
             >
-              <span className="mr-auto whitespace-nowrap font-mono text-[12px] font-medium tabular-nums tracking-tight sm:text-[13px]" title={unit.serial}>{unit.serial}</span>
+              <span className="mr-auto min-w-0 break-all font-mono text-[12px] font-medium tabular-nums tracking-tight sm:text-[13px]" title={unit.serial}>{unit.serial}</span>
               <CopySerialButton serial={unit.serial} />
               {editable || edicionDespachado ? (
                 <Button
@@ -306,7 +306,7 @@ export const OrderLineCard = ({
           </ul>
         </>
       ) : (
-        <p className="mt-3 rounded-md border border-dashed px-2.5 py-2 text-xs text-muted-foreground">
+        <p className="nx-order-line-empty mt-3 text-xs text-muted-foreground">
           {t("order.noSerials")}
         </p>
       )}
