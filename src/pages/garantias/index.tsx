@@ -237,7 +237,7 @@ const LoteGarantias = ({
       // desmonta igual que antes (las pruebas y los lotes recordados dependen de eso).
       <div className="lote-expand">
         <div className="animate-fade-in grid gap-3 p-3 motion-reduce:animate-none lg:grid-cols-2">
-          {lote.views.map(renderCard)}
+          {lote.views.map((view) => renderCard(view))}
         </div>
       </div>
     )}
@@ -1543,7 +1543,7 @@ const Garantias = () => {
       </div>
     ) : null;
 
-  const renderCard = (view: WarrantyView) => {
+  const renderCard = (view: WarrantyView, compactGroupOrigin?: WarrantyOrigin) => {
     const info = warrantyInfo(view);
     const isOpen = view.open;
     const notaFinal = view.events.length > 0 ? view.events[view.events.length - 1].notes ?? "" : "";
@@ -1559,17 +1559,17 @@ const Garantias = () => {
             <p className="font-tabular truncate text-sm font-semibold">
               {view.warranty.code}
             </p>
-            <p className="font-tabular mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+            <p className="nx-ticket-serial font-tabular mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
               {info.serial ?? "—"}
               {info.serial && esCodigoInterno(info.serial) ? <PendingImeiBadge /> : null}
             </p>
           </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
+          <div className="nx-ticket-status flex shrink-0 flex-col items-end gap-1">
             <WarrantyStatusBadge status={view.warranty.status} />
             {!isOpen && finalDisponible ? <Badge label={t("warranty.finalDestination.stock")} withDot={false} /> : null}
             {!isOpen && finalEntregado ? <Badge label={t("warranty.finalDestination.customer")} withDot={false} /> : null}
             {!isOpen && finalRetirado ? <Badge label={t("warranty.finalDestination.retired")} withDot={false} /> : null}
-            <WarrantyOriginBadge origin={getWarrantyOrigin(view.warranty, view.order)} />
+            {compactGroupOrigin !== getWarrantyOrigin(view.warranty, view.order) ? <WarrantyOriginBadge origin={getWarrantyOrigin(view.warranty, view.order)} /> : null}
             {estancadaDias >= DIAS_GARANTIA_ESTANCADA ? (
               <Badge
                 tone={estancadaDias >= DIAS_GARANTIA_CRITICA ? "destructive" : "warning"}
@@ -1579,11 +1579,11 @@ const Garantias = () => {
             ) : null}
           </div>
         </div>
-        <div className="mt-2 flex min-w-0 items-center gap-2">
+        <div className="nx-ticket-product mt-2 flex min-w-0 items-center gap-2">
           <ProductThumbnail src={view.product?.imageUrl} alt={info.producto} size="sm" />
           <p className="truncate text-sm">{info.producto}</p>
         </div>
-        <p className="truncate text-xs text-muted-foreground">{info.cliente}</p>
+        <p className="nx-ticket-customer truncate text-xs text-muted-foreground">{info.cliente}</p>
         {view.warranty.replacementUnitId ? (
           <p className="mt-1 break-all text-xs font-medium text-primary">
             Serial de reemplazo para el cliente: {db.units.find((unit) => unit.id === view.warranty.replacementUnitId)?.serial ?? "—"}
@@ -1594,9 +1594,9 @@ const Garantias = () => {
             {view.events[view.events.length - 1].notes}
           </p>
         ) : null}
-        <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(view.warranty.receivedAt)}</p>
+        <p className="nx-ticket-date mt-1 text-xs text-muted-foreground">{formatDateTime(view.warranty.receivedAt)}</p>
         {view.tecnico ? (
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p className="nx-ticket-technician mt-1 text-xs text-muted-foreground">
             {t("warranty.tecnico")}: {view.tecnico.nombre}
           </p>
         ) : null}
@@ -2473,7 +2473,7 @@ const Garantias = () => {
 
       {/* ============ EN SERVICIO TÉCNICO ============ */}
       {tab === "servicio" ? (
-        <div className="animate-fade-in space-y-3">
+        <div className="nx-service-queue-refined animate-fade-in space-y-3">
           {(() => {
             // El modelo/capacidad define el orden principal en todas las bandejas.
             // Dentro de cada referencia, Servicio conserva primero los casos más antiguos.
@@ -2481,7 +2481,7 @@ const Garantias = () => {
             return (
               <>
                 {enServicio.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="nx-service-queue-tools flex flex-wrap items-center gap-2">
                     <Button variant="outline" size="sm" onClick={exportarServicioPdf}>
                       <FileText />
                       {t("export.pdf")}
@@ -2495,14 +2495,14 @@ const Garantias = () => {
                 {enServicio.length === 0 ? (
                   <EmptyState icon={Wrench} title={t("warranty.emptyServicio")} description={t("warranty.emptyServicioDescription")} />
                 ) : (
-                  <div className="space-y-4">
+                  <div className="nx-service-queue-lots space-y-3">
                     {agruparEnLotes(enServicio).map((lote) => (
                       <LoteGarantias
                         key={lote.key}
                         lote={lote}
                         cerrado={!lotesAbiertos.has(lote.key)}
                         onToggle={() => toggleLoteAbierto(lote.key)}
-                        renderCard={renderCard}
+                        renderCard={(view) => renderCard(view, lote.origin)}
                         t={t}
                       />
                     ))}
@@ -2727,7 +2727,7 @@ const Garantias = () => {
                       )}
                     />
                   ) : (
-                    <div className="grid gap-3 lg:grid-cols-2">{casos.map(renderCard)}</div>
+                    <div className="grid gap-3 lg:grid-cols-2">{casos.map((view) => renderCard(view))}</div>
                   )}
                 </div>
               );
