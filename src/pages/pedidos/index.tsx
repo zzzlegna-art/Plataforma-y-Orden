@@ -7,7 +7,6 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { DataTable } from "@/components/shared/data-table";
-import { PageHeader } from "@/components/shared/page-header";
 import { SearchField } from "@/components/shared/search-field";
 import { OrderStatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -201,11 +200,11 @@ const Pedidos = () => {
   };
 
   const renderCard = (view: UnifiedOrderView) => (
-    <div className="space-y-2">
-      <div className="flex items-start justify-between gap-2">
+    <div className="nx-orders-mobile-row space-y-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-tabular truncate font-semibold">{view.order.code}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="break-words text-sm text-muted-foreground">
             {view.customer?.name ?? t("order.noCustomer")}
           </p>
         </div>
@@ -217,7 +216,7 @@ const Pedidos = () => {
           {t("order.serializedOf", { assigned: view.assigned, requested: view.requested })}
         </span>
       </div>
-      <Button size="sm" variant="outline" className="w-full" asChild>
+      <Button size="sm" variant="ghost" className="w-full justify-end" asChild>
         {/* stopPropagation: la tarjeta ya navega al tocarla (onRowClick); sin esto, este enlace
            agregaba una SEGUNDA entrada al historial hacia la misma página, y "Volver" solo
            deshacía una, dejando al usuario a mitad de camino en vez de volver a la lista. */}
@@ -229,12 +228,13 @@ const Pedidos = () => {
   );
 
   return (
-    <div className="space-y-5 stagger nx-operations nx-operations-pedidos">
-      <PageHeader
-        title={t("order.title")}
-        description={t("order.subtitleMayorista")}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-4 stagger nx-operations nx-operations-pedidos nx-pedidos-compact">
+      <header className="nx-orders-heading">
+        <div className="nx-orders-heading-title">
+          <span className="nx-orders-heading-icon"><ClipboardList aria-hidden="true" /></span>
+          <div className="min-w-0"><h1>{t("order.title")}</h1><p>{t("order.subtitleMayorista")}</p></div>
+        </div>
+          <div className="nx-orders-heading-actions flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               onClick={() => {
@@ -257,8 +257,7 @@ const Pedidos = () => {
               </Link>
             </Button>
           </div>
-        }
-      />
+      </header>
 
       <section className="nx-pedidos-overview" aria-label="Resumen operativo de pedidos">
         {[
@@ -271,7 +270,7 @@ const Pedidos = () => {
             <div className="nx-pedidos-metric-copy">
               <p className="nx-pedidos-metric-label">{label}</p>
               <strong className="nx-pedidos-metric-value">{value.toLocaleString("es-CO")}</strong>
-              <span className="nx-pedidos-metric-hint">{hint}</span>
+              <span className="sr-only">{hint}</span>
             </div>
             <span className="nx-pedidos-metric-icon" aria-hidden="true"><Icon /></span>
           </article>
@@ -286,14 +285,14 @@ const Pedidos = () => {
       ) : null}
       <div className="nx-pedidos-filters space-y-3">
         <div className="nx-pedidos-filter-titlebar">
-          <h2>Explorar pedidos</h2>
+          <h2>Buscar pedidos</h2>
           <span>{rows.length.toLocaleString("es-CO")} resultados</span>
         </div>
         <SearchField
           value={search}
           onChange={setSearch}
           placeholder={t("order.searchPlaceholder")}
-          className="sm:max-w-xs"
+          className="sm:max-w-md"
         />
         <div className="nx-pedidos-tabs flex flex-wrap gap-2" role="group" aria-label="Filtrar pedidos por estado">
           <Button
@@ -301,7 +300,7 @@ const Pedidos = () => {
             aria-pressed={status === ""}
             aria-label={t("common.all")}
             aria-describedby="pedidos-filtro-todos-count"
-            variant="outline"
+            variant="ghost"
             size="sm"
             className="nx-pedidos-filter shrink-0"
             onClick={() => setStatus("")}
@@ -316,7 +315,7 @@ const Pedidos = () => {
               aria-pressed={status === option}
               aria-label={t(`orderStatus.${option}`)}
               aria-describedby={`pedidos-filtro-${option}-count`}
-              variant="outline"
+              variant="ghost"
               size="sm"
               className="nx-pedidos-filter shrink-0"
               onClick={() => setStatus(option)}
@@ -348,7 +347,6 @@ const Pedidos = () => {
             ) : undefined
           }
           renderCard={renderCard}
-          footer={t("common.resultsCount", { count: rows.length })}
           columns={[
           {
             key: "code",
@@ -405,7 +403,7 @@ const Pedidos = () => {
       </div>
 
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
-        <DialogContent className="nx-premium-export-dialog sm:max-w-lg">
+        <DialogContent className="nx-premium-export-dialog nx-orders-export-compact sm:max-w-lg">
           <DialogHeader className="nx-premium-export-heading">
             <DialogTitle><span className="nx-premium-export-icon"><Download className="h-5 w-5" /></span>{t("export.button")}</DialogTitle>
             <DialogDescription>{t("export.choose")}</DialogDescription>
