@@ -834,3 +834,197 @@
   .nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card li.nx-order-imei { min-height:44px; }
   .nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > div:first-child > div:nth-child(2) { border-top:0; padding-top:0; }
 }
+
+/* Detalle refinado: recupera jerarquía sin volver a las tarjetas de IMEI.
+   Todos los cambios están limitados a esta vista y sus tokens de tema. */
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact {
+  --od-detail-radius: 12px;
+  --od-detail-inset: clamp(.85rem, 1.5vw, 1.15rem);
+}
+.nx-order-detail-v3.nx-order-detail-compact > .nx-order-masthead > .nx-order-hero {
+  padding: .35rem 0 .85rem;
+  align-items: center;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-hero h1 {
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-hero p {
+  line-height: 1.45;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-documents > .nx-order-documents-content {
+  padding: .35rem 0 .8rem;
+  gap: .65rem 1rem;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-documents-description svg {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-documents-tools > button[data-slot="button"] {
+  min-height: 36px;
+  border-radius: 8px;
+  background: var(--od-surface);
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-documents-tools > button[data-slot="button"] svg {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact > .nx-order-summary {
+  grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);
+  gap: .8rem 0;
+  padding: var(--od-detail-inset);
+  border: 1px solid var(--od-line);
+  border-radius: var(--od-detail-radius);
+  background: var(--od-surface);
+  box-shadow: none;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  min-width: 0;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div:not(.nx-order-overall-progress) {
+  padding: .1rem .9rem;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div:first-child {
+  padding-left: 0;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div::before,
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div::after {
+  display: none;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary p:first-child {
+  font-size: .7rem;
+  letter-spacing: .035em;
+  font-weight: 650;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary .font-tabular {
+  font-family: inherit;
+  font-size: clamp(1.2rem, 1.9vw, 1.65rem);
+  font-weight: 740;
+  letter-spacing: -.035em;
+  line-height: 1.25;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div:nth-child(2) .font-tabular {
+  font-size: clamp(.9rem, 1.4vw, 1.15rem);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > .nx-order-overall-progress {
+  padding: .65rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--od-line);
+  min-height: 0;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-overall-progress-heading {
+  margin-bottom: .45rem;
+  font-weight: 650;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-overall-track {
+  height: 5px;
+  background: hsl(var(--muted));
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-lines-header {
+  margin: 1rem 0 .7rem;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-lines-header h3 {
+  font-size: 1.02rem;
+  font-weight: 730;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-product-group {
+  margin: 0 0 .65rem;
+  padding: var(--od-detail-inset);
+  border: 1px solid var(--od-line);
+  border-radius: var(--od-detail-radius);
+  background: var(--od-surface);
+  box-shadow: none;
+  overflow: visible;
+}
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-product-group:hover {
+  border-color: hsl(var(--primary)/.28);
+  box-shadow: none;
+  transform: none;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > div:first-child {
+  padding: 0;
+  align-items: center;
+  gap: .6rem .9rem;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card .nx-order-line-photo {
+  width: 48px;
+  height: 48px;
+  background: hsl(var(--muted)/.35);
+  border: 0;
+  border-radius: 8px;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > div:first-child p.font-semibold {
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > div:first-child button[data-slot="button"] {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > .mt-3.h-2 {
+  height: 4px;
+  margin: .65rem 0 .3rem;
+  background: hsl(var(--muted));
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > p.mt-1 {
+  margin: .25rem 0 .55rem;
+  font-size: .72rem;
+  font-weight: 600;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > .nx-order-serials-heading {
+  margin: .6rem 0 .25rem;
+  font-size: .64rem;
+  letter-spacing: .03em;
+  font-weight: 650;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > .nx-order-serial-grid {
+  grid-template-columns: repeat(auto-fill,minmax(min(100%,12.5rem),1fr));
+  gap: 0 .9rem;
+  margin: .15rem 0 0;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card li.nx-order-imei {
+  min-height: 34px;
+  padding: .15rem .1rem;
+  border: 0;
+  border-bottom: 1px solid hsl(var(--border)/.55);
+  background: transparent;
+  border-radius: 0;
+  flex-wrap: nowrap;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card li.nx-order-imei span.font-mono {
+  font-size: .78rem;
+  font-weight: 550;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card li.nx-order-imei button {
+  flex-shrink: 0;
+}
+@media (max-width: 767px) {
+  .nx-order-detail-v3.nx-order-detail-compact > .nx-order-masthead > .nx-order-hero { align-items: stretch; }
+  .nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact > .nx-order-summary {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: .6rem 0;
+  }
+  .nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div:nth-child(2) {
+    padding: .55rem 0 .1rem;
+    border-left: 0;
+  }
+  .nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact .nx-order-summary > div:nth-child(2) .font-tabular {
+    font-size: .88rem;
+  }
+  .nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card > .nx-order-serial-grid { grid-template-columns: minmax(0,1fr); }
+  .nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card li.nx-order-imei { min-height: 44px; }
+  .nx-order-detail-v3.nx-order-detail-compact .nx-order-documents-tools > button[data-slot="button"] { min-height: 44px; }
+}
