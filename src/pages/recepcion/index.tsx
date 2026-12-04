@@ -6,7 +6,6 @@ import {
   ClipboardList,
   Boxes,
   Clock3,
-  ArrowRight,
   Building2,
   FileSpreadsheet,
   FileText,
@@ -363,7 +362,7 @@ const Recepciones = () => {
   };
 
   const renderCard = (row: ReceptionRow) => (
-    <div className="nx-reception-table__mobile space-y-3 p-3">
+    <div className="nx-reception-table__mobile space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
           <Checkbox
@@ -381,7 +380,7 @@ const Recepciones = () => {
                     <ProductThumbnail key={item.productId} src={product.imageUrl} alt={product.name} size="xs" />
                   ) : null;
                 })}
-                <p className="nx-reception-table__product truncate">{productSummary(row) || "—"}</p>
+                <p className="nx-reception-table__product break-words">{productSummary(row) || "—"}</p>
               </div>
               <p className="truncate text-xs text-muted-foreground">
                 {supplierName(row.reception.supplierId) ? `${supplierName(row.reception.supplierId)} · ` : ""}
@@ -404,7 +403,7 @@ const Recepciones = () => {
           <ReceptionSupplierDialog
             reception={db.receptions.find((item) => item.id === row.reception.id) ?? row.reception}
             suppliers={suppliers}
-            trigger={<Button size="sm" variant="outline" className="rounded-xl"><PencilLine className="h-4 w-4" /> Proveedor</Button>}
+            trigger={<Button size="sm" variant="ghost" className="rounded-lg"><PencilLine className="h-4 w-4" /> Proveedor</Button>}
           />
           {row.reception.status === "captura" ? (
             <Button size="sm" variant="outline" asChild>
@@ -423,17 +422,14 @@ const Recepciones = () => {
   );
 
   return (
-    <div className="space-y-5 stagger nx-operations nx-operations-recepcion nx-reception-premium">
+    <div className="space-y-4 stagger nx-operations nx-operations-recepcion nx-reception-premium nx-reception-compact">
       <header className="nx-reception-hero">
-        <div className="min-w-0">
-          <p className="nx-reception-hero__eyebrow">
-            <Boxes className="h-4 w-4" aria-hidden="true" />
-            Centro de mercancía
-          </p>
-          <h1 className="nx-reception-hero__title">{t("receptions.title")}</h1>
-          <p className="nx-reception-hero__description">
-            Controla las entradas de equipos y repuestos, su procedencia y cada serial o IMEI desde un solo lugar.
-          </p>
+        <div className="nx-reception-compact-heading">
+          <span className="nx-reception-heading-icon"><Boxes aria-hidden="true" /></span>
+          <div className="min-w-0">
+            <h1 className="nx-reception-hero__title">{t("receptions.title")}</h1>
+            <p className="nx-reception-hero__description">Entradas de mercancía, proveedores y seriales.</p>
+          </div>
         </div>
         <div className="nx-reception-hero__actions">
           <Button
@@ -451,8 +447,7 @@ const Recepciones = () => {
             <Link to="/recepcion/nueva">
               <PackagePlus aria-hidden="true" />
               {t("receptions.new")}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+              </Link>
           </Button>
         </div>
       </header>
@@ -484,7 +479,7 @@ const Recepciones = () => {
               </span>
             </div>
             <p className="nx-reception-stat__number">{receptionNumber.format(value)}</p>
-            <p className="nx-reception-stat__help">{help}</p>
+            <span className="sr-only">{help}</span>
           </div>
         ))}
       </section>
@@ -503,7 +498,7 @@ const Recepciones = () => {
             return (
               <Button
                 key={option || "all"}
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 aria-pressed={status === option}
                 onClick={() => setStatus(option)}
@@ -520,12 +515,13 @@ const Recepciones = () => {
         </span>
       </section>
 
-      {rows.length > 0 ? (
+      {rows.length > 0 || seleccionados.size > 0 ? (
         <div className={cn("nx-reception-selection",
           seleccionados.size > 0 && "nx-reception-selection--active")}>
           <Checkbox
             aria-label={t("export.selectAllVisible")}
-            checked={rows.every((row) => seleccionados.has(row.reception.id))}
+            checked={rows.length > 0 && rows.every((row) => seleccionados.has(row.reception.id))}
+            disabled={rows.length === 0}
             onCheckedChange={(marcado) =>
               setSeleccionados((previo) => {
                 const siguiente = new Set(previo);
@@ -546,20 +542,17 @@ const Recepciones = () => {
               <X aria-hidden="true" /> {t("common.clear")}
             </Button>
           ) : null}
-          <Button
+          {seleccionados.size > 0 ? <Button
             size="sm"
-            className="ml-auto rounded-xl"
-            disabled={seleccionados.size === 0}
+            className="ml-auto rounded-lg"
             onClick={() => {
               setExportScope("seleccionadas");
               setExportOpen(true);
             }}
           >
             <Download aria-hidden="true" />
-            {seleccionados.size > 0
-              ? t("export.exportSelectedCount", { count: seleccionados.size })
-              : t("export.button")}
-          </Button>
+            {t("export.exportSelectedCount", { count: seleccionados.size })}
+          </Button> : null}
         </div>
       ) : null}
 
@@ -583,16 +576,11 @@ const Recepciones = () => {
           ) : undefined
         }
         renderCard={renderCard}
-        footer={
-          <span className="nx-reception-table__footer">
-            <ClipboardList className="h-4 w-4" aria-hidden="true" />
-            {receptionNumber.format(rows.length)} recepciones mostradas
-          </span>
-        }
         columns={[
           {
             key: "select",
             header: "",
+            className: "w-12",
             cell: (row) => (
               <Checkbox
                 aria-label={t("export.selectForExport")}
@@ -630,6 +618,7 @@ const Recepciones = () => {
           {
             key: "units",
             header: t("receptions.units"),
+            align: "center",
             cell: (row) => (
               <span className="nx-reception-table__units">{receptionNumber.format(row.reception.status === "confirmada" ? row.units.length : row.serials.length)}</span>
             ),
@@ -654,7 +643,7 @@ const Recepciones = () => {
                   reception={db.receptions.find((item) => item.id === row.reception.id) ?? row.reception}
                   suppliers={suppliers}
                   trigger={
-                    <Button size="sm" variant="outline" title="Agregar o editar proveedor">
+                    <Button size="sm" variant="ghost" title="Agregar o editar proveedor">
                       <PencilLine className="h-4 w-4" /> Proveedor
                     </Button>
                   }
@@ -676,7 +665,7 @@ const Recepciones = () => {
       />
 
       <Sheet open={Boolean(selected)} onOpenChange={(open) => !open && cerrarPanel()}>
-        <SheetContent side="right" className="w-full overflow-y-auto p-0 sm:max-w-xl">
+        <SheetContent side="right" className="nx-reception-compact-detail w-full overflow-y-auto p-0 sm:max-w-xl">
           <SheetHeader className="sticky top-0 z-10 border-b bg-background px-6 py-5 text-left">
             <SheetTitle className="font-tabular text-lg">{selected?.reception.code}</SheetTitle>
             <SheetDescription>
@@ -688,14 +677,11 @@ const Recepciones = () => {
 
           <div className="space-y-5 px-6 py-5">
             {selected ? (
-              <div className="rounded-lg border bg-muted/30 p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b pb-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Proveedor</p>
                 <p className="mt-1 font-medium">
                   {supplierName(db.receptions.find((item) => item.id === selected.reception.id)?.supplierId)
                     ?? "Sin proveedor registrado"}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Los seriales de esta recepción consultan automáticamente este proveedor.
                 </p>
               </div>
             ) : null}
@@ -716,7 +702,7 @@ const Recepciones = () => {
                 </span>
               </div>
 
-              <div className="space-y-3 rounded-xl border bg-muted/20 p-3">
+              <div className="space-y-2 border-b pb-3">
                 <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm font-medium">
                   <Checkbox
                     aria-label="Seleccionar todos los seriales"
@@ -751,7 +737,7 @@ const Recepciones = () => {
               </div>
             </section>
 
-            <ul className="divide-y overflow-hidden rounded-xl border">
+            <ul className="divide-y">
               {unidadesOrdenadas.map((unit) => {
                 const product = db.products.find((item) => item.id === unit.productId);
                 const resaltada = serialResaltado === unit.serial.toLowerCase();
@@ -760,7 +746,7 @@ const Recepciones = () => {
                     key={unit.id}
                     id={resaltada ? "unidad-resaltada" : undefined}
                     className={cn(
-                      "flex items-center justify-between gap-3 p-3.5 transition-colors hover:bg-muted/30",
+                      "flex items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/30",
                       resaltada && "bg-primary/10 ring-1 ring-inset ring-primary/40",
                     )}
                   >

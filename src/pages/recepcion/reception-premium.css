@@ -573,3 +573,59 @@
   .nx-reception-premium .nx-reception-filter{padding:.48rem .72rem;font-size:.75rem;}
   .nx-reception-premium .nx-reception-table__mobile{padding:.85rem;border-radius:15px;}
 }
+
+/* Recepciones compactas: jerarquía operativa sin cajas decorativas. */
+.nx-reception-premium.nx-reception-compact .nx-reception-hero {
+  background:transparent; border:0; border-radius:0; box-shadow:none;
+  padding:.3rem 0; gap:.8rem; overflow:visible;
+}
+.nx-reception-premium.nx-reception-compact .nx-reception-hero::before,
+.nx-reception-premium.nx-reception-compact .nx-reception-hero::after { display:none; }
+.nx-reception-compact .nx-reception-compact-heading { display:flex; align-items:center; gap:.8rem; min-width:0; }
+.nx-reception-compact .nx-reception-heading-icon { display:grid; place-items:center; width:44px; height:44px; flex:none; color:hsl(var(--primary)); background:hsl(var(--primary)/.09); border-radius:12px; }
+.nx-reception-compact .nx-reception-heading-icon svg { width:22px; height:22px; }
+.nx-reception-premium.nx-reception-compact .nx-reception-hero__title { margin:0; font-size:clamp(1.4rem,2.2vw,1.85rem); }
+.nx-reception-premium.nx-reception-compact .nx-reception-hero__description { margin-top:.2rem; font-size:.8rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-hero__actions :is(button,a) { min-height:36px; border-radius:9px; box-shadow:none; }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat-grid { gap:0; padding:.65rem 0 .9rem; border-bottom:1px solid var(--rec-line); }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat { min-height:0; padding:.1rem clamp(.65rem,1.5vw,1.25rem); border:0; background:transparent; border-radius:0; box-shadow:none; }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat:first-child { padding-left:0; }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat + .nx-reception-stat { border-left:1px solid var(--rec-line); }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat::before,
+.nx-reception-premium.nx-reception-compact .nx-reception-stat::after { display:none; }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat__top { justify-content:flex-start; flex-direction:row-reverse; gap:.45rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat__icon { width:20px; height:20px; background:transparent; border:0; box-shadow:none; }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat__icon svg { width:17px; height:17px; }
+.nx-reception-premium.nx-reception-compact .nx-reception-stat__number { font-size:clamp(1.2rem,2.4vw,1.8rem); margin-top:.3rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-filterbar,
+.nx-reception-premium.nx-reception-compact .nx-reception-selection { background:transparent; border:0; border-radius:0; box-shadow:none; padding:.15rem 0; gap:.65rem; min-height:0; }
+.nx-reception-premium.nx-reception-compact .nx-reception-filterbar__search { max-width:430px; }
+.nx-reception-premium.nx-reception-compact .nx-reception-filterbar__search input { min-height:40px; border-radius:9px; background:var(--rec-surface); box-shadow:none; }
+.nx-reception-premium.nx-reception-compact .nx-reception-filter { min-height:34px; border:0; background:transparent; box-shadow:none; border-radius:7px; color:var(--rec-muted); padding:.4rem .65rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-filter[aria-pressed="true"] { background:hsl(var(--primary)/.1); color:var(--rec-ink); box-shadow:inset 0 -2px hsl(var(--primary)); }
+.nx-reception-premium.nx-reception-compact .nx-reception-filter__count { background:transparent; color:inherit; min-width:0; padding:0; }
+.nx-reception-premium.nx-reception-compact .nx-reception-selection { border-top:1px solid var(--rec-line); padding-top:.6rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-selection__count { font-size:.75rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-selection--active .nx-reception-selection__count { color:hsl(var(--primary)); font-weight:650; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table { background:var(--rec-surface); border:1px solid var(--rec-line); border-radius:12px; box-shadow:none; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table thead tr { background:hsl(var(--muted)/.45); }
+.nx-reception-premium.nx-reception-compact .nx-reception-table thead th { height:40px; padding-inline:.8rem; font-size:.66rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table tbody td { height:54px; padding:.55rem .8rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table tbody tr:hover { background:hsl(var(--primary)/.035); box-shadow:none; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table__code { font-weight:700; font-size:.85rem; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table__supplier { padding:0; border:0; border-radius:0; background:transparent; color:var(--rec-muted); font-weight:500; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table__units { background:transparent; padding:0; min-width:0; font-weight:650; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table__actions button { min-height:32px; border-radius:7px; font-weight:550; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table__mobile { background:transparent; border:0; border-radius:0; padding:0; }
+.nx-reception-premium.nx-reception-compact .nx-reception-table > .divide-y > div { padding:.85rem; }
+@media(max-width:960px) {
+  .nx-reception-premium.nx-reception-compact .nx-reception-stat-grid { row-gap:.85rem; }
+  .nx-reception-premium.nx-reception-compact .nx-reception-stat:nth-child(3) { border-left:0; padding-left:0; }
+}
+@media(max-width:767px) {
+  .nx-reception-premium.nx-reception-compact .nx-reception-hero__actions { display:flex; width:100%; }
+  .nx-reception-premium.nx-reception-compact .nx-reception-hero__actions > * { width:auto; flex:1 1 auto; }
+  .nx-reception-premium.nx-reception-compact .nx-reception-filterbar__search { max-width:none; }
+  .nx-reception-premium.nx-reception-compact .nx-reception-filterbar__tabs { gap:.15rem; }
+  .nx-reception-premium.nx-reception-compact .nx-reception-filter { font-size:.72rem; padding:.35rem .45rem; }
+}

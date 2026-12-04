@@ -86,6 +86,9 @@ describe("Recepciones premium · datos y acciones preservadas", () => {
     const counters = summary.querySelectorAll(".nx-reception-stat__number");
     expect([...counters].map((item) => item.textContent)).toEqual(["3", "2", "1", "3"]);
     expect(container.querySelectorAll(".nx-reception-stat")).toHaveLength(4);
+    expect(container.querySelector(".nx-reception-compact")).toBeTruthy();
+    expect(screen.queryByText("Centro de mercancía")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Exportar$/i })).toHaveLength(1);
     expect(screen.getByRole("link", { name: /Nueva recepción/ }).getAttribute("href")).toBe("/recepcion/nueva");
     expect(screen.getAllByText("REC-00001").length).toBeGreaterThan(0);
   });
