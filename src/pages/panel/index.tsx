@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Search,
   Sparkles,
-  Activity,
   Boxes,
   ClipboardList,
   ChevronDown,
@@ -58,6 +57,7 @@ import type { UnitCondition } from "@/lib/types";
 import { RankChart } from "./rank-chart";
 import "./panel-premium.css";
 import "./movement-premium.css";
+import "./dashboard-refined.css";
 import { MovementChartTooltip, MOVEMENT_SERIES } from "./movement-chart-tooltip";
 
 import { rankDatumsDeClientes, rankDatumsDeProductos, type RankDatum } from "@/lib/dashboard-charts";
@@ -281,7 +281,7 @@ const Panel = () => {
   const operationalChartTotal = operationalChartData.reduce((total, item) => total + item.value, 0);
 
   return (
-    <div className="space-y-7 stagger nx-dashboard-premium nx-dashboard-showcase">
+    <div className="space-y-5 stagger nx-dashboard-premium nx-dashboard-showcase nx-dashboard-refined">
       {/* 1 · Resumen de la operación: indicadores y accesos principales. */}
       <section className="nx-dashboard-block nx-dashboard-block--summary space-y-5" aria-label="Resumen de la operación">
       <div className="nx-dashboard-heading nx-dashboard-summary-heading">
@@ -289,18 +289,17 @@ const Panel = () => {
           <div className="nx-eyebrow"><Sparkles className="h-3.5 w-3.5" /> CENTRO DE OPERACIONES</div>
           <PageHeader title="Resumen de la operación" description="Indicadores actuales de inventario, pedidos y garantías." />
         </div>
-        <span className="nx-live-pill"><span className="nx-live-dot" /> Información de tu operación</span>
+        <Link to="/seriales" className="nx-dashboard-serial-link">Consultar seriales <ArrowRight className="h-4 w-4" /></Link>
       </div>
 
       <section aria-label="Período de actividad e informes" className="space-y-2">
         <div>
           <h2 className="text-sm font-semibold">Período de actividad e informes</h2>
           <p className="mt-1 text-xs text-muted-foreground">
-            Controla movimientos, estadísticas de actividad y exportaciones.
-            Los indicadores de stock y los rankings globales muestran su propio alcance.
+            Aplica a movimientos y exportaciones. El stock actual y los rankings globales mantienen su propio alcance.
           </p>
         </div>
-      <div className="grid grid-cols-2 items-end gap-x-4 gap-y-4 nx-dashboard-report-filters rounded-xl border bg-card p-4 sm:flex sm:flex-wrap sm:gap-3">
+      <div className="grid grid-cols-2 items-end gap-3 nx-dashboard-report-filters nx-refined-report sm:flex sm:flex-wrap">
         <div className="min-w-0">
           <label htmlFor="reporte-desde" className="block text-xs text-muted-foreground">Reporte desde</label>
           <input id="reporte-desde" type="date" value={reporteDesde} max={reporteHasta} onChange={(e) => { setReporteDesde(e.target.value); setMovementPreset("custom"); }} className="mt-1 box-border w-full min-w-0 rounded-md border bg-background px-2 py-2 text-sm sm:w-auto sm:px-3" />
@@ -321,7 +320,7 @@ const Panel = () => {
       </section>
 
       <section className="nx-kpi-section">
-        <div className="grid min-w-0 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 2xl:grid-cols-4 nx-refined-stock-grid">
           <StatCard label={t("dashboard.available")} value={<AnimatedNumber value={data.kpis.available} formatter={formatNumber} />} hint={t("dashboard.availableHint")} icon={Boxes} tone="success" premium />
           <StatCard label={t("dashboard.receivedThisMonth")} value={<AnimatedNumber value={data.kpis.receivedThisMonth} formatter={formatNumber} />} hint={`${t("dashboard.receivedHint")} · ${t("dashboard.comparisonPeriod")}`} icon={PackagePlus} tone="info" trend={receivedTrend.label} trendTone={receivedTrend.tone} premium />
           <button
@@ -334,7 +333,7 @@ const Panel = () => {
           </button>
 
         </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 nx-refined-links-grid">
           <Link to="/pedidos" className="nx-wide-stat">
             <div className="nx-wide-icon"><ClipboardList className="h-6 w-6" /></div>
             <div className="min-w-0 flex-1"><p className="nx-wide-label">{t("dashboard.openOrders")}</p><p className="nx-wide-value"><AnimatedNumber value={data.kpis.openOrders} formatter={formatNumber} /></p><p className="nx-wide-hint">{t("dashboard.openOrdersHint")}</p></div>
@@ -348,20 +347,12 @@ const Panel = () => {
         </div>
       </section>
 
-      <section className="nx-hero-strip">
-        <div className="nx-hero-icon"><Activity className="h-5 w-5" /></div>
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">Bienvenido a Nexora Smart Operations</p>
-          <p className="mt-1 text-xs opacity-80">Consulta tus indicadores y accede a las operaciones de tu bodega desde un solo lugar.</p>
-        </div>
-        <Link to="/seriales" className="nx-hero-link">Consultar seriales <ArrowRight className="h-4 w-4" /></Link>
-      </section>
+
 
       </section>
 
       {/* 2 · Movimiento y estado de operaciones: el período también controla exportaciones. */}
       <section className="nx-dashboard-block nx-dashboard-block--movement space-y-4" aria-label="Movimiento de inventario">
-      <p className="text-xs text-muted-foreground">El período para la gráfica y las exportaciones se selecciona al principio del panel.</p>
 
       <div className="nx-dashboard-analytics">
         <section className="nx-analytics-card nx-movement-premium" aria-labelledby="inventory-movement-heading">
@@ -546,7 +537,7 @@ const Panel = () => {
       </div>
       <div className="nx-ranking-grid grid grid-cols-1 gap-5 lg:grid-cols-2">
         <section className="premium-surface nx-ranking-card relative min-w-0 overflow-hidden p-4 transition-all duration-200 hover:shadow-elegant sm:p-5">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-primary/10 blur-3xl" />
+          <div aria-hidden="true" className="hidden" />
           <div className="relative mb-4 flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
               <span className="rounded-xl bg-primary/10 p-2 text-primary ring-1 ring-primary/10">
@@ -594,7 +585,7 @@ const Panel = () => {
         </section>
 
         <section className="premium-surface nx-ranking-card relative min-w-0 overflow-hidden p-4 transition-all duration-200 hover:shadow-elegant sm:p-5">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-info/10 blur-3xl" />
+          <div aria-hidden="true" className="hidden" />
           <div className="relative mb-4 flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
               <span className="rounded-xl bg-info/15 p-2 text-info ring-1 ring-info/10">
@@ -683,8 +674,8 @@ const Panel = () => {
             No hay garantías abiertas que requieran seguimiento.
           </div>
         ) : (
-          <div className="overflow-hidden rounded-[20px] border bg-card shadow-sm">
-            <div className="flex items-center justify-between gap-2 border-b bg-muted/20 px-5 py-4">
+          <div className="nx-refined-cases overflow-hidden rounded-xl border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
               <h3 className="text-sm font-semibold">Casos para revisar</h3>
               <span className="text-xs text-muted-foreground">Hasta 6 casos con mayor antigüedad</span>
             </div>
@@ -693,7 +684,7 @@ const Panel = () => {
                 const days = diasSinMovimiento(view);
                 return (
                   <Link key={view.warranty.id} to={`/garantias/${view.warranty.id}`}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-muted/40">
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-muted/40">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{view.warranty.code}</p>
                       <p className="truncate text-xs text-muted-foreground">

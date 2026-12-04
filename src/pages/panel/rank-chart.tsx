@@ -26,7 +26,7 @@ export const RankChart = ({ data, formatValue, summaryLabel, selectedSummaryLabe
 
   return (
     <div className="space-y-3">
-      <div className="relative isolate overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.08] via-card to-card p-4" aria-live="polite">
+      <div className="nx-refined-rank-summary relative isolate overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.08] via-card to-card p-4" aria-live="polite">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-primary/10 blur-3xl"
@@ -89,7 +89,7 @@ export const RankChart = ({ data, formatValue, summaryLabel, selectedSummaryLabe
               aria-pressed={active}
               onClick={() => setSelectedKey(row.key)}
               className={cn(
-                "group block w-full rounded-xl border px-2.5 py-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                "nx-refined-rank-row group block w-full rounded-xl border px-2.5 py-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                 active
                   ? "border-primary/40 bg-primary/[0.06]"
                   : "border-transparent hover:border-border/70 hover:bg-muted/35",
@@ -107,7 +107,7 @@ export const RankChart = ({ data, formatValue, summaryLabel, selectedSummaryLabe
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="mb-2 flex items-start justify-between gap-3">
-                    <span title={row.name} className="min-w-0 truncate text-sm font-semibold leading-5">
+                    <span title={row.name} className="min-w-0 break-words text-sm font-semibold leading-5">
                       {row.name}
                     </span>
                     <span className="font-tabular shrink-0 text-sm font-bold">{formatValue(row.value)}</span>
