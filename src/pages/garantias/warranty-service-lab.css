@@ -1149,3 +1149,75 @@
   .nx-warranties-service.nx-warranties-refined .nx-service-queue-polished .nx-service-ticket-actions :is(button,a) {min-height:44px;}
   .nx-warranties-service.nx-warranties-refined .nx-service-queue-polished .nx-ticket-status {justify-content:flex-start;}
 }
+
+/* Historial de garantías: archivo por cliente, sin panel exterior ni tarjetas anidadas.
+   Las notas se muestran íntegras; no se altera la clasificación ni el flujo de casos. */
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined > .nx-history-refined {
+  min-width:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+}
+.nx-history-refined .nx-history-filters {
+  display:flex; flex-wrap:wrap; align-items:flex-end; gap:.65rem .85rem;
+  padding:.15rem 0 .8rem; border-bottom:1px solid var(--svc-line);
+}
+.nx-history-refined .nx-history-query {flex:2 1 19rem; min-width:0;}
+.nx-history-refined .nx-history-reference {flex:1 1 12rem; min-width:0;}
+.nx-history-refined .nx-history-filters label {font-size:.75rem; font-weight:600; color:var(--svc-muted);}
+.nx-warranties-service .nx-history-refined .nx-history-filters :is(input,select) {
+  width:100%; min-width:0; min-height:40px; border-radius:8px; box-shadow:none;
+}
+.nx-history-refined .nx-history-filters button {min-height:40px; box-shadow:none; border-radius:8px;}
+.nx-history-refined .nx-history-count {font-size:.77rem; margin-block:.55rem;}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-history-refined .nx-service-lot {
+  border:1px solid var(--svc-line); border-radius:11px; background:var(--svc-card); box-shadow:none; overflow:hidden;
+}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-history-refined .nx-service-lot-header {
+  padding:.55rem .9rem; min-height:49px; border:0; background:transparent; gap:.6rem; box-shadow:none;
+}
+.nx-warranties-service.nx-warranties-refined .nx-history-refined .nx-warranty-lot-toggle {padding:.25rem 0; gap:.5rem;}
+.nx-history-refined .nx-warranty-lot-toggle > svg {width:18px; height:18px; padding:0; border:0; background:transparent;}
+.nx-warranties-service .nx-history-refined .nx-warranty-lot-title {font-weight:700; white-space:normal; overflow-wrap:anywhere;}
+.nx-warranties-service .nx-history-refined .nx-warranty-lot-subtitle {font-weight:400; margin-top:.12rem; white-space:normal; overflow-wrap:anywhere;}
+.nx-warranties-service.nx-warranties-refined .nx-history-refined .lote-expand {padding:0; background:transparent; border-top:1px solid var(--svc-line); container-type:inline-size;}
+.nx-warranties-service.nx-warranties-refined .nx-history-refined .lote-expand > div {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:0; padding:0;
+}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-history-refined .lote-expand > div > .nx-service-ticket {
+  display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:.55rem;
+  min-width:0; min-height:0; padding:.85rem .9rem; border:0; border-bottom:1px solid var(--svc-line);
+  border-radius:0; background:transparent; box-shadow:none; transform:none;
+}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-history-refined .lote-expand > div > .nx-service-ticket:last-child {border-bottom:0;}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-history-refined .lote-expand > div > .nx-service-ticket:hover {background:hsl(var(--primary)/.025);}
+.nx-history-refined .nx-service-ticket::before {display:none;}
+.nx-history-refined .nx-service-ticket[data-focused="true"] {outline:2px solid hsl(var(--primary)/.65); outline-offset:-2px;}
+.nx-history-refined :is(.nx-history-identity,.nx-history-outcome) {min-width:0;}
+.nx-history-refined .nx-history-identity > div:first-child {flex-wrap:wrap; gap:.35rem .6rem;}
+.nx-history-refined .nx-history-identity > div:first-child > div:first-child {flex:1 1 10rem;}
+.nx-history-refined .nx-ticket-status {flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-start; flex:0 1 auto; max-width:100%;}
+.nx-history-refined .nx-ticket-status > * {white-space:normal; max-width:100%;}
+.nx-warranties-service .nx-history-refined .nx-ticket-serial {flex-wrap:wrap; white-space:normal; overflow:visible; overflow-wrap:anywhere; color:var(--svc-muted); font-size:.77rem; font-weight:550;}
+.nx-history-refined .nx-ticket-product {margin-top:.45rem;}
+.nx-history-refined .nx-ticket-product p {white-space:normal; overflow-wrap:anywhere; font-weight:650;}
+.nx-history-refined .nx-ticket-customer {margin-top:.12rem; white-space:normal; overflow-wrap:anywhere;}
+.nx-history-refined .nx-service-ticket-meta {display:flex; flex-wrap:wrap; gap:.15rem .7rem; margin-top:.2rem;}
+.nx-history-refined .nx-service-ticket-meta > p {margin:0; font-size:.74rem; overflow-wrap:anywhere;}
+.nx-warranties-service .nx-history-refined .nx-history-outcome {margin:0; align-self:center;}
+.nx-history-refined .nx-history-outcome:empty {display:none;}
+.nx-history-refined .nx-history-outcome > p {white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.5;}
+.nx-history-refined .nx-history-outcome .nx-ticket-final-note {padding:0; margin:0; border:0; border-radius:0; background:transparent; font-size:.79rem; color:var(--svc-muted);}
+.nx-warranties-service .nx-history-refined .nx-service-ticket .nx-service-ticket-actions {margin:0; padding:0; border:0; align-self:center; gap:.3rem;}
+.nx-warranties-service .nx-history-refined .nx-service-ticket-actions :is(button,a) {min-height:34px; box-shadow:none; font-weight:650; border-radius:7px; white-space:normal;}
+.nx-history-refined .nx-service-ticket-actions a {color:hsl(var(--primary));}
+@container (min-width:850px) {
+  .nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-history-refined .lote-expand > div > .nx-service-ticket {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto; align-items:center; gap:1rem;
+  }
+  .nx-history-refined .nx-history-outcome:empty {display:block;}
+  .nx-warranties-service .nx-history-refined .nx-service-ticket .nx-service-ticket-actions {justify-content:flex-end; max-width:15rem;}
+}
+@media(max-width:640px) {
+  .nx-history-refined .nx-history-filters {gap:.65rem;}
+  .nx-history-refined .nx-history-query,.nx-history-refined .nx-history-reference {flex-basis:100%;}
+  .nx-warranties-service .nx-history-refined .nx-history-filters :is(input,select,button) {min-height:44px;}
+  .nx-warranties-service .nx-history-refined .nx-service-ticket-actions :is(button,a) {min-height:44px;}
+}

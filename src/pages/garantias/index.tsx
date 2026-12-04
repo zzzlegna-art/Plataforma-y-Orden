@@ -1543,7 +1543,7 @@ const Garantias = () => {
       </div>
     ) : null;
 
-  const renderCard = (view: WarrantyView, compactGroupOrigin?: WarrantyOrigin, serviceCompact = false) => {
+  const renderCard = (view: WarrantyView, compactGroupOrigin?: WarrantyOrigin, serviceCompact = false, historyCompact = false) => {
     const info = warrantyInfo(view);
     const isOpen = view.open;
     const notaFinal = view.events.length > 0 ? view.events[view.events.length - 1].notes ?? "" : "";
@@ -1552,8 +1552,7 @@ const Garantias = () => {
     const finalEntregado = notaFinalNormalizada.includes("entregado al cliente");
     const finalRetirado = notaFinalNormalizada.includes("retirado del inventario");
     const estancadaDias = isOpen ? (diasPorCaso.get(view.warranty.id) ?? 0) : 0;
-    return (
-      <div id={`garantia-operativa-${view.warranty.id}`} key={view.warranty.id} data-selected={seleccionados.has(view.warranty.id)} data-focused={focusId === view.warranty.id} className={cn("nx-service-ticket surface-hover scroll-mt-24 rounded-lg border bg-card p-4 shadow-sm", focusId === view.warranty.id && "border-primary ring-2 ring-primary/35 shadow-lg shadow-primary/10")}>
+    const identity = (<>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-tabular truncate text-sm font-semibold">
@@ -1584,17 +1583,21 @@ const Garantias = () => {
           <p className="truncate text-sm">{info.producto}</p>
         </div>
         <p className="nx-ticket-customer truncate text-xs text-muted-foreground">{info.cliente}</p>
+    </>);
+    const outcome = (<>
         {view.warranty.replacementUnitId ? (
           <p className="mt-1 break-all text-xs font-medium text-primary">
             Serial de reemplazo para el cliente: {db.units.find((unit) => unit.id === view.warranty.replacementUnitId)?.serial ?? "—"}
           </p>
         ) : null}
         {!isOpen && view.events.length > 0 && view.events[view.events.length - 1].notes ? (
-          <p className="mt-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs text-muted-foreground">
+          <p className="nx-ticket-final-note mt-2 rounded-md bg-muted/40 px-2 py-1.5 text-xs text-muted-foreground">
             {view.events[view.events.length - 1].notes}
           </p>
         ) : null}
-        {serviceCompact ? (
+    </>);
+    const metadata = (<>
+        {serviceCompact || historyCompact ? (
           <div className="nx-service-ticket-meta">
             <p className="nx-ticket-date text-xs text-muted-foreground">{formatDateTime(view.warranty.receivedAt)}</p>
             {view.tecnico ? <p className="nx-ticket-technician text-xs text-muted-foreground">{t("warranty.tecnico")}: {view.tecnico.nombre}</p> : null}
@@ -1605,6 +1608,8 @@ const Garantias = () => {
             {view.tecnico ? <p className="nx-ticket-technician mt-1 text-xs text-muted-foreground">{t("warranty.tecnico")}: {view.tecnico.nombre}</p> : null}
           </>
         )}
+    </>);
+    const resolution = (<>
         {view.warranty.resolucion ? (
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge
@@ -1616,6 +1621,8 @@ const Garantias = () => {
         {view.warranty.diagnostico ? (
           <p className="mt-2 text-xs text-muted-foreground">{view.warranty.diagnostico}</p>
         ) : null}
+    </>);
+    const actions = (
         <div className="nx-service-ticket-actions mt-3 flex flex-wrap items-center gap-2">
           {isOpen && garantiaSinImeiPendiente(view.warranty) ? (
             <RegistrarImeiDialog warranty={view.warranty}
@@ -1690,6 +1697,18 @@ const Garantias = () => {
             <Link to={`/garantias/${view.warranty.id}`}>{t("common.view")}</Link>
           </Button>
         </div>
+    );
+    return (
+      <div id={`garantia-operativa-${view.warranty.id}`} key={view.warranty.id} data-selected={seleccionados.has(view.warranty.id)} data-focused={focusId === view.warranty.id} className={cn("nx-service-ticket surface-hover scroll-mt-24 rounded-lg border bg-card p-4 shadow-sm", focusId === view.warranty.id && "border-primary ring-2 ring-primary/35 shadow-lg shadow-primary/10")}>
+        {historyCompact ? (
+          <>
+            <div className="nx-history-identity">{identity}{metadata}</div>
+            <div className="nx-history-outcome">{outcome}{resolution}</div>
+            {actions}
+          </>
+        ) : (
+          <>{identity}{outcome}{metadata}{resolution}{actions}</>
+        )}
       </div>
     );
   };
@@ -2568,15 +2587,19 @@ const Garantias = () => {
 
       {/* ============ HISTORIAL ============ */}
       {tab === "historial" ? (
-        <div className="nx-service-history animate-fade-in space-y-3">
-          <Input
-            {...SEARCH_INPUT_PROPS}
-            value={filtroHistorial}
-            placeholder="Buscar por referencia, IMEI, cliente o código de garantía"
-            onChange={(event) => setFiltroHistorial(event.target.value)}
-          />
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[220px] flex-1 space-y-1">
+        <div className="nx-service-history nx-history-refined animate-fade-in space-y-3">
+          <div className="nx-history-filters">
+            <div className="nx-history-query space-y-1">
+              <Label htmlFor="historial-busqueda">Buscar garantía</Label>
+              <Input
+                {...SEARCH_INPUT_PROPS}
+                id="historial-busqueda"
+                value={filtroHistorial}
+                placeholder="Referencia, IMEI, cliente o código"
+                onChange={(event) => setFiltroHistorial(event.target.value)}
+              />
+            </div>
+            <div className="nx-history-reference space-y-1">
               <Label htmlFor="historial-referencia">Filtrar por referencia</Label>
               <select
                 id="historial-referencia"
@@ -2611,18 +2634,18 @@ const Garantias = () => {
             );
             return (
               <>
-                <p className="text-sm text-muted-foreground">{rows.length} {rows.length === 1 ? "garantía encontrada" : "garantías encontradas"}</p>
+                <p className="nx-history-count text-sm text-muted-foreground" aria-live="polite">{rows.length} {rows.length === 1 ? "garantía encontrada" : "garantías encontradas"}</p>
                 {rows.length === 0 ? (
                   <EmptyState icon={History} title={t("warranty.emptyTitle")} description={t("warranty.emptyDescription")} />
                 ) : (
-                  <div className="space-y-3">
+                  <div className="nx-history-groups space-y-3">
                     {agruparHistorial(rows).map((lote) => (
                       <LoteGarantias
                         key={lote.key}
                         lote={lote}
                         cerrado={!lotesAbiertos.has(lote.key)}
                         onToggle={() => toggleLoteAbierto(lote.key)}
-                        renderCard={renderCard}
+                        renderCard={(view) => renderCard(view, undefined, false, true)}
                         t={t}
                         mostrarOrigen={false}
                       />
