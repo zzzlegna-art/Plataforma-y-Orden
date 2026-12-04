@@ -1,0 +1,15 @@
+/* Liberación: interfaz compacta; las reglas de autorización y confirmación siguen intactas. */
+.nx-trace-release-view.nx-serial-trace-premium.nx-trace-lab > .nx-trace-nav {position:static;backdrop-filter:none;}
+.nx-release-compact {min-width:0;}
+.nx-release-compact .nx-release-form {max-width:100%;min-width:0;padding:.2rem 0;}
+.nx-release-intro {display:flex;align-items:center;gap:.6rem;padding:.35rem 0 .8rem;border-bottom:1px solid hsl(var(--border));font-size:.8rem;color:hsl(var(--muted-foreground));}
+.nx-release-form label {font-weight:650;font-size:.8rem;}
+.nx-release-form input,.nx-release-form textarea {border-radius:9px;background:hsl(var(--card));}
+.nx-release-form textarea {min-height:120px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.83rem;line-height:1.6;}
+.nx-release-actions {display:flex;justify-content:flex-end;align-items:center;gap:.5rem;padding-top:1rem;border-top:1px solid hsl(var(--border));}
+.nx-release-submit {min-height:40px;border-radius:8px;}
+.nx-release-results {padding-top:1rem;border-top:1px solid hsl(var(--border));}
+.nx-release-result-list {border:1px solid hsl(var(--border));border-radius:10px;background:hsl(var(--card));}
+.nx-release-result-list li {min-width:0;flex-wrap:wrap;padding:.7rem .85rem;}
+.nx-release-result-list li > div {flex:1 1 180px;overflow-wrap:anywhere;}
+@media(max-width:767px) {.nx-release-submit {width:100%;}.nx-release-form textarea {min-height:105px;}.nx-release-result-list li {padding:.65rem;}}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LockOpen } from "lucide-react";
+import { LockOpen, ShieldAlert } from "lucide-react";
+import "./liberar-compact.css";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PageHeader } from "@/components/shared/page-header";
@@ -49,27 +50,28 @@ const LiberarSeriales = ({ embedded = false }: { embedded?: boolean }) => {
   const conProblema = resultados ? resultados.length - liberados : 0;
 
   return (
-    <div className="nx-trace-release space-y-5 stagger">
+    <div className="nx-trace-release nx-release-compact space-y-4 stagger">
       {!embedded ? <PageHeader title={t("liberar.title")} description={t("liberar.subtitle")} /> : null}
 
-      <section className="nx-trace-release-form space-y-3 rounded-lg border bg-card p-4 shadow-sm">
-        <div className="nx-trace-release-heading">
-          <div className="nx-trace-section-kicker">ADMINISTRACIÓN / OPERACIÓN AUTORIZADA</div>
-          <h2>Liberación de identificadores</h2>
-          <p>Prepara la lista de seriales y verifica la información antes de confirmar.</p>
+      <section className="nx-release-form space-y-4">
+        <div className="nx-release-intro">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <p>Operación administrativa. Revisa los identificadores antes de confirmar su liberación.</p>
         </div>
         <div className="space-y-2">
-          <Label>{t("liberar.motivo")}</Label>
+          <Label htmlFor="release-reason">{t("liberar.motivo")}</Label>
           <Input
+            id="release-reason"
             value={motivo}
             placeholder={t("liberar.motivoPlaceholder")}
             onChange={(event) => setMotivo(event.target.value)}
           />
         </div>
         <div className="space-y-2">
-          <Label>{t("liberar.serials")}</Label>
+          <div className="flex flex-wrap items-center justify-between gap-2"><Label htmlFor="release-serials">{t("liberar.serials")}</Label><span className="text-xs text-muted-foreground tabular-nums">{seriales.length} {seriales.length === 1 ? "serial en lista" : "seriales en lista"}</span></div>
           <Textarea
-            rows={6}
+            id="release-serials"
+            rows={5}
             value={lista}
             placeholder={t("liberar.serialsPlaceholder")}
             onChange={(event) => setLista(event.target.value)}
@@ -77,13 +79,17 @@ const LiberarSeriales = ({ embedded = false }: { embedded?: boolean }) => {
           />
           <p className="text-xs text-muted-foreground">{t("liberar.hint")}</p>
         </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Agregar por escaneo</p>
         <SerialScanInput
           onScan={(serial) => setLista((previous) => (previous.trim() ? `${previous.trim()}\n${serial}` : serial))}
           hint={t("liberar.scanHint")}
         />
+        </div>
+        <div className="nx-release-actions">
         <ConfirmDialog
           trigger={
-            <Button type="button" loading={pendiente} disabled={seriales.length === 0} className="w-full">
+            <Button type="button" loading={pendiente} disabled={seriales.length === 0 || pendiente} variant="destructive" className="nx-release-submit">
               <LockOpen />
               {t("liberar.action", { count: seriales.length })}
             </Button>
@@ -94,22 +100,24 @@ const LiberarSeriales = ({ embedded = false }: { embedded?: boolean }) => {
           destructive
           onConfirm={ejecutar}
         />
+        </div>
       </section>
 
       {resultados ? (
-        <section className="space-y-3">
+        <section className="nx-release-results space-y-3" aria-label="Resultados de liberación">
+          <h2 className="text-sm font-semibold">Resultado de la operación</h2>
           <div className="flex flex-wrap gap-2">
             <Badge tone="success" label={t("liberar.liberados", { count: liberados })} />
             {conProblema > 0 ? (
               <Badge tone="warning" label={t("liberar.problemas", { count: conProblema })} />
             ) : null}
           </div>
-          <ul className="divide-y rounded-lg border bg-card">
+          <ul className="nx-release-result-list divide-y">
             {resultados.map((resultado) => (
               <li key={resultado.imei} className="flex items-center justify-between gap-3 px-4 py-2.5">
                 <div className="min-w-0">
-                  <p className="font-tabular truncate text-sm">{resultado.imei}</p>
-                  <p className="truncate text-xs text-muted-foreground">{resultado.detalle}</p>
+                  <p className="font-tabular break-all text-sm font-medium">{resultado.imei}</p>
+                  <p className="break-words text-xs text-muted-foreground">{resultado.detalle}</p>
                 </div>
                 <Badge tone={TONE_RESULTADO[resultado.resultado]} label={t(`liberar.resultado.${resultado.resultado}`)} />
               </li>

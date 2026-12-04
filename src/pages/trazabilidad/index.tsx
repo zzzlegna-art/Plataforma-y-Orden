@@ -5,7 +5,6 @@ import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { RequirePermission } from "@/components/auth/require-auth";
-import { PageHeader } from "@/components/shared/page-header";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/use-permissions";
 import LiberarSeriales from "@/pages/liberar";
@@ -48,28 +47,15 @@ const TrazabilidadSeriales = () => {
   };
 
   return (
-    <div className={`nx-serial-trace-premium nx-trace-lab space-y-5 stagger${activeTab === "historial" ? " nx-trace-history-view" : activeTab === "seriales" ? " nx-trace-units-view" : activeTab === "previos" ? " nx-trace-previos-view" : ""}`}>
-      {activeTab === "historial" || activeTab === "seriales" || activeTab === "previos" ? (
+    <div className={`nx-serial-trace-premium nx-trace-lab space-y-5 stagger${activeTab === "historial" ? " nx-trace-history-view" : activeTab === "seriales" ? " nx-trace-units-view" : activeTab === "previos" ? " nx-trace-previos-view" : " nx-trace-release-view"}`}>
         <header className="nx-history-heading">
-          <span className="nx-history-heading-icon">{activeTab === "historial" ? <History aria-hidden="true" /> : activeTab === "previos" ? <Archive aria-hidden="true" /> : <ScanLine aria-hidden="true" />}</span>
+          <span className="nx-history-heading-icon">{activeTab === "historial" ? <History aria-hidden="true" /> : activeTab === "previos" ? <Archive aria-hidden="true" /> : activeTab === "liberar" ? <Unlock aria-hidden="true" /> : <ScanLine aria-hidden="true" />}</span>
           <div className="min-w-0">
-            <h1>{activeTab === "historial" ? t("serialHistory.title") : activeTab === "previos" ? t("serialesPrevios.title") : t("nav.units")}</h1>
-            <p>{activeTab === "historial" ? "Consulta la trazabilidad de un equipo por serial o IMEI." : activeTab === "previos" ? t("serialesPrevios.subtitle") : "Consulta y localiza equipos registrados por serial, IMEI o referencia."}</p>
+            <h1>{activeTab === "historial" ? t("serialHistory.title") : activeTab === "previos" ? t("serialesPrevios.title") : activeTab === "liberar" ? t("liberar.title") : t("nav.units")}</h1>
+            <p>{activeTab === "historial" ? "Consulta la trazabilidad de un equipo por serial o IMEI." : activeTab === "previos" ? t("serialesPrevios.subtitle") : activeTab === "liberar" ? "Gestiona la liberación de identificadores del inventario." : "Consulta y localiza equipos registrados por serial, IMEI o referencia."}</p>
           </div>
         </header>
-      ) : (
-      <header className="nx-trace-masthead">
-        <div className="nx-trace-masthead-top">
-          <span className="nx-trace-identity"><ScanLine size={15} aria-hidden="true" /> NEXORA / INTELLIGENCE CENTER</span>
-          <span className="nx-trace-version">SERIAL TRACKING SYSTEM</span>
-        </div>
-        <PageHeader className="nx-trace-page-title" title={t("serialTrace.title")} description={t("serialTrace.subtitle")} />
-        <div className="nx-trace-masthead-foot">
-          <span><span className="nx-trace-signal" aria-hidden="true" /> IDENTIFICACIÓN DE EQUIPOS</span>
-          <span>CONSULTA / HISTORIAL / CONTROL</span>
-        </div>
-      </header>
-      )}
+
 
       <div
         className="nx-trace-nav grid grid-cols-2 gap-2 rounded-lg border bg-card p-2 shadow-sm sm:grid-cols-4"
