@@ -9,6 +9,8 @@ import {
   BookOpen,
   Camera,
   Check,
+  ChevronDown,
+  Download,
   Cpu,
   Droplets,
   HardDrive,
@@ -44,11 +46,11 @@ import { toast } from "sonner";
 
 import { DataTable } from "@/components/shared/data-table";
 import { ExportDialog } from "@/components/shared/export-dialog";
-import { PageHeader } from "@/components/shared/page-header";
 import { SearchField } from "@/components/shared/search-field";
 import { OptionSelect } from "@/components/shared/option-select";
 import { ActiveBadge, LowStockBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -89,92 +91,23 @@ import "./inventory-premium.css";
 
 type StatTone = "primary" | "info" | "warning";
 
-const STAT_TONES: Record<StatTone, { icon: string; bar: string; glow: string }> = {
-  primary: {
-    icon: "bg-primary/10 text-primary",
-    bar: "bg-primary",
-    glow: "from-primary/10",
-  },
-  info: {
-    icon: "bg-info/10 text-info",
-    bar: "bg-info",
-    glow: "from-info/10",
-  },
-  warning: {
-    icon: "bg-warning/10 text-warning",
-    bar: "bg-warning",
-    glow: "from-warning/10",
-  },
-};
-
-const STAT_BAR_HEIGHTS = [12, 19, 27, 36, 44] as const;
-
 const InventoryStatCard = ({
-  label,
-  value,
-  hint,
-  icon: Icon,
-  tone,
+  label, value, hint, icon: Icon, tone,
 }: {
   label: string;
   value: number;
   hint: string;
   icon: LucideIcon;
   tone: StatTone;
-}) => {
-  const styles = STAT_TONES[tone];
-
-  return (
-    <div className="group relative isolate overflow-hidden rounded-2xl border border-border/70 bg-card p-4 shadow-[0_14px_36px_-26px_rgba(15,39,64,.38)] transition duration-200 [@media(hover:hover)]:hover:-translate-y-0.5 [@media(hover:hover)]:hover:shadow-elegant motion-reduce:transition-none">
-      <div
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none absolute inset-y-0 right-0 w-28 bg-gradient-to-l to-transparent opacity-80",
-          styles.glow,
-        )}
-      />
-      <div className="relative flex min-h-[104px] items-center gap-3">
-        <div
-          className={cn(
-            "grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-inset ring-current/10",
-            styles.icon,
-          )}
-        >
-          <Icon className="h-6 w-6" strokeWidth={1.8} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            {label}
-          </p>
-          <p className="font-tabular mt-1 text-3xl font-bold leading-none tracking-tight">
-            {value.toLocaleString()}
-          </p>
-          <p className="mt-2 text-xs leading-4 text-muted-foreground">{hint}</p>
-        </div>
-        <div
-          aria-hidden="true"
-          className="flex h-11 shrink-0 items-end gap-1.5 pb-0.5"
-        >
-          {STAT_BAR_HEIGHTS.map((height, index) => (
-            <span
-              key={height}
-              className={cn(
-                "w-1.5 origin-bottom rounded-full opacity-70 transition-transform duration-200",
-                styles.bar,
-                "[@media(hover:hover)]:group-hover:scale-y-110",
-              )}
-              style={{ height, opacity: 0.3 + index * 0.15 }}
-            />
-          ))}
-        </div>
-      </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-4 bottom-0 h-px bg-gradient-to-r from-transparent via-border to-transparent"
-      />
+}) => (
+  <div className="nx-catalog-metric" data-tone={tone} title={hint}>
+    <Icon className="nx-catalog-metric-icon" aria-hidden="true" strokeWidth={1.8} />
+    <div className="min-w-0">
+      <p className="nx-catalog-metric-label">{label}</p>
+      <p className="nx-catalog-metric-value font-tabular">{value.toLocaleString()}</p>
     </div>
-  );
-};
+  </div>
+);
 
 const PRODUCT_THUMB_TONES: Record<string, string> = {
   celular:
@@ -275,7 +208,7 @@ const ProductThumbnail = ({
             : product.categoria === "repuesto"
               ? Wrench
               : Package;
-  const sizeClasses = size === "md" ? "h-16 w-16" : "h-20 w-20";
+  const sizeClasses = size === "md" ? "h-14 w-14" : "h-12 w-12";
   const thumbnailClasses = cn(
     "relative isolate grid shrink-0 place-items-center overflow-hidden rounded-2xl bg-gradient-to-br shadow-sm ring-1 ring-inset transition-all duration-200",
     sizeClasses,
@@ -506,16 +439,10 @@ const CondicionPill = ({
   label: string;
   count: number;
 }) => (
-  <span
-    className={cn(
-      "inline-flex items-center gap-1.5 rounded-full border py-0.5 pl-2.5 pr-1 text-xs font-medium",
-      tone === "primary"
-        ? "border-transparent bg-primary/12 text-primary"
-        : "border-border bg-muted text-muted-foreground",
-    )}
-  >
+  <span className="nx-catalog-condition" data-tone={tone}>
+    <span className="nx-catalog-condition-dot" aria-hidden="true" />
     {label}
-    <span className="font-tabular min-w-5 rounded-full bg-background/70 px-1.5 text-center font-semibold">
+    <span className="font-tabular font-semibold text-foreground">
       {count}
     </span>
   </span>
@@ -801,7 +728,7 @@ const Inventario = () => {
   };
 
   const renderCard = (row: ProductRow) => (
-    <div className="space-y-3">
+    <div className="nx-catalog-mobile-row space-y-2">
       <div className="flex items-start gap-3">
         <ProductThumbnail
           product={row.product}
@@ -812,7 +739,7 @@ const Inventario = () => {
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate font-semibold leading-snug">{row.product.name}</p>
+              <p className="break-words text-sm font-semibold leading-snug">{row.product.name}</p>
               <p className="font-tabular mt-0.5 truncate text-xs text-muted-foreground">
                 {row.product.sku}
                 {row.brand ? ` · ${row.brand.name}` : ""}
@@ -828,13 +755,13 @@ const Inventario = () => {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-1 border-t border-border/60 pt-3 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span className="font-tabular font-semibold">{row.stock.disponible} libres</span>
         <span className="font-tabular text-amber-700 dark:text-amber-300">{row.stock.enPedidos} en pedidos</span>
         <span className="text-xs text-muted-foreground">{row.stock.enSedeFisica} físicos</span>
       </div>
       <CondicionPills stock={row.stock} />
-      <div className="flex gap-2 pt-1">
+      <div className="flex gap-2">
         <Button size="sm" variant="outline" asChild className="flex-1 rounded-xl">
           <Link to={detalleUrl(row.product.id)}>
             <Eye />
@@ -855,66 +782,38 @@ const Inventario = () => {
   );
 
   return (
-    <div className="space-y-5 stagger nx-operations nx-operations-inventario">
-      <PageHeader
-        title={t("product.title")}
-        description={t("product.subtitle")}
-        actions={
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-            <ProductImportDialog
-              trigger={
-                <Button variant="outline" className="w-full min-w-0 justify-center text-xs sm:w-auto sm:text-sm">
-                  <FileUp />
-                  {t("productImport.openButton")}
-                </Button>
-              }
-            />
-            <Button
-              variant="outline"
-              className="w-full min-w-0 justify-center text-xs sm:w-auto sm:text-sm"
-              onClick={() => {
-                setCatalogFormat("pdf");
-                setCatalogExportOpen(true);
-              }}
-            >
-              <BookOpen />
-              {t("catalog.exportButton")}
-            </Button>
-            <Button
-              variant="outline"
-              className="w-full min-w-0 justify-center text-xs sm:w-auto sm:text-sm"
-              onClick={() => {
-                setExportFormat("pdf");
-                setExportOpen(true);
-              }}
-            >
-              <FileText />
-              {t("export.pdf")}
-            </Button>
-            <Button
-              variant="outline"
-              className="w-full min-w-0 justify-center text-xs sm:w-auto sm:text-sm"
-              onClick={() => {
-                setExportFormat("excel");
-                setExportOpen(true);
-              }}
-            >
-              <FileSpreadsheet />
-              {t("export.excel")}
-            </Button>
-            <ProductFormDialog
-              trigger={
-                <Button className="col-span-2 w-full min-w-0 sm:col-span-1 sm:w-auto">
-                  <Plus />
-                  {t("product.new")}
-                </Button>
-              }
-            />
+    <div className="space-y-4 stagger nx-operations nx-operations-inventario nx-catalog-compact">
+      <header className="nx-catalog-header">
+        <div className="nx-catalog-heading">
+          <span className="nx-catalog-heading-icon"><Boxes aria-hidden="true" /></span>
+          <div className="min-w-0">
+            <h1>{t("nav.inventory")}</h1>
+            <p>Catálogo de productos y existencias.</p>
           </div>
-        }
-      />
+        </div>
+        <div className="nx-catalog-header-actions">
+          <ProductImportDialog trigger={<Button variant="ghost" size="sm"><FileUp />{t("productImport.openButton")}</Button>} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm"><Download /> Exportar <ChevronDown className="h-3.5 w-3.5" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => { setCatalogFormat("pdf"); setCatalogExportOpen(true); }}>
+                <BookOpen className="mr-2 h-4 w-4" />{t("catalog.exportButton")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { setExportFormat("pdf"); setExportOpen(true); }}>
+                <FileText className="mr-2 h-4 w-4" />{t("export.pdf")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => { setExportFormat("excel"); setExportOpen(true); }}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />{t("export.excel")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ProductFormDialog trigger={<Button size="sm"><Plus />{t("product.new")}</Button>} />
+        </div>
+      </header>
 
-      <div className="nx-inventory-stats grid gap-3 sm:grid-cols-3">
+      <div className="nx-catalog-metrics" aria-label="Resumen de inventario según filtros">
         <InventoryStatCard
           label={t("product.statProducts")}
           value={rows.length}
@@ -939,17 +838,14 @@ const Inventario = () => {
       </div>
 
 
-      <div className="nx-inventory-filters space-y-4 rounded-2xl border border-border/70 bg-card p-4 shadow-sm">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <div className="space-y-1.5">
+      <div className="nx-catalog-filters">
+        <div className="nx-catalog-search-grid">
+          <div className="min-w-0" title={t("product.searchHint")}>
             <SearchField
               value={search}
               onChange={setSearch}
               placeholder={t("product.searchPlaceholder")}
             />
-            <p className="px-1 text-xs leading-relaxed text-muted-foreground">
-              {t("product.searchHint")}
-            </p>
           </div>
           <OptionSelect
             value={tipo}
@@ -971,18 +867,19 @@ const Inventario = () => {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+        <div className="nx-catalog-filter-row">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t("export.conditionQuestion")}
             </span>
-            <div className="flex gap-1 rounded-full border bg-muted/40 p-1">
+            <div className="nx-catalog-condition-tabs">
               {(["", "nuevo", "seminuevo"] as const).map((option) => (
                 <Button
                   key={option}
                   size="sm"
                   variant={condicion === option ? "default" : "ghost"}
-                  className="h-8 rounded-full px-4"
+                  className="h-8 px-3"
+                  aria-pressed={condicion === option}
                   onClick={() => setCondicion(option)}
                 >
                   {option === ""
@@ -995,18 +892,12 @@ const Inventario = () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 rounded-full"
-              onClick={() => setParams((previous) => clearInventoryFilters(previous), { replace: true })}
-            >
-              Limpiar filtros
-            </Button>
+            {(search || tipo || brandId || lowOnly || includeInactive || condicion) ? <Button variant="ghost" size="sm" onClick={() => setParams((previous) => clearInventoryFilters(previous), { replace: true })}>Limpiar filtros</Button> : null}
             <Button
               variant={lowOnly ? "default" : "outline"}
               size="sm"
-              className="h-8 rounded-full"
+              className="h-8 rounded-lg"
+              aria-pressed={lowOnly}
               onClick={() => setLowOnly(!lowOnly)}
             >
               {lowOnly ? <Check /> : null}
@@ -1015,7 +906,8 @@ const Inventario = () => {
             <Button
               variant={includeInactive ? "default" : "outline"}
               size="sm"
-              className="h-8 rounded-full"
+              className="h-8 rounded-lg"
+              aria-pressed={includeInactive}
               onClick={() => setIncludeInactive(!includeInactive)}
             >
               {includeInactive ? <Check /> : null}
@@ -1025,6 +917,7 @@ const Inventario = () => {
         </div>
       </div>
 
+      <div className="nx-catalog-list-title"><h2>{t("product.title")}</h2><span className="text-xs text-muted-foreground font-tabular">{t("common.resultsCount", { count: rows.length })}</span></div>
       <DataTable<ProductRow>
         rows={rows}
         rowKey={(row) => row.product.id}
@@ -1052,10 +945,10 @@ const Inventario = () => {
           ) : undefined
         }
         renderCard={renderCard}
-        className="nx-inventory-table rounded-2xl border-border/70 shadow-sm"
+        className="nx-inventory-table nx-catalog-table"
         rowClassName={(row) =>
           cn(
-            "border-b border-border [&>td]:border-b [&>td]:border-border/80",
+            "border-b border-border/70",
             !row.product.isActive && "opacity-60",
           )
         }
@@ -1063,9 +956,9 @@ const Inventario = () => {
           {
             key: "product",
             header: t("product.title"),
-            className: "min-w-[280px]",
+            className: "min-w-[240px]",
             cell: (row) => (
-              <div className="flex min-w-0 items-center gap-3 py-1">
+              <div className="flex min-w-0 items-center gap-3">
                 <ProductThumbnail
                   product={row.product}
                   brandName={row.brand?.name}
@@ -1074,12 +967,12 @@ const Inventario = () => {
                 <div className="min-w-0 space-y-1">
                   <Link
                     to={detalleUrl(row.product.id)}
-                    className="block font-semibold leading-snug hover:text-primary hover:underline"
+                    className="block break-words text-sm font-semibold leading-snug hover:text-primary hover:underline"
                   >
                     {row.product.name}
                   </Link>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-tabular rounded-md border border-border/70 bg-muted/60 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                    <span className="font-tabular text-xs text-muted-foreground">
                       {row.product.sku}
                     </span>
                     {!row.product.isActive ? <ActiveBadge isActive={false} /> : null}
@@ -1111,7 +1004,7 @@ const Inventario = () => {
             className: "whitespace-nowrap",
             cell: (row) => (
               <div className="flex items-center justify-end gap-1.5">
-                <Button size="sm" variant="outline" className="h-8" asChild>
+                <Button size="sm" variant="ghost" className="h-8" asChild>
                   <Link to={detalleUrl(row.product.id)}>
                     <Eye />
                     {t("common.view")}
