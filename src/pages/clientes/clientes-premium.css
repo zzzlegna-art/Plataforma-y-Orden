@@ -506,3 +506,72 @@
   .nx-customers-crm .nx-clients-category-tabs .nx-clients-filter,
   .nx-customers-crm .nx-clients-table tbody tr { transition: none; }
 }
+
+/* Directorio compacto y ficha comercial: sin capas decorativas ni ayudas repetidas. */
+.nx-customers-crm.nx-customers-compact .nx-crm-masthead {
+  padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:visible;
+}
+.nx-customers-crm.nx-customers-compact .nx-crm-masthead::before { display:none; }
+.nx-customers-compact .nx-client-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; }
+.nx-customers-crm.nx-customers-compact .nx-crm-page-heading { margin:0 0 .8rem; padding:.25rem 0; }
+.nx-client-heading-title { display:flex; align-items:center; gap:.8rem; min-width:0; }
+.nx-client-heading-icon { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:12px; background:hsl(var(--primary)/.09); color:hsl(var(--primary)); }
+.nx-client-heading-icon svg { width:21px; height:21px; }
+.nx-customers-crm.nx-customers-compact .nx-crm-page-heading h1 { font-size:clamp(1.4rem,2.2vw,1.85rem); line-height:1.2; letter-spacing:-.04em; }
+.nx-customers-crm.nx-customers-compact .nx-crm-page-heading p { margin-top:.2rem; font-size:.8rem; line-height:1.4; }
+.nx-customers-crm.nx-customers-compact .nx-crm-create { min-height:36px; padding-inline:.8rem; border-radius:8px; background:hsl(var(--primary)); box-shadow:none; }
+.nx-customers-crm.nx-customers-compact .nx-crm-ledger { background:transparent; border-top:0; border-bottom:1px solid var(--crm-line); padding:.3rem 0 .75rem; }
+.nx-customers-crm.nx-customers-compact .nx-crm-ledger-item { padding:.25rem clamp(.6rem,1.6vw,1.25rem); gap:.2rem; }
+.nx-customers-crm.nx-customers-compact .nx-crm-ledger-item:first-child { padding-left:0; }
+.nx-customers-crm.nx-customers-compact .nx-crm-ledger-number { font-size:clamp(1.2rem,2.3vw,1.8rem); }
+.nx-customers-crm.nx-customers-compact .nx-crm-directory { border:0; border-radius:0; background:transparent; box-shadow:none; padding:0; }
+.nx-customers-crm.nx-customers-compact .nx-crm-directory-heading { margin-bottom:.65rem; align-items:center; gap:.5rem; }
+.nx-customers-crm.nx-customers-compact .nx-crm-directory-heading h2 { font-size:.95rem; letter-spacing:-.02em; }
+.nx-customers-crm.nx-customers-compact .nx-crm-visible-count { border:0; background:transparent; padding:0; margin:0; font-weight:550; color:var(--crm-muted); }
+.nx-customers-crm.nx-customers-compact .nx-clients-filters { margin-bottom:.8rem; padding-bottom:.5rem; }
+.nx-customers-crm.nx-customers-compact .nx-clients-search input { min-height:40px; border-radius:8px; background:var(--crm-panel); box-shadow:none; }
+.nx-customers-crm.nx-customers-compact .nx-clients-inactive-toggle { min-height:36px; border-radius:8px; }
+.nx-customers-crm.nx-customers-compact .nx-clients-category-tabs { gap:.9rem; }
+.nx-customers-crm.nx-customers-compact .nx-clients-category-tabs .nx-clients-filter { min-height:34px; padding:.3rem .25rem .45rem; font-weight:650; }
+.nx-customers-crm.nx-customers-compact .nx-clients-filter-count { min-width:0; padding:0; background:transparent; }
+.nx-customers-crm.nx-customers-compact .nx-clients-table { box-shadow:none; border-radius:12px; }
+.nx-customers-crm.nx-customers-compact .nx-clients-table thead th { height:40px; padding:.6rem .8rem; letter-spacing:.055em; }
+.nx-customers-crm.nx-customers-compact .nx-clients-table tbody tr { height:54px; background:transparent; }
+.nx-customers-crm.nx-customers-compact .nx-clients-table tbody tr:hover { background:hsl(var(--primary)/.045); }
+.nx-customers-crm.nx-customers-compact .nx-clients-table tbody td { padding:.5rem .8rem; }
+.nx-customers-crm.nx-customers-compact .nx-clients-name-cell { gap:.55rem; }
+.nx-customers-crm.nx-customers-compact .nx-clients-name-cell p + p { margin-top:.15rem; }
+.nx-customers-crm.nx-customers-compact .nx-clients-name-cell p:only-child { margin-top:0; }
+.nx-customers-crm.nx-customers-compact .nx-clients-avatar { width:30px; height:30px; border:0; border-radius:50%; font-size:.65rem; }
+.nx-customers-crm.nx-customers-compact .nx-clients-order-count { background:transparent; padding:0; }
+.nx-customers-crm.nx-customers-compact .nx-clients-table > .divide-y > div { padding:.8rem; }
+.nx-crm-dialog.nx-crm-dialog-compact { display:flex; flex-direction:column; gap:0; width:min(calc(100% - 24px),760px); max-width:760px; max-height: min(90dvh,820px); padding:0; overflow:hidden; }
+.nx-crm-dialog.nx-crm-dialog-compact .nx-crm-modal-header { flex:none; padding:1rem 3rem .85rem 1.25rem; margin:0; text-align:left; }
+.nx-crm-dialog-compact .nx-crm-modal-header h2 { font-size:1.25rem; font-weight:750; line-height:1.3; letter-spacing:-.035em; }
+.nx-crm-dialog-compact .nx-crm-form-sections { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-gutter:stable; gap:.85rem; padding:1rem 1.25rem; }
+.nx-crm-dialog-compact .nx-crm-form-section { padding-bottom:.8rem; }
+.nx-crm-dialog-compact .nx-crm-form-section:last-child { padding-bottom:0; }
+.nx-crm-dialog-compact .nx-crm-form-section-heading { margin-bottom:.65rem; }
+.nx-crm-dialog-compact .nx-crm-form-section-heading h3 { font-size:.86rem; font-weight:700; }
+.nx-crm-dialog-compact .nx-crm-form-grid { gap:.65rem .8rem; }
+.nx-crm-dialog-compact .nx-crm-form-grid input { min-height:38px; height:38px; border-radius:8px; }
+.nx-crm-dialog-compact .nx-crm-form-grid textarea { min-height:60px; border-radius:8px; resize:vertical; }
+.nx-crm-dialog-compact .nx-crm-category-options { margin-top:.35rem; }
+.nx-crm-dialog.nx-crm-dialog-compact .nx-crm-category-choice { min-height:35px; border:0; border-radius:7px; padding:.4rem .65rem; }
+.nx-crm-dialog.nx-crm-dialog-compact .nx-crm-category-choice[aria-pressed="false"] { color:hsl(var(--muted-foreground)); background:transparent; }
+.nx-crm-dialog.nx-crm-dialog-compact .nx-crm-category-choice[aria-pressed="false"]:hover { background:hsl(var(--muted)); }
+.nx-crm-dialog-compact .nx-crm-active-row { min-height:35px; padding:.3rem 0 0; border:0; background:transparent; border-radius:0; }
+.nx-crm-dialog.nx-crm-dialog-compact .nx-crm-modal-footer { flex:none; display:flex; flex-direction:row; justify-content:flex-end; gap:.5rem; padding:.75rem 1.25rem; background:hsl(var(--card)); }
+.nx-crm-dialog.nx-crm-dialog-compact :is(.nx-crm-cancel,.nx-crm-save) { min-height:38px; border-radius:8px; box-shadow:none; }
+.nx-crm-dialog.nx-crm-dialog-compact .nx-crm-save { background:hsl(var(--primary)); }
+@media(max-width:900px) {
+  .nx-customers-crm.nx-customers-compact .nx-crm-ledger { row-gap:.6rem; }
+  .nx-customers-crm.nx-customers-compact .nx-crm-ledger-item:nth-child(3) { padding-left:0; }
+}
+@media(max-width:639px) {
+  .nx-crm-dialog.nx-crm-dialog-compact { width:100%; max-width:none; max-height:92dvh; border-radius:16px 16px 0 0; }
+  .nx-crm-dialog-compact .nx-crm-form-sections { padding:.85rem 1rem; }
+  .nx-crm-dialog.nx-crm-dialog-compact .nx-crm-modal-header { padding:.85rem 3rem .7rem 1rem; }
+  .nx-crm-dialog.nx-crm-dialog-compact .nx-crm-modal-footer { padding:.65rem 1rem calc(.65rem + env(safe-area-inset-bottom)); }
+  .nx-customers-crm.nx-customers-compact .nx-clients-search { flex-basis:auto; max-width:none; }
+}

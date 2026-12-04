@@ -6,7 +6,6 @@ import { PencilLine, Plus, Users } from "lucide-react";
 import "./clientes-premium.css";
 
 import { DataTable } from "@/components/shared/data-table";
-import { PageHeader } from "@/components/shared/page-header";
 import { SearchField } from "@/components/shared/search-field";
 import { ActiveBadge, CustomerCategoriaBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -87,28 +86,18 @@ const Clientes = () => {
     db.orders.filter((order) => order.customerId === customerId).length;
 
   return (
-    <div className="nx-customers-premium nx-customers-crm space-y-5">
+    <div className="nx-customers-premium nx-customers-crm nx-customers-compact space-y-4">
       <section className="nx-crm-masthead" aria-label="Cartera comercial">
-        <div className="nx-crm-kicker">
-          <span className="nx-crm-kicker-dot" aria-hidden="true" />
-          <span>NEXORA · RELACIONES COMERCIALES</span>
-          <span className="nx-crm-kicker-right">DIRECTORIO B2B</span>
-        </div>
-        <PageHeader
-          className="nx-crm-page-heading flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-          title={t("customer.title")}
-          description={t("customer.subtitle")}
-          actions={
-            <CustomerFormDialog
-              trigger={
-                <Button className="nx-crm-create">
-                  <Plus />
-                  {t("customer.new")}
-                </Button>
-              }
-            />
-          }
-        />
+        <header className="nx-crm-page-heading nx-client-heading">
+          <div className="nx-client-heading-title">
+            <span className="nx-client-heading-icon"><Users aria-hidden="true" /></span>
+            <div className="min-w-0">
+              <h1>{t("customer.title")}</h1>
+              <p>{t("customer.subtitle")}</p>
+            </div>
+          </div>
+          <CustomerFormDialog trigger={<Button size="sm" className="nx-crm-create"><Plus />{t("customer.new")}</Button>} />
+        </header>
         <div className="nx-crm-ledger" aria-label="Resumen de clientes">
           {[
             { label: "En cartera", value: overview.total },
@@ -127,9 +116,7 @@ const Clientes = () => {
       <section className="nx-crm-directory" aria-label="Directorio de clientes">
         <div className="nx-crm-directory-heading">
           <div className="nx-crm-directory-heading-copy">
-            <span className="nx-crm-section-eyebrow">AGENDA COMERCIAL</span>
             <h2>Directorio de clientes</h2>
-            <p>Consulta y administra las fichas de tus clientes mayoristas.</p>
           </div>
           <span className="nx-crm-visible-count">
             {rows.length.toLocaleString("es-CO")} {rows.length === 1 ? "cliente visible" : "clientes visibles"}
@@ -141,10 +128,10 @@ const Clientes = () => {
             value={search}
             onChange={setSearch}
             placeholder={t("customer.searchPlaceholder")}
-            className="nx-clients-search sm:max-w-xs"
+            className="nx-clients-search sm:max-w-md"
           />
           <Button
-            variant={includeInactive ? "default" : "outline"}
+            variant="ghost"
             size="sm"
             className="nx-clients-inactive-toggle w-fit"
             aria-pressed={includeInactive}
@@ -163,7 +150,7 @@ const Clientes = () => {
               className="nx-clients-filter"
               aria-pressed={categoriaFiltro === opcion}
               aria-label={opcion ? t(`customerCat.${opcion}Corto`) : t("customer.filterAll")}
-              variant="outline"
+              variant="ghost"
               onClick={() => setCategoriaFiltro(opcion)}
             >
               {opcion ? t(`customerCat.${opcion}Corto`) : t("customer.filterAll")}
@@ -196,27 +183,24 @@ const Clientes = () => {
             />
           ) : undefined
         }
-        footer={t("common.resultsCount", { count: rows.length })}
         renderCard={(customer) => (
-          <div className="nx-clients-mobile-card space-y-3">
+          <div className="nx-clients-mobile-card space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate font-medium">{customer.name}</p>
-                <p className="font-tabular truncate text-xs text-muted-foreground">
-                  {customer.taxId ?? t("common.noTaxId")}
-                </p>
+                <p className="break-words font-semibold">{customer.name}</p>
+                {customer.taxId ? <p className="font-tabular break-all text-xs text-muted-foreground">{customer.taxId}</p> : null}
               </div>
               <ActiveBadge isActive={customer.isActive} />
             </div>
-            <p className="truncate text-xs text-muted-foreground">
-              {customer.contactName ?? "—"} · {customer.phone ?? "—"}
-            </p>
+            {customer.contactName || customer.phone || customer.email ? (
+              <p className="break-words text-xs text-muted-foreground">{[customer.contactName, customer.phone, customer.email].filter(Boolean).join(" · ")}</p>
+            ) : null}
             <CustomerCategoriaBadge categoria={customer.categoriaMayorista} />
             <div className="flex gap-2">
               <CustomerFormDialog
                 customer={customer}
                 trigger={
-                  <Button size="sm" variant="outline" className="flex-1">
+                  <Button size="sm" variant="ghost" className="flex-1">
                     <PencilLine />
                     {t("common.edit")}
                   </Button>
@@ -252,10 +236,8 @@ const Clientes = () => {
                   {customer.name.trim().split(/\s+/).slice(0, 2).map((word) => word[0] ?? "").join("").toUpperCase()}
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{customer.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {customer.contactName ?? "—"}
-                  </p>
+                  <p className="break-words font-semibold">{customer.name}</p>
+                  {customer.contactName ? <p className="break-words text-xs text-muted-foreground">{customer.contactName}</p> : null}
                 </div>
               </div>
             ),
@@ -272,10 +254,9 @@ const Clientes = () => {
             header: t("customer.contact"),
             cell: (customer) => (
               <div className="text-sm">
-                <p>{customer.phone ?? "—"}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {customer.email ?? "—"}
-                </p>
+                {customer.phone ? <p>{customer.phone}</p> : null}
+                {customer.email ? <p className="break-all text-xs text-muted-foreground">{customer.email}</p> : null}
+                {!customer.phone && !customer.email ? <span className="text-muted-foreground">—</span> : null}
               </div>
             ),
           },

@@ -57,6 +57,12 @@ describe("Clientes · guardar una sola vez", () => {
     const user = userEvent.setup();
     render(<I18nextProvider i18n={i18n}><Wrapper /></I18nextProvider>);
     await user.click(screen.getByRole("button", { name: "Nuevo cliente prueba" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.classList.contains("nx-crm-dialog-compact")).toBe(true);
+    expect(screen.queryByText("NEXORA / FICHA COMERCIAL")).toBeNull();
+    expect(screen.queryByText("Información de identificación del cliente.")).toBeNull();
+    expect(screen.getByRole("group", { name: "Categoría comercial" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Celulares y repuestos" }).getAttribute("aria-pressed")).toBe("true");
     await user.type(screen.getByLabelText("Nombre o razón social"), "Cliente de prueba");
     const guardar = screen.getByRole("button", { name: "Guardar" });
     await act(async () => {

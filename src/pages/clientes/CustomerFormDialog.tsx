@@ -19,6 +19,7 @@ import { useRunAction } from "@/hooks/use-run-action";
 import { createCustomer, updateCustomer } from "@/lib/actions/customers";
 import type { Customer, CustomerCategoriaMayorista } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import "./clientes-premium.css";
 
 const CATEGORIAS: CustomerCategoriaMayorista[] = ["celulares", "repuestos", "ambos"];
 
@@ -93,25 +94,23 @@ export const CustomerFormDialog = ({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) setOpen(next); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="nx-crm-dialog max-h-[90vh] overflow-y-auto pr-0 sm:max-w-2xl">
-        <DialogHeader className="nx-crm-modal-header pr-6">
-          <span className="nx-crm-modal-kicker">NEXORA / FICHA COMERCIAL</span>
+      <DialogContent className="nx-crm-dialog nx-crm-dialog-compact">
+        <DialogHeader className="nx-crm-modal-header">
           <DialogTitle>{customer ? t("customer.editTitle") : t("customer.createTitle")}</DialogTitle>
-          <DialogDescription>{t("customer.formDescription")}</DialogDescription>
+          <DialogDescription className="sr-only">{t("customer.formDescription")}</DialogDescription>
         </DialogHeader>
 
-        <div className="nx-crm-form-sections pr-6">
+        <div className="nx-crm-form-sections">
           <section className="nx-crm-form-section" aria-labelledby="crm-identity">
             <div className="nx-crm-form-section-heading">
-              <span className="nx-crm-section-no">01</span>
-              <div><h3 id="crm-identity">Identidad comercial</h3><p>Información de identificación del cliente.</p></div>
+              <h3 id="crm-identity">Identidad comercial</h3>
             </div>
-            <div className="nx-crm-form-grid grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2">
+            <div className="nx-crm-form-grid grid sm:grid-cols-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="customerName">{t("customer.name")}</Label>
                 <Input id="customerName" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="taxId">{t("customer.taxId")}</Label>
                 <Input id="taxId" value={form.taxId} onChange={(event) => setForm({ ...form, taxId: event.target.value })} />
               </div>
@@ -120,23 +119,22 @@ export const CustomerFormDialog = ({
 
           <section className="nx-crm-form-section" aria-labelledby="crm-contact">
             <div className="nx-crm-form-section-heading">
-              <span className="nx-crm-section-no">02</span>
-              <div><h3 id="crm-contact">Datos de contacto</h3><p>Canales y dirección de comunicación.</p></div>
+              <h3 id="crm-contact">Datos de contacto</h3>
             </div>
-            <div className="nx-crm-form-grid grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2">
+            <div className="nx-crm-form-grid grid sm:grid-cols-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="contactName">{t("customer.contactName")}</Label>
                 <Input id="contactName" value={form.contactName} onChange={(event) => setForm({ ...form, contactName: event.target.value })} />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="customerEmail">{t("customer.email")}</Label>
                 <Input id="customerEmail" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
               </div>
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="customerPhone">{t("customer.phone")}</Label>
                 <Input id="customerPhone" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
               </div>
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="customerAddress">{t("customer.address")}</Label>
                 <Input id="customerAddress" value={form.address} onChange={(event) => setForm({ ...form, address: event.target.value })} />
               </div>
@@ -145,14 +143,12 @@ export const CustomerFormDialog = ({
 
           <section className="nx-crm-form-section" aria-labelledby="crm-profile">
             <div className="nx-crm-form-section-heading">
-              <span className="nx-crm-section-no">03</span>
-              <div><h3 id="crm-profile">Perfil comercial</h3><p>Tipo de relación y observaciones.</p></div>
+              <h3 id="crm-profile">Perfil comercial</h3>
             </div>
-            <div className="nx-crm-form-grid grid gap-4 sm:grid-cols-2">
+            <div className="nx-crm-form-grid grid sm:grid-cols-2">
               <div className="nx-crm-category space-y-2 sm:col-span-2">
-                <Label>{t("customer.categoria")}</Label>
-                <p className="text-xs text-muted-foreground">{t("customer.categoriaHint")}</p>
-                <div className="nx-crm-category-options flex flex-wrap gap-2">
+                <Label id="crm-category-label">Categoría comercial</Label>
+                <div className="nx-crm-category-options flex flex-wrap gap-1" role="group" aria-labelledby="crm-category-label">
                   {CATEGORIAS.map((opcion) => (
                     <button
                       key={opcion}
@@ -175,7 +171,7 @@ export const CustomerFormDialog = ({
                 <Label htmlFor="customerNotes">{t("common.notes")}</Label>
                 <Textarea id="customerNotes" rows={2} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} />
               </div>
-              <div className="nx-crm-active-row flex items-center justify-between rounded-xl border px-3 py-2 sm:col-span-2">
+              <div className="nx-crm-active-row flex items-center justify-between sm:col-span-2">
                 <Label htmlFor="customerActive" className="text-sm">{t("common.active")}</Label>
                 <Switch id="customerActive" checked={form.isActive} onCheckedChange={(checked) => setForm({ ...form, isActive: checked })} />
               </div>
@@ -183,7 +179,7 @@ export const CustomerFormDialog = ({
           </section>
         </div>
 
-        <DialogFooter className="nx-crm-modal-footer pr-6">
+        <DialogFooter className="nx-crm-modal-footer">
           <Button className="nx-crm-cancel" variant="outline" type="button" disabled={saving} onClick={() => setOpen(false)}>
             {t("common.cancel")}
           </Button>
