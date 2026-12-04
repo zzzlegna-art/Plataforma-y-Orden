@@ -267,25 +267,16 @@ const ProductThumbnail = ({
               <div className="nx-inventory-zoom-heading-text">
                 <DialogTitle>{product.name}</DialogTitle>
                 <DialogDescription className="nx-inventory-zoom-subtitle">
-                  {product.sku} · {t("product.imageZoomHint")}
+                  {brandName ? <>{brandName} <span aria-hidden="true">·</span> </> : null}
+                  <span className="font-tabular">{product.sku}</span>
+                  <span className="sr-only">. {t("product.imageZoomHint")}</span>
                 </DialogDescription>
               </div>
-            </div>
-            <div className="nx-inventory-zoom-meta" aria-label="Información del producto">
-              {brandName ? <span className="nx-inventory-zoom-pill">{brandName}</span> : null}
-              <span className="nx-inventory-zoom-pill font-tabular">{product.sku}</span>
             </div>
           </DialogHeader>
 
           <div className="nx-inventory-zoom-body">
             <section className="nx-inventory-zoom-media" aria-label={t("product.imagePreviewAlt")}>
-              <div className="nx-inventory-zoom-media-title">
-                <span>Vista del producto</span>
-                <span className="nx-inventory-zoom-original">
-                  <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  Imagen original
-                </span>
-              </div>
               <div className="nx-inventory-zoom-stage">
                 <img
                   src={zoomImage}
@@ -339,10 +330,6 @@ const ProductThumbnail = ({
                   </div>
                 </div>
               ) : null}
-              <p className="nx-inventory-zoom-image-hint">
-                <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-                {t("product.imageZoomHint")}
-              </p>
             </section>
 
             {showTechnicalSpecs ? (
@@ -354,11 +341,7 @@ const ProductThumbnail = ({
                     </span>
                     <div className="nx-inventory-zoom-section-copy">
                       <h3>{t("product.technicalDetails")}</h3>
-                      <p>{t("product.technicalSpecsSubtitle")}</p>
                     </div>
-                    <span className="nx-inventory-zoom-count font-tabular" aria-label={`${technicalCount} características`}>
-                      {technicalCount} <span>especificaciones</span>
-                    </span>
                   </div>
                   {technicalCount ? (
                     <div className="nx-inventory-zoom-spec-grid">
@@ -394,7 +377,7 @@ const ProductThumbnail = ({
                     </div>
                   )}
                 </section>
-                <section className="nx-inventory-zoom-description">
+                {product.description?.trim() ? <section className="nx-inventory-zoom-description">
                   <div className="nx-inventory-zoom-description-heading">
                     <span className="nx-inventory-zoom-section-icon" aria-hidden="true">
                       <FileText className="h-5 w-5" strokeWidth={1.9} />
@@ -402,11 +385,11 @@ const ProductThumbnail = ({
                     <div>
                       <h3>{t("product.description")}</h3>
                       <p className="whitespace-pre-wrap break-words">
-                        {product.description?.trim() || t("product.descriptionEmpty")}
+                        {product.description}
                       </p>
                     </div>
                   </div>
-                </section>
+                </section> : null}
               </div>
             ) : null}
           </div>
