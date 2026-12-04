@@ -143,7 +143,7 @@ export const DocumentosGarantiaSection = ({ warrantyId }: { warrantyId: string }
       ) : (
         <>
           {documentos.length === 0 ? (
-            <p className="mb-3 text-sm text-muted-foreground">{t("warrantyDocs.empty")}</p>
+            <p className="nx-warranty-docs-empty mb-3 text-sm text-muted-foreground">{t("warrantyDocs.empty")}</p>
           ) : (
             <ul className="mb-3 divide-y">
               {documentos.map((documento) => (
@@ -169,7 +169,7 @@ export const DocumentosGarantiaSection = ({ warrantyId }: { warrantyId: string }
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          <div className="nx-warranty-docs-actions flex flex-wrap items-center gap-2 border-t pt-3" data-empty={documentos.length === 0}>
             <SelectorDocumentoGarantia archivo={archivoNuevo} onChange={setArchivoNuevo} />
             {archivoNuevo ? (
               <Button type="button" size="sm" loading={subiendo} onClick={() => void subir()}>

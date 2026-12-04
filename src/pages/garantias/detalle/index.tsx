@@ -35,10 +35,10 @@ import {
 import { DeshacerEstadoButton } from "../deshacer-estado";
 import { DocumentosGarantiaSection } from "../warranty-documents";
 
-const InfoRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="nx-case-field flex items-start justify-between gap-4 border-b py-3 last:border-0">
-    <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
-    <span className="nx-case-value min-w-0 text-right text-sm">{children}</span>
+const InfoRow = ({ label, children, emphasis = false }: { label: string; children: React.ReactNode; emphasis?: boolean }) => (
+  <div className="nx-case-field border-b" data-emphasis={emphasis}>
+    <span className="nx-case-label text-xs text-muted-foreground">{label}</span>
+    <span className="nx-case-value min-w-0 text-sm">{children}</span>
   </div>
 );
 
@@ -184,8 +184,8 @@ const GarantiaDetalle = () => {
         <div className="nx-case-column nx-case-main-column">
         <section className="nx-service-detail-case rounded-lg border bg-card p-4">
           <h3 className="mb-2 text-sm font-semibold">{t("warranty.caseTitle")}</h3>
-          <InfoRow label={t("unit.serial")}>
-            <span className="flex flex-wrap items-center justify-end gap-2">
+          <InfoRow label={t("unit.serial")} emphasis>
+            <span className="flex flex-wrap items-center gap-2">
               <span className="font-tabular break-all">{serial ?? "—"}</span>
               {serial && esCodigoInterno(serial) ? <PendingImeiBadge /> : null}
               {puedeRegistrarImei ? (
@@ -214,8 +214,8 @@ const GarantiaDetalle = () => {
               </div>
             </div>
           ) : null}
-          <InfoRow label={t("customer.title")}>
-            <span className="flex items-center justify-end gap-2">
+          <InfoRow label={t("customer.title")} emphasis>
+            <span className="flex flex-wrap items-center gap-2">
               {cliente}
               <EditarClienteDialog
                 warranty={warranty}
@@ -366,12 +366,11 @@ const GarantiaDetalle = () => {
               );
             })}
           </ol>
-          <div className="mt-4 border-t pt-3">
-            <Badge
-              tone={open ? "warning" : "success"}
-              label={t(open ? "warranty.openCase" : "warranty.closedCase")}
-            />
-          </div>
+          {!open ? (
+            <div className="nx-case-closed mt-3 border-t pt-2">
+              <Badge tone="success" label={t("warranty.closedCase")} />
+            </div>
+          ) : null}
         </section>
 
           <div className="nx-case-documents"><DocumentosGarantiaSection warrantyId={warranty.id} /></div>
