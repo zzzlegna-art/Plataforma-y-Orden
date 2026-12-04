@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { ArrowLeft, Plus, Check, ShoppingCart, Trash2, Package, ScanLine } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { PageHeader } from "@/components/shared/page-header";
 import { OptionSelect } from "@/components/shared/option-select";
 import { ConditionBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -281,7 +280,7 @@ const NuevoPedido = () => {
 
   return (
     <>
-      <div className="nx-order-builder flex min-h-0 flex-col gap-3 stagger lg:h-[calc(100dvh-11.5rem)] lg:min-h-[34rem]">
+      <div className="nx-order-builder nx-order-builder-compact flex min-h-0 flex-col gap-3 stagger lg:h-[calc(100dvh-11.5rem)] lg:min-h-[34rem]">
         <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
           <Link to="/pedidos">
             <ArrowLeft />
@@ -289,15 +288,18 @@ const NuevoPedido = () => {
           </Link>
         </Button>
 
-        <PageHeader
-          title={t("order.createTitle")}
-          description={t("order.mayoristaSubtitle")}
-          actions={
-            <Button variant="outline" asChild>
-              <Link to="/pedidos/rapido"><ScanLine /> Pedido rápido por IMEI</Link>
-            </Button>
-          }
-        />
+        <header className="nx-builder-heading">
+          <div className="nx-builder-heading-title">
+            <span className="nx-builder-heading-icon"><ShoppingCart aria-hidden="true" /></span>
+            <div className="min-w-0">
+              <h1>{t("order.createTitle")}</h1>
+              <p>{t("order.mayoristaSubtitle")}</p>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/pedidos/rapido"><ScanLine /> Pedido rápido por IMEI</Link>
+          </Button>
+        </header>
 
         <nav className="nx-order-steps" aria-label="Progreso de creación de pedido">
           {[
@@ -305,19 +307,19 @@ const NuevoPedido = () => {
             { number: "02", title: "Referencias", hint: "Añade los productos", done: lineas.length > 0, active: Boolean(cliente) && lineas.length === 0 },
             { number: "03", title: "Confirmación", hint: "Revisa y crea el pedido", done: false, active: Boolean(cliente) && lineas.length > 0 },
           ].map((step) => (
-            <div key={step.number} className="nx-order-step" data-active={step.active} data-complete={step.done}>
+            <div key={step.number} className="nx-order-step" data-active={step.active} data-complete={step.done} aria-current={step.active ? "step" : undefined}>
               <span className="nx-order-step-marker" aria-hidden="true">
                 {step.done ? <Check className="h-4 w-4" /> : step.number}
               </span>
               <div className="nx-order-step-copy">
                 <strong>{step.title}</strong>
-                <span>{step.hint}</span>
+                <span className="sr-only">{step.hint}</span>
               </div>
             </div>
           ))}
         </nav>
 
-        <section className="nx-order-customer shrink-0 space-y-2 rounded-xl border bg-card p-3 shadow-sm">
+        <section className="nx-order-customer shrink-0 space-y-2">
           <div className="grid items-start gap-3 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
             <div className="space-y-2">
               <Label>{t("order.customer")}</Label>
@@ -327,7 +329,8 @@ const NuevoPedido = () => {
                     key={opcion ?? "todos"}
                     type="button"
                     size="sm"
-                    variant={clienteFiltro === opcion ? "default" : "outline"}
+                    variant="ghost"
+                    aria-pressed={clienteFiltro === opcion}
                     aria-label={opcion ? t("order.customerFilterAria", { categoria: t(`customerCat.${opcion}Corto`) }) : t("order.customerFilterAriaAll")}
                     onClick={() => {
                       setClienteFiltro(opcion);
@@ -381,7 +384,8 @@ const NuevoPedido = () => {
               {categorias.map((cat) => (
                 <Button
                   key={cat.value}
-                  variant={categoria === cat.value ? "default" : "outline"}
+                  variant="ghost"
+                  aria-pressed={categoria === cat.value}
                   size="sm"
                   onClick={() => {
                     setCategoria(cat.value);
@@ -395,11 +399,12 @@ const NuevoPedido = () => {
             </div>
 
             {condicionVisible() ? (
-              <div className="flex gap-1 rounded-md border bg-muted/40 p-0.5">
+              <div className="nx-builder-condition flex gap-1">
                 {(["nuevo", "seminuevo"] as UnitCondition[]).map((value) => (
                   <Button
                     key={value}
-                    variant={condicion === value ? "default" : "ghost"}
+                    variant="ghost"
+                    aria-pressed={condicion === value}
                     size="sm"
                     className="h-7 px-3"
                     onClick={() => setCondicion(value)}
@@ -430,7 +435,7 @@ const NuevoPedido = () => {
             <Button
               type="button"
               size="sm"
-              variant={soloConStock ? "default" : "outline"}
+              variant="ghost"
               aria-pressed={soloConStock}
               className="h-10 shrink-0"
               onClick={() => setSoloConStock((previous) => !previous)}
@@ -447,7 +452,7 @@ const NuevoPedido = () => {
           ) : null}
 
             {!buscando && familias.length > 1 ? (
-              <div className="-mx-1 mt-2 mb-4 flex gap-2 overflow-x-auto px-1 pb-2">
+              <div className="nx-builder-families flex gap-2 overflow-x-auto pb-2">
                 {[{ clave: "", etiqueta: t("order.familyAll"), cantidad: sinAgotados.length }, ...familias].map(
                   (f) => (
                     <button
@@ -456,17 +461,17 @@ const NuevoPedido = () => {
                       aria-pressed={familiaActiva === f.clave}
                       onClick={() => setFamilia(f.clave)}
                       className={cn(
-                        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                         familiaActiva === f.clave
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "bg-background hover:bg-muted",
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-muted",
                       )}
                     >
                       {f.etiqueta}
                       <span
                         className={cn(
-                          "font-tabular rounded-full px-1.5 text-[10px]",
-                          familiaActiva === f.clave ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground",
+                          "font-tabular text-[10px]",
+                          familiaActiva === f.clave ? "text-primary" : "text-muted-foreground",
                         )}
                       >
                         {f.cantidad}
@@ -489,9 +494,9 @@ const NuevoPedido = () => {
                   return (
                     <li
                       key={product.id}
+                      data-in-order={enPedido > 0}
                       className={cn(
-                        "flex min-w-0 items-center gap-2.5 rounded-xl border bg-card p-2.5 transition-[border-color,box-shadow,transform] duration-200 motion-reduce:transition-none [@media(hover:hover)]:hover:-translate-y-0.5 hover:shadow-elegant motion-reduce:[@media(hover:hover)]:hover:translate-y-0",
-                        enPedido > 0 && "border-primary/50 bg-primary/5",
+                        "flex min-w-0 items-center gap-2.5 p-2 transition-colors motion-reduce:transition-none",
                         disponibles === 0 && "opacity-60",
                       )}
                     >
@@ -503,7 +508,7 @@ const NuevoPedido = () => {
                           {t("order.availableInBodega", { count: disponibles })}
                         </p>
                         {enPedido > 0 ? (
-                          <span className="font-tabular mt-1 inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                          <span className="font-tabular mt-0.5 inline-flex text-[11px] font-semibold text-primary">
                             {t("order.inOrder", { count: enPedido })}
                           </span>
                         ) : null}
@@ -512,6 +517,7 @@ const NuevoPedido = () => {
                         type="button"
                         size="icon"
                         className="h-9 w-9 shrink-0"
+                        variant="outline"
                         aria-label={t("order.addToOrder", { name: product.name })}
                         disabled={!cliente || !clienteCompatible() || disponibles === 0}
                         onClick={() => agregar(product.id)}
@@ -547,7 +553,7 @@ const NuevoPedido = () => {
                     const product = db.products.find((p) => p.id === linea.productId);
                     const disponibles = disponiblesDe(linea.productId, linea.condition, linea.color);
                     return (
-                      <li key={claveLinea(linea)} className="nx-order-summary-item rounded-md border px-3 py-2">
+                      <li key={claveLinea(linea)} className="nx-order-summary-item">
                         <div className="flex items-start gap-3">
                           <ProductMiniThumb
                             imageUrl={product?.imageUrl}
@@ -567,19 +573,19 @@ const NuevoPedido = () => {
                         {(product?.colorVariants?.length ?? 0) > 0 ? (
                           <div className="mt-2 space-y-2">
                             <Label className="text-xs">Color (opcional por ahora)</Label>
-                            <p className="text-xs text-muted-foreground">Puedes elegirlo ahora o cuando serialices el pedido. No es necesario indicarlo en recepción.</p>
+                            <p className="text-xs text-muted-foreground">También puedes elegirlo al serializar.</p>
                             <OptionSelect value={linea.color || undefined}
                               onChange={(value) => cambiarColor(linea, value)}
                               options={(product?.colorVariants ?? []).map((v) => ({
                                 value: v.color, label: v.color,
                               }))}
                               placeholder="Seleccionar color" />
-                            <Button size="sm" variant="outline" type="button" onClick={() => agregarOtroColor(linea)}>
+                            <Button size="sm" variant="ghost" type="button" onClick={() => agregarOtroColor(linea)}>
                               <Plus className="h-3.5 w-3.5" /> Otro color de esta referencia
                             </Button>
                           </div>
                         ) : null}
-                        <div className="mt-2 flex items-center justify-end gap-1">
+                        <div className="nx-builder-quantity mt-2 flex items-center justify-end gap-1">
                           <Button type="button" size="icon" variant="outline" className="h-7 w-7"
                             disabled={linea.quantity <= 1} onClick={() => cambiarCantidad(linea, -1)}>
                             −
@@ -630,7 +636,7 @@ const NuevoPedido = () => {
 
             <Button
               type="button"
-              className="nx-order-submit mt-4 w-full shrink-0"
+              className="nx-order-submit mt-3 w-full shrink-0"
               loading={creando}
               disabled={!customerId || lineas.length === 0 || !clienteCompatible()}
               onClick={() => void confirmar()}
