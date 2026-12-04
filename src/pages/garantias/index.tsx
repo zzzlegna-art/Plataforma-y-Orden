@@ -1690,31 +1690,21 @@ const Garantias = () => {
   };
 
   return (
-    <div className="nx-management nx-warranties nx-warranties-premium nx-warranties-service space-y-5 stagger">
+    <div className="nx-management nx-warranties nx-warranties-premium nx-warranties-service nx-warranties-refined space-y-4 stagger">
       <header className="nx-service-hero">
-        <div className="nx-service-hero-rail">
-          <span><ShieldCheck size={14} aria-hidden="true" /> CENTRO DE SERVICIO · NEXORA</span>
-          <span className="nx-service-hero-index">POSTVENTA / TRAZABILIDAD</span>
-        </div>
         <PageHeader
           className="nx-service-hero-content flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
           title={t("warranty.title")}
           description={t("warranty.subtitle")}
         />
-        <div className="nx-service-hero-footer">
-          <span className="nx-service-hero-signal" aria-hidden="true" />
-          <span>GESTIÓN DE CASOS POR SERIAL</span>
-          <span className="nx-service-hero-meta">RECEPCIÓN · DIAGNÓSTICO · RESOLUCIÓN</span>
-        </div>
       </header>
 
-      <section className="nx-warranty-stats nx-service-insights space-y-3 rounded-xl border bg-card p-4 shadow-sm">
+      <section className="nx-warranty-stats nx-service-insights space-y-3 rounded-xl border bg-card p-4 shadow-sm" data-expanded={mostrarEstadisticas}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="h-4 w-4 text-primary" /> Estadísticas de garantías <span className="nx-service-insight-label">ANÁLISIS TÉCNICO</span></h2>
-            <p className="mt-1 text-xs text-muted-foreground">Análisis de incidencias y diagnósticos registrados, sin modificar información.</p>
+            <h2 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="h-4 w-4 text-primary" /> Estadísticas de garantías</h2>
           </div>
-          <Button type="button" variant={mostrarEstadisticas ? "default" : "outline"} size="sm" onClick={() => setMostrarEstadisticas((actual) => !actual)}>
+          <Button type="button" variant={mostrarEstadisticas ? "default" : "outline"} size="sm" aria-expanded={mostrarEstadisticas} onClick={() => setMostrarEstadisticas((actual) => !actual)}>
             {mostrarEstadisticas ? "Ocultar estadísticas" : "Ver estadísticas"}
           </Button>
         </div>
@@ -1826,14 +1816,10 @@ const Garantias = () => {
 
       {/* ============ RECIBIR ============ */}
       {tab === "recibir" ? (
-        <section className="nx-warranty-intake nx-service-intake animate-fade-in space-y-4 rounded-lg border bg-card p-4 shadow-sm">
+        <section className="nx-warranty-intake nx-service-intake nx-intake-refined animate-fade-in space-y-3 rounded-lg border bg-card p-4" data-mode={modo}>
           <div className="nx-service-intake-title">
             <span className="nx-service-intake-glyph" aria-hidden="true"><ShieldCheck size={22} /></span>
-            <div>
-              <p className="nx-service-intake-kicker">ADMISIÓN / EQUIPOS</p>
-              <h2>Registrar ingreso de garantía</h2>
-            </div>
-            <span className="nx-service-intake-marker">FORMULARIO TÉCNICO</span>
+            <h2>Registrar ingreso de garantía</h2>
           </div>
           <div className="nx-service-intake-modes flex flex-wrap gap-2">
             {(["imei", "previa", "falla"] as const).map((option) => (
@@ -1859,15 +1845,20 @@ const Garantias = () => {
               </Button>
             ))}
           </div>
-          <p className="text-sm text-muted-foreground">
-            {t(modo === "falla" ? "warranty.inventoryFaultHint" : "warranty.intakeHint")}
-          </p>
+          {modo === "falla" ? (
+            <p className="text-xs text-muted-foreground">{t("warranty.inventoryFaultHint")}</p>
+          ) : (
+            <p className="nx-intake-inspection text-xs text-muted-foreground">
+              <span>Revisa el equipo antes de recibirlo. Si el daño no tiene reparación, no lo ingreses.</span>
+            </p>
+          )}
 
           {modo === "imei" || modo === "falla" ? (
-            <div className="space-y-4">
-              <div className="flex gap-2">
+            <div className="space-y-3">
+              <div className="nx-intake-capture-mode flex flex-wrap gap-2" role="group" aria-label="Modalidad de recepción">
                 <Button
                   variant={imeiMode === "uno" ? "default" : "outline"}
+                  aria-pressed={imeiMode === "uno"}
                   size="sm"
                   onClick={() => {
                     setImeiMode("uno");
@@ -1878,6 +1869,7 @@ const Garantias = () => {
                 </Button>
                 <Button
                   variant={imeiMode === "lote" ? "default" : "outline"}
+                  aria-pressed={imeiMode === "lote"}
                   size="sm"
                   onClick={() => {
                     setImeiMode("lote");
@@ -1907,7 +1899,7 @@ const Garantias = () => {
                     </Button>
                   ) : null}
                   {sinSerialUno && modo === "imei" ? (
-                    <div className="space-y-3 rounded-xl border border-amber-500/35 bg-amber-500/5 p-4">
+                    <div className="nx-intake-pending space-y-3">
                       <p className="text-sm font-semibold">Recepción sin IMEI legible</p>
                       <p className="text-xs text-muted-foreground">
                         Código temporal: <strong className="font-mono">{sinSerialUno.codigoTemporal}</strong>.
@@ -1927,7 +1919,7 @@ const Garantias = () => {
                   {renderAviso()}
                   {unidadEncontrada ? (
                     <div
-                      className="space-y-3 rounded-md border bg-muted/40 p-4"
+                      className="nx-intake-found space-y-3"
                       onKeyDown={onEnter(() => {
                         if (motivoUno.trim()) void recibirSinDuplicar(recibirUno);
                       })}
@@ -1983,7 +1975,7 @@ const Garantias = () => {
                     </Button>
                   ) : null}
                   {sinSerialLote && modo === "imei" ? (
-                    <div className="space-y-3 rounded-xl border border-amber-500/35 bg-amber-500/5 p-4">
+                    <div className="nx-intake-pending space-y-3">
                       <p className="text-sm font-semibold">Agregar un celular apagado al lote</p>
                       <p className="text-xs text-muted-foreground">
                         Cada celular recibe un código temporal distinto. El IMEI será obligatorio al regresar del taller.
@@ -1999,7 +1991,7 @@ const Garantias = () => {
                   {lote.length > 0 ? (
                     <>
                       <ul
-                        className="divide-y rounded-md border"
+                        className="nx-intake-lot-list divide-y"
                         onKeyDown={onEnter(() => {
                           if (!lote.some((item) => !(loteObs[item.imei] ?? item.obs).trim())) {
                             void recibirSinDuplicar(recibirLote);
@@ -2010,11 +2002,11 @@ const Garantias = () => {
                           <li key={item.imei} className="p-3">
                             <div className="flex items-start justify-between gap-2">
                               <div className="min-w-0">
-                                <p className="font-tabular truncate text-sm">
+                                <p className="font-tabular break-all text-sm">
                                   {item.sinImei ? "Código temporal: " : ""}{item.imei}
                                   {item.sinImei ? <span className="ml-2 text-amber-700 dark:text-amber-300">· IMEI pendiente</span> : null}
                                 </p>
-                                <p className="truncate text-xs text-muted-foreground">
+                                <p className="break-words text-xs text-muted-foreground">
                                   {item.producto} · {item.folio} · {item.cliente}
                                 </p>
                               </div>
@@ -2056,10 +2048,11 @@ const Garantias = () => {
           ) : null}
 
           {modo === "previa" ? (
-            <div className="space-y-4">
-              <div className="flex gap-2">
+            <div className="space-y-3">
+              <div className="nx-intake-capture-mode flex flex-wrap gap-2" role="group" aria-label="Modalidad de recepción">
                 <Button
                   variant={previaMode === "uno" ? "default" : "outline"}
+                  aria-pressed={previaMode === "uno"}
                   size="sm"
                   onClick={() => {
                     setPreviaMode("uno");
@@ -2070,6 +2063,7 @@ const Garantias = () => {
                 </Button>
                 <Button
                   variant={previaMode === "lote" ? "default" : "outline"}
+                  aria-pressed={previaMode === "lote"}
                   size="sm"
                   onClick={() => {
                     setPreviaMode("lote");
@@ -2082,7 +2076,7 @@ const Garantias = () => {
 
               {previaMode === "uno" ? (
             <div
-              className="grid gap-3 sm:grid-cols-2"
+              className="nx-intake-previa-fields grid gap-3 sm:grid-cols-2"
               onKeyDown={onEnter(() => {
                 if (previa.imei && previa.referencia && previa.cliente && previa.motivo) {
                   void recibirSinDuplicar(recibirPrevia);
@@ -2197,7 +2191,7 @@ const Garantias = () => {
                 loading={runAction.pending}
                 disabled={!previa.imei || !previa.referencia || !previa.cliente || !previa.motivo}
                 onClick={() => void recibirSinDuplicar(recibirPrevia)}
-                className="sm:col-span-2"
+                className="nx-intake-submit sm:col-span-2"
               >
                 {t("warranty.create")}
               </Button>
@@ -2205,7 +2199,7 @@ const Garantias = () => {
               ) : (
                 <div className="space-y-3">
                   <div
-                    className="grid gap-3 rounded-md border bg-muted/40 p-4 sm:grid-cols-2"
+                    className="nx-intake-previa-fields grid gap-3 sm:grid-cols-2"
                     onKeyDown={onEnter(() => {
                       if (
                         previaLoteDraft.imei &&
@@ -2315,7 +2309,7 @@ const Garantias = () => {
                         !previaLoteDraft.motivo
                       }
                       onClick={agregarLotePrevia}
-                      className="sm:col-span-2"
+                      className="nx-intake-submit sm:col-span-2"
                     >
                       <Plus />
                       {t("common.add")}
@@ -2350,16 +2344,16 @@ const Garantias = () => {
 
                   {lotePrevias.length > 0 ? (
                     <>
-                      <ul className="divide-y rounded-md border">
+                      <ul className="nx-intake-lot-list divide-y">
                         {lotePrevias.map((item) => (
                           <li key={item.imei} className="flex items-start justify-between gap-2 p-3">
                             <div className="min-w-0">
-                              <p className="font-tabular truncate text-sm">{item.imei}</p>
-                              <p className="truncate text-xs text-muted-foreground">
+                              <p className="font-tabular break-all text-sm">{item.imei}</p>
+                              <p className="break-words text-xs text-muted-foreground">
                                 {item.referencia} · {item.cliente}
                                 {item.fecha ? ` · ${item.fecha}` : ""}
                               </p>
-                              <p className="truncate text-xs text-muted-foreground">{item.motivo}</p>
+                              <p className="break-words text-xs text-muted-foreground">{item.motivo}</p>
                             </div>
                             <Button
                               size="icon"
