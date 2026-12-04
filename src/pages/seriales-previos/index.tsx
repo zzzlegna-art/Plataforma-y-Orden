@@ -2,20 +2,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
-  CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock3,
   Copy,
-  Database,
   FileSpreadsheet,
   FileText,
   Smartphone,
-  Tag,
   Trash2,
   Upload,
-  UserRound,
   X,
   XCircle,
 } from "lucide-react";
@@ -49,6 +45,7 @@ import {
   type ParsedSerialWorkbook,
 } from "@/lib/seriales-previos-excel";
 import { buscarSerialPrevio, listarSerialesPrevios } from "@/lib/selectors";
+import "./previos-compact.css";
 
 type Tab = "buscar" | "importar" | "lista";
 
@@ -343,14 +340,14 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
   };
 
   return (
-    <div className="nx-trace-legacy space-y-5 stagger">
+    <div className="nx-trace-legacy nx-previos-compact space-y-4 stagger">
       {!embedded ? <PageHeader title={t("serialesPrevios.title")} description={t("serialesPrevios.subtitle")} /> : null}
 
-      <div className="nx-trace-legacy-tabs flex flex-wrap gap-2" role="group" aria-label="Consultar seriales previos">
+      <div className="nx-previos-tabs" role="group" aria-label="Consultar seriales previos">
         {(["buscar", "importar", "lista"] as Tab[]).map((option) => (
           <Button
             key={option}
-            variant={tab === option ? "default" : "outline"}
+            variant="ghost"
             aria-pressed={tab === option}
             size="sm"
             onClick={() => setTab(option)}
@@ -361,128 +358,64 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
       </div>
 
       {tab === "buscar" ? (
-        <section className="nx-trace-legacy-search space-y-3 rounded-lg border bg-card p-4 shadow-sm">
+        <section className="nx-previos-search" aria-label="Consultar venta anterior">
+          <h2 className="nx-previos-section-title">Buscar serial o IMEI</h2>
           <SerialScanInput onScan={setBuscado} hint={t("serialesPrevios.buscarHint")} />
           {buscado ? (
             encontrado ? (
-              <div className="overflow-hidden rounded-2xl border border-success/40 bg-gradient-to-br from-success/10 via-success/[0.04] to-card p-4 shadow-sm sm:p-6">
-                <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-                  <span className="grid h-12 w-12 place-items-center rounded-full bg-success/10 ring-1 ring-success/25">
-                    <CheckCircle2 aria-hidden="true" className="h-7 w-7 text-success" />
-                  </span>
-                  <p className="mt-3 text-lg font-semibold text-success">
-                    {t("serialesPrevios.encontrado")}
-                  </p>
-                  <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-                    {t("serialesPrevios.encontradoDescripcion")}
-                  </p>
-                  <div className="mt-4 inline-flex max-w-full items-center gap-2 rounded-xl border border-success/25 bg-success/10 px-3 py-2 sm:px-4">
-                    <span className="font-tabular break-all text-lg font-semibold tracking-wide text-foreground sm:text-xl">{encontrado.serial}</span>
-                    <button
-                      type="button"
-                      aria-label={t("serialesPrevios.copiarSerial")}
-                      title={t("serialesPrevios.copiarSerial")}
-                      onClick={() => void copiarSerial(encontrado.serial)}
-                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-border/70 bg-background/80 text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <Copy aria-hidden="true" className="h-4 w-4" />
-                    </button>
+              <article className="nx-previos-result" aria-label="Registro de venta previa">
+                <div className="nx-previos-result-heading">
+                  <div className="nx-previos-photo">
+                    <Smartphone aria-hidden="true" className="h-8 w-8 text-muted-foreground/40" />
+                    <ProductThumbnail
+                      src={productoEncontrado?.imageUrl}
+                      alt={productoEncontrado?.name ?? encontrado.referencia ?? "Producto de venta previa"}
+                      size="lg"
+                      className="absolute inset-0 h-full w-full rounded-lg border-0 bg-transparent p-1 shadow-none"
+                    />
                   </div>
-                </div>
-
-                <div className="mx-auto mt-5 grid max-w-4xl gap-4 rounded-2xl border border-border/70 bg-card p-3 shadow-sm sm:grid-cols-[220px_minmax(0,1fr)] sm:p-4">
-                  <div className="flex min-h-48 items-center justify-center rounded-xl border border-border/60 bg-muted/20 p-3">
-                    <div className="relative grid h-44 w-44 place-items-center">
-                      <Smartphone aria-hidden="true" className="h-12 w-12 text-muted-foreground/30" />
-                      <ProductThumbnail
-                        src={productoEncontrado?.imageUrl}
-                        alt={productoEncontrado?.name ?? encontrado.referencia ?? "Producto de venta previa"}
-                        size="2xl"
-                        className="absolute inset-0 h-full w-full rounded-xl border-0 bg-transparent p-1 shadow-none"
-                      />
+                  <div className="min-w-0 flex-1">
+                    <p className="nx-previos-found" role="status"><CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />{t("serialesPrevios.encontrado")}</p>
+                    <h3 className="nx-previos-product">{productoEncontrado?.name ?? encontrado.referencia ?? "Sin referencia registrada"}</h3>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="nx-previos-imei font-tabular break-all">{encontrado.serial}</span>
+                      <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={t("serialesPrevios.copiarSerial")} title={t("serialesPrevios.copiarSerial")} onClick={() => void copiarSerial(encontrado.serial)}>
+                        <Copy aria-hidden="true" className="h-4 w-4" />
+                      </Button>
                     </div>
                   </div>
-
-                  <dl className="grid content-center gap-x-6 sm:grid-cols-2">
-                    {encontrado.referencia ? (
-                      <div className="flex min-w-0 items-start gap-3 border-b border-border/60 py-3">
-                        <Tag aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[100px_minmax(0,1fr)] sm:gap-2">
-                          <dt className="text-xs text-muted-foreground">Referencia</dt>
-                          <dd className="break-words text-sm font-medium">{productoEncontrado?.name ?? encontrado.referencia}</dd>
-                        </div>
-                      </div>
-                    ) : null}
-                    {encontrado.cliente ? (
-                      <div className="flex min-w-0 items-start gap-3 border-b border-border/60 py-3">
-                        <UserRound aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[100px_minmax(0,1fr)] sm:gap-2">
-                          <dt className="text-xs text-muted-foreground">Cliente</dt>
-                          <dd className="break-words text-sm font-medium">{encontrado.cliente}</dd>
-                        </div>
-                      </div>
-                    ) : null}
-                    {encontrado.fechaVenta ? (
-                      <div className="flex min-w-0 items-start gap-3 border-b border-border/60 py-3">
-                        <CalendarDays aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[100px_minmax(0,1fr)] sm:gap-2">
-                          <dt className="text-xs text-muted-foreground">Fecha de venta</dt>
-                          <dd className="break-words text-sm font-medium">{encontrado.fechaVenta}</dd>
-                        </div>
-                      </div>
-                    ) : null}
-                    {encontrado.archivoOrigen ? (
-                      <div className="flex min-w-0 items-start gap-3 border-b border-border/60 py-3">
-                        <FileText aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[100px_minmax(0,1fr)] sm:gap-2">
-                          <dt className="text-xs text-muted-foreground">Archivo</dt>
-                          <dd className="break-all text-sm font-medium">{encontrado.archivoOrigen}</dd>
-                        </div>
-                      </div>
-                    ) : null}
+                </div>
+                <dl className="nx-previos-facts">
+                  <div><dt>Cliente</dt><dd>{encontrado.cliente || "Sin cliente registrado"}</dd></div>
+                  <div><dt>Fecha de venta</dt><dd>{encontrado.fechaVenta || "Sin fecha registrada"}</dd></div>
+                  {encontrado.referencia && productoEncontrado?.name && productoEncontrado.name !== encontrado.referencia ? (
+                    <div><dt>Referencia original</dt><dd>{encontrado.referencia}</dd></div>
+                  ) : null}
+                </dl>
+                <div className="nx-previos-source">
+                  <h4 className="nx-previos-section-title">Origen del registro</h4>
+                  <dl className="nx-previos-facts nx-previos-source-facts">
+                    <div><dt>Archivo</dt><dd>{encontrado.archivoOrigen || "Sin archivo registrado"}</dd></div>
                     {encontrado.hojaOrigen || encontrado.filaOrigen ? (
-                      <div className="flex min-w-0 items-start gap-3 border-b border-border/60 py-3">
-                        <Database aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[100px_minmax(0,1fr)] sm:gap-2">
-                          <dt className="text-xs text-muted-foreground">Origen</dt>
-                          <dd className="break-words text-sm font-medium">
-                            {encontrado.hojaOrigen || "hoja desconocida"}{encontrado.filaOrigen ? " · fila " + encontrado.filaOrigen : ""}
-                          </dd>
-                        </div>
-                      </div>
+                      <div><dt>Hoja / fila</dt><dd>{encontrado.hojaOrigen || "Hoja desconocida"}{encontrado.filaOrigen ? " · fila " + encontrado.filaOrigen : ""}</dd></div>
                     ) : null}
-                    {encontrado.notas ? (
-                      <div className="flex min-w-0 items-start gap-3 border-b border-border/60 py-3">
-                        <FileText aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[100px_minmax(0,1fr)] sm:gap-2">
-                          <dt className="text-xs text-muted-foreground">{t("common.notes")}</dt>
-                          <dd className="break-words text-sm">{encontrado.notas}</dd>
-                        </div>
-                      </div>
-                    ) : null}
+                    {encontrado.notas ? <div><dt>{t("common.notes")}</dt><dd>{encontrado.notas}</dd></div> : null}
                   </dl>
+                  <div className="nx-previos-imported">
+                    <Clock3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>Importado el {formatDate(encontrado.createdAt)}</span>
+                    {db.users.find((u) => u.id === encontrado.createdBy)?.fullName ? <span>· {db.users.find((u) => u.id === encontrado.createdBy)?.fullName}</span> : null}
+                  </div>
                 </div>
-
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-success/20 pt-3 text-xs text-muted-foreground">
-                  <Clock3 aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  <span>
-                    {t("serialesPrevios.importadoPor", {
-                      fecha: formatDate(encontrado.createdAt),
-                      usuario: db.users.find((u) => u.id === encontrado.createdBy)?.fullName ?? "",
-                    })}
-                  </span>
-                </div>
-              </div>
+              </article>
             ) : (
-              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-center">
-                <XCircle className="mx-auto h-8 w-8 text-destructive" />
-                <p className="mt-2 font-semibold text-destructive">
-                  {t("serialesPrevios.noEncontrado")}
-                </p>
-                <p className="font-tabular mt-1 text-sm">{buscado}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {t("serialesPrevios.noEncontradoDetail")}
-                </p>
+              <div className="nx-previos-not-found" role="status">
+                <XCircle className="h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-destructive">{t("serialesPrevios.noEncontrado")}</p>
+                  <p className="font-tabular mt-1 text-sm break-all">{buscado}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t("serialesPrevios.noEncontradoDetail")}</p>
+                </div>
               </div>
             )
           ) : null}
@@ -491,13 +424,13 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
 
       {tab === "importar" ? (
         isAdmin ? (
-          <div className="space-y-4">
-            <section className="nx-trace-legacy-import space-y-3 rounded-lg border bg-card p-4 shadow-sm">
+          <div className="nx-previos-import">
+            <section className="nx-previos-import-section space-y-3">
               <div className="flex items-start gap-3">
                 <FileSpreadsheet className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
                 <div className="space-y-1">
                   <h2 className="font-semibold">{t("serialesPrevios.excelTitle")}</h2>
-                  <p className="text-sm text-muted-foreground">{t("serialesPrevios.excelDescription")}</p>
+                  <p className="text-xs text-muted-foreground">Selecciona los archivos y revisa la vista previa antes de guardar.</p>
                 </div>
               </div>
               <div className="space-y-2">
@@ -514,10 +447,10 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
                     event.currentTarget.value = "";
                     if (files.length > 0) void cargarExcels(files);
                   }}
-                  className="block w-full rounded-md border bg-background px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-primary-foreground"
+                  className="nx-previos-file block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-primary-foreground"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Puedes seleccionar varios Excel a la vez. Se detectan seriales, referencias, clientes (incluido el nombre de cada hoja) y fechas. Máximo 20.000 seriales y 25 MB por archivo, 100 archivos y 100.000 seriales por importación.
+                  Excel o CSV · 20.000 seriales y 25 MB por archivo · Hasta 100 archivos y 100.000 seriales por importación. Se detectan referencias, clientes (incluidas las hojas) y fechas.
                 </p>
               </div>
 
@@ -531,7 +464,7 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
               ) : null}
 
               {archivosExcel.length > 0 && estadisticasExcel ? (
-                <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                <div className="nx-previos-queue space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-semibold">
@@ -556,16 +489,16 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <div className="rounded-md border bg-card p-3">
+                  <div className="nx-previos-queue-metrics">
+                    <div className="nx-previos-queue-metric">
                       <p className="text-xs text-muted-foreground">Filas leídas</p>
                       <p className="text-xl font-semibold tabular-nums">{estadisticasExcel.leidos.toLocaleString("es-CO")}</p>
                     </div>
-                    <div className="rounded-md border bg-card p-3">
+                    <div className="nx-previos-queue-metric">
                       <p className="text-xs text-muted-foreground">Seriales nuevos</p>
                       <p className="text-xl font-semibold tabular-nums text-success">{estadisticasExcel.nuevos.toLocaleString("es-CO")}</p>
                     </div>
-                    <div className="rounded-md border bg-card p-3">
+                    <div className="nx-previos-queue-metric">
                       <p className="text-xs text-muted-foreground">Duplicados que se omitirán</p>
                       <p className="text-xl font-semibold tabular-nums">{estadisticasExcel.duplicados.toLocaleString("es-CO")}</p>
                     </div>
@@ -573,7 +506,7 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
 
                   <div className="space-y-2">
                     {archivosExcel.map((archivo, index) => (
-                      <div key={archivo.id} className="space-y-3 rounded-md border bg-card p-3">
+                      <div key={archivo.id} className="nx-previos-queue-file space-y-3">
                         <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold">{archivo.nombre}</p>
@@ -683,12 +616,13 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
               ) : null}
             </section>
 
-            <section className="space-y-3 rounded-lg border bg-card p-4 shadow-sm">
-              <h2 className="font-semibold">{t("serialesPrevios.importManualTitle")}</h2>
+            <section className="nx-previos-import-section space-y-3">
+              <h2 className="flex items-center gap-2 font-semibold"><FileText className="h-5 w-5 text-primary" aria-hidden="true" />{t("serialesPrevios.importManualTitle")}</h2>
               <div className="space-y-2">
-                <Label>{t("serialesPrevios.importLabel")}</Label>
+                <Label htmlFor="previos-manual">{t("serialesPrevios.importLabel")}</Label>
                 <Textarea
-                  rows={6}
+                  id="previos-manual"
+                  rows={5}
                   value={textoImportar}
                   placeholder={t("serialesPrevios.importPlaceholder")}
                   onChange={(event) => setTextoImportar(event.target.value)}
@@ -722,39 +656,41 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
 
       {tab === "lista" ? (
         <div className="space-y-3">
+          <div className="nx-previos-list-tools">
           <SearchField
             value={busquedaLista}
             onChange={setBusquedaLista}
             placeholder={t("serialesPrevios.buscarLista")}
-            className="sm:max-w-sm"
+            className="w-full sm:max-w-md"
           />
           <p className="text-xs text-muted-foreground">
             {t("serialesPrevios.total", { count: lista.length })}
           </p>
+          </div>
           {lista.length === 0 ? (
             <EmptyState icon={Archive} title={t("serialesPrevios.empty")} description={t("serialesPrevios.emptyDescription")} />
           ) : (
             <div className="space-y-3">
-              <ul className="divide-y rounded-lg border bg-card">
+              <div className="nx-previos-register" data-admin={isAdmin}>
+              <div className="nx-previos-list-head" aria-hidden="true"><span>Serial / IMEI</span><span>Referencia</span><span>Cliente</span><span>Fecha de venta</span><span>Origen / importación</span>{isAdmin ? <span>Acciones</span> : null}</div>
+              <ul className="nx-previos-list divide-y">
               {listaPagina.map((item) => (
-                <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <div className="min-w-0">
-                    <p className="font-tabular truncate text-sm">{item.serial}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {item.referencia ? `Ref: ${item.referencia}` : "Sin referencia"}
-                      {item.cliente ? ` · Cliente: ${item.cliente}` : ""}
-                      {item.fechaVenta ? ` · Venta: ${item.fechaVenta}` : ""}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      Importado: {formatDate(item.createdAt)}
-                      {item.archivoOrigen ? ` · ${item.archivoOrigen}` : ""}
-                      {item.notas ? ` · ${item.notas}` : ""}
-                    </p>
+                <li key={item.id} className="nx-previos-list-row">
+                  <div className="nx-previos-list-cell"><span className="nx-previos-mobile-label">Serial / IMEI</span>
+                    <button type="button" className="nx-previos-list-serial font-tabular" onClick={() => { setBuscado(item.serial); setTab("buscar"); }}>{item.serial}</button>
+                  </div>
+                  <div className="nx-previos-list-cell"><span className="nx-previos-mobile-label">Referencia</span><p className="font-medium">{item.referencia || "Sin referencia"}</p></div>
+                  <div className="nx-previos-list-cell"><span className="nx-previos-mobile-label">Cliente</span><p>{item.cliente || "—"}</p></div>
+                  <div className="nx-previos-list-cell"><span className="nx-previos-mobile-label">Fecha de venta</span><p>{item.fechaVenta || "—"}</p></div>
+                  <div className="nx-previos-list-cell nx-previos-list-source"><span className="nx-previos-mobile-label">Origen / importación</span>
+                    <p>{item.archivoOrigen || "Sin archivo"}</p>
+                    <p className="text-xs text-muted-foreground">Importado: {formatDate(item.createdAt)}</p>
+                    {item.notas ? <p className="text-xs text-muted-foreground">{item.notas}</p> : null}
                   </div>
                   {isAdmin ? (
                     <ConfirmDialog
                       trigger={
-                        <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive">
+                        <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive" aria-label={`${t("common.delete")} ${item.serial}`} title={t("common.delete")}>
                           <Trash2 />
                         </Button>
                       }
@@ -773,6 +709,7 @@ const SerialesPrevios = ({ embedded = false }: { embedded?: boolean }) => {
                 </li>
               ))}
             </ul>
+              </div>
             {lista.length > tamanoPagina ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-muted-foreground">
