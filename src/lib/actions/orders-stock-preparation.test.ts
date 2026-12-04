@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyDb } from "../db";
+import { getOrderView } from "../selectors";
+import { orderAssignmentProgress } from "../order-assignment-progress";
 import type { Actor, Db } from "../types";
 import { confirmarDespachoPedido, confirmarPreparacionPedido, quitarImeiPedido } from "./orders";
 
@@ -35,6 +37,47 @@ const inventory = (): Db => {
 };
 
 describe("Pedidos · preparación y despacho sin dependencia financiera", () => {
+  const progress = (db: Db) => orderAssignmentProgress(getOrderView(db, "pedido")!.lines);
+
+  const addParts = (db: Db) => {
+    db.products.push({ ...db.products[0], id: "repuesto", sku: "REP", name: "Pantalla prueba", categoria: "repuesto" });
+    db.orderItems.push({ id: "linea-repuesto", orderId: "pedido", productId: "repuesto", quantity: 2, condition: "nuevo" });
+    db.units.push(
+      { ...db.units[0], id: "rep-1", productId: "repuesto", serial: "REP-1" },
+      { ...db.units[0], id: "rep-2", productId: "repuesto", serial: "REP-2" },
+    );
+  };
+
+  it("muestra 100% en repuestos después de asignarlos automáticamente, incluso tras despacho", () => {
+    const db = inventory();
+    addParts(db);
+    db.orderItems = db.orderItems.filter((line) => line.productId === "repuesto");
+    db.orderItemUnits = [];
+    expect(progress(db)).toEqual({ total: 2, assigned: 0, pending: 2, percent: 0 });
+    confirmarPreparacionPedido(db, actor, { orderId: "pedido" });
+    expect(progress(db)).toEqual({ total: 2, assigned: 2, pending: 0, percent: 100 });
+    confirmarDespachoPedido(db, actor, { orderId: "pedido" });
+    expect(progress(db)).toEqual({ total: 2, assigned: 2, pending: 0, percent: 100 });
+  });
+
+  it("cuenta celulares y repuestos en un pedido mixto sin anticipar asignaciones", () => {
+    const db = inventory();
+    addParts(db);
+    expect(progress(db)).toEqual({ total: 3, assigned: 1, pending: 2, percent: 33 });
+    confirmarPreparacionPedido(db, actor, { orderId: "pedido" });
+    expect(progress(db)).toEqual({ total: 3, assigned: 3, pending: 0, percent: 100 });
+    confirmarDespachoPedido(db, actor, { orderId: "pedido" });
+    expect(progress(db).percent).toBe(100);
+  });
+
+  it("no redondea a 100% si aún falta una unidad ni infla el total por asignaciones sobrantes", () => {
+    const db = inventory();
+    const line = getOrderView(db, "pedido")!.lines[0];
+    expect(orderAssignmentProgress([{ ...line, item: { ...line.item, quantity: 1000 }, serializados: 999 }]).percent).toBe(99);
+    expect(orderAssignmentProgress([{ ...line, serializados: 2 }, { ...line, serializados: 0 }]).pending).toBe(1);
+    expect(orderAssignmentProgress([]).percent).toBe(0);
+  });
+
   it("prepara el pedido sin sacar físicamente el serial y lo despacha al confirmar", () => {
     const db = inventory();
     confirmarPreparacionPedido(db, actor, { orderId: "pedido" });

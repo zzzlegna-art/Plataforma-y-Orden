@@ -50,6 +50,7 @@ import { formatDate, todayIso } from "@/lib/format";
 
 import { findUnitBySerial, getOrderView } from "@/lib/selectors";
 import { ordenarLineasPedido } from "@/lib/order-line-sort";
+import { orderAssignmentProgress } from "@/lib/order-assignment-progress";
 import type { UnitCondition } from "@/lib/types";
 import { OrderLineCard } from "./OrderLineCard";
 
@@ -118,12 +119,14 @@ const PedidoDetalle = () => {
       ? [...actuales.filter((id) => id !== orderItemId), orderItemId]
       : actuales.filter((id) => id !== orderItemId));
   };
-  // Los repuestos no llevan serial (se descuentan solos al finalizar): el progreso y lo que falta
-  // por asignar solo cuentan las referencias que sí se escanean.
+  // Los IMEI manuales siguen gobernando la confirmación y el PDF.
+  // El progreso global cuenta también los seriales internos de repuestos asignados automáticamente.
   const lineasConSerial = lines.filter((line) => !line.esRepuesto);
   const requestedSerial = lineasConSerial.reduce((suma, line) => suma + line.item.quantity, 0);
   const assigned = lineasConSerial.reduce((suma, line) => suma + line.serializados, 0);
   const pending = requestedSerial - assigned;
+  const progress = orderAssignmentProgress(lines);
+  const includesParts = lines.some((line) => line.esRepuesto);
   const editable = order.status === "en_preparacion";
   const preparado = order.status === "preparado";
   // El administrador puede ajustar (agregar/quitar unidades) y anular pedidos ya despachados.
@@ -501,10 +504,10 @@ const PedidoDetalle = () => {
       <div className="nx-order-summary grid gap-2 sm:grid-cols-3">
         <div className="rounded-lg border bg-card p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t("order.serializedOfTitle")}
+            {includesParts ? "Unidades asignadas" : t("order.serializedOfTitle")}
           </p>
           <p className="font-tabular mt-1 text-xl font-semibold">
-            {requestedSerial > 0 ? `${assigned}/${requestedSerial}` : "—"}
+            {progress.total > 0 ? `${progress.assigned}/${progress.total}` : "—"}
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
@@ -516,32 +519,32 @@ const PedidoDetalle = () => {
           </p>
         </div>
         <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">IMEI pendientes</p>
-          <p className="font-tabular mt-1 text-xl font-semibold">{Math.max(0, pending).toLocaleString("es-CO")}</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{includesParts ? "Unidades pendientes" : "IMEI pendientes"}</p>
+          <p className="font-tabular mt-1 text-xl font-semibold">{progress.pending.toLocaleString("es-CO")}</p>
         </div>
         <div className="nx-order-overall-progress">
           <div className="nx-order-overall-progress-heading">
-            <span>Avance de serialización</span>
-            <strong>{requestedSerial > 0 ? Math.min(100, Math.round((assigned / requestedSerial) * 100)) : 0}%</strong>
+            <span>{includesParts ? "Avance de preparación" : "Avance de serialización"}</span>
+            <strong>{progress.percent}%</strong>
           </div>
           <div
             className="nx-order-overall-track"
             role="progressbar"
-            aria-label="Avance de serialización del pedido"
+            aria-label={includesParts ? "Avance de preparación del pedido" : "Avance de serialización del pedido"}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-valuenow={requestedSerial > 0 ? Math.min(100, Math.round((assigned / requestedSerial) * 100)) : 0}
+            aria-valuenow={progress.percent}
           >
             <div
               className="nx-order-overall-fill"
-              style={{ width: `${requestedSerial > 0 ? Math.min(100, Math.round((assigned / requestedSerial) * 100)) : 0}%` }}
+              style={{ width: `${progress.percent}%` }}
             />
           </div>
-          {requestedSerial === 0 ? <p className="nx-order-overall-help">Este pedido no requiere asignación de seriales.</p> : null}
+          
         </div>
       </div>
 
-      {editable && pending === 0 ? <p className="nx-order-operational-note text-sm text-primary">Verificación completa: {assigned} de {requestedSerial} equipos con IMEI asignado. Revisa físicamente las unidades antes de confirmar la preparación.</p> : null}
+      {editable && pending === 0 ? <p className="nx-order-operational-note text-sm text-primary">{requestedSerial > 0 ? `IMEI verificados: ${assigned} de ${requestedSerial}. ` : ""}Revisa físicamente las unidades antes de confirmar la preparación.</p> : null}
 
       {preparado ? <p className="nx-order-operational-note text-sm text-primary">{t("order.preparedNote")}</p> : null}
 
