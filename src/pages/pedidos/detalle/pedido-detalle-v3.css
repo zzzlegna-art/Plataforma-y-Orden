@@ -1028,3 +1028,28 @@
   .nx-order-detail-v3.nx-order-detail-compact .nx-order-line-card li.nx-order-imei { min-height: 44px; }
   .nx-order-detail-v3.nx-order-detail-compact .nx-order-documents-tools > button[data-slot="button"] { min-height: 44px; }
 }
+
+/* Detalle de pedido: ocupar el ancho disponible del workspace.
+   La retícula existente distribuye los seriales según el espacio real.
+   No modificar el layout móvil ni los controles de preparación. */
+.nx-order-detail-premium.nx-order-detail-v3.nx-order-detail-compact.nx-order-detail-wide {
+  width:100%;
+  max-width:none;
+  min-width:0;
+  margin-inline:0;
+  align-self:stretch;
+}
+.nx-order-detail-wide > :is(.nx-order-masthead,.nx-order-documents,.nx-order-summary,.nx-order-lines) {
+  width:100%;
+  min-width:0;
+}
+.nx-order-detail-wide .nx-order-product-group,
+.nx-order-detail-wide .nx-order-line-card {
+  min-width:0;
+}
+@media (min-width:768px) {
+  .nx-order-detail-v3.nx-order-detail-compact.nx-order-detail-wide .nx-order-line-card > .nx-order-serial-grid {
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,12.5rem),1fr));
+    column-gap:clamp(.75rem,1.1vw,1.1rem);
+  }
+}

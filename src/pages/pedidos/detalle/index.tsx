@@ -320,7 +320,7 @@ const PedidoDetalle = () => {
   };
 
   return (
-    <div className="nx-order-detail-premium nx-order-detail-v3 nx-order-detail-compact space-y-4 stagger">
+    <div className="nx-order-detail-premium nx-order-detail-v3 nx-order-detail-compact nx-order-detail-wide w-full min-w-0 space-y-4 stagger">
       <Button variant="ghost" size="sm" asChild className="nx-order-back -ml-2 w-fit">
         <Link
           to="/pedidos"
