@@ -2660,8 +2660,9 @@ const Garantias = () => {
 
       {/* ============ BUSCAR IMEI ============ */}
       {tab === "buscar" ? (
-        <section className="nx-service-search animate-fade-in space-y-3 rounded-lg border bg-card p-4 shadow-sm">
+        <section className="nx-service-search nx-warranty-search-refined animate-fade-in space-y-4">
           <SerialScanInput
+            className="nx-warranty-search-scanner"
             stacked
             submitLabel={t("common.search")}
             onScan={buscarPorImei}
@@ -2681,10 +2682,13 @@ const Garantias = () => {
               const product = unit ? db.products.find((candidate) => candidate.id === unit.productId) : undefined;
               const origen = unit ? getUnitOrigen(db, unit) : undefined;
               return (
-                <div className="space-y-3">
-                  <p className="font-tabular text-sm font-semibold">{buscarResultado}</p>
+                <div className="nx-warranty-search-result space-y-3">
+                  <div className="nx-warranty-search-summary">
+                    <div className="nx-warranty-search-identification">
+                      <p className="text-xs text-muted-foreground">Serial / IMEI</p>
+                      <p className="nx-warranty-search-imei font-tabular font-semibold">{buscarResultado}</p>
                   {unit ? (
-                    <div className="flex min-w-0 items-center gap-2">
+                    <div className="nx-warranty-search-origin flex min-w-0 items-center gap-2">
                       <ProductThumbnail src={product?.imageUrl} alt={product?.name ?? "Referencia"} size="sm" />
                       <p className="text-sm text-muted-foreground">
                         {t("warranty.search.unit", {
@@ -2694,7 +2698,7 @@ const Garantias = () => {
                       </p>
                     </div>
                   ) : previo ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="nx-warranty-search-origin flex flex-wrap items-center gap-2">
                       <p className="text-sm text-muted-foreground">{t("warranty.search.previo")}</p>
                       <Button
                         type="button"
@@ -2707,7 +2711,7 @@ const Garantias = () => {
                     </div>
                   ) : null}
                   {origen && (origen.reception || origen.order) ? (
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    <div className="nx-warranty-search-links flex flex-wrap gap-x-4 gap-y-1 text-sm">
                       {origen.reception ? (
                         <span>
                           <span className="text-muted-foreground">{t("receptions.title")}: </span>
@@ -2727,6 +2731,7 @@ const Garantias = () => {
                       ) : null}
                     </div>
                   ) : null}
+                    </div>
                   {unit || previo || casos.length > 0 ? (
                     <Button
                       type="button"
@@ -2748,6 +2753,7 @@ const Garantias = () => {
                       {t("serialHistory.printLabel")}
                     </Button>
                   ) : null}
+                  </div>
                   {casos.length === 0 ? (
                     <EmptyState
                       title={t(
@@ -2755,7 +2761,15 @@ const Garantias = () => {
                       )}
                     />
                   ) : (
-                    <div className="grid gap-3 lg:grid-cols-2">{casos.map((view) => renderCard(view))}</div>
+                    <div className="nx-warranty-search-cases nx-history-refined">
+                      <div className="nx-warranty-search-cases-heading">
+                        <h2 className="text-sm font-semibold">Garantías vinculadas</h2>
+                        <span className="text-xs text-muted-foreground">{casos.length} {casos.length === 1 ? "caso" : "casos"}</span>
+                      </div>
+                      <div className="nx-warranty-search-list">
+                        {casos.map((view) => renderCard(view, undefined, false, true))}
+                      </div>
+                    </div>
                   )}
                 </div>
               );

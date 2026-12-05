@@ -1221,3 +1221,67 @@
   .nx-warranties-service .nx-history-refined .nx-history-filters :is(input,select,button) {min-height:44px;}
   .nx-warranties-service .nx-history-refined .nx-service-ticket-actions :is(button,a) {min-height:44px;}
 }
+
+/* Garantías · Buscar IMEI. La búsqueda conserva el componente de escaneo,
+   sus botones y eventos; solo cambia su presentación y la del expediente encontrado. */
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined > .nx-warranty-search-refined {
+  width:100%; min-width:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+}
+.nx-warranties-service .nx-warranty-search-refined .nx-warranty-search-scanner {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:.45rem .6rem; padding:0 0 .85rem; border-bottom:1px solid var(--svc-line);
+}
+.nx-warranties-service .nx-warranty-search-refined .nx-warranty-search-scanner > * {margin:0; min-width:0;}
+.nx-warranty-search-refined .nx-warranty-search-scanner > div:nth-child(2) {flex-wrap:nowrap; align-items:center; gap:.45rem;}
+.nx-warranties-service .nx-warranty-search-refined .nx-warranty-search-scanner input {
+  min-height:42px; border-radius:8px; box-shadow:none;
+}
+.nx-warranties-service .nx-warranty-search-refined .nx-warranty-search-scanner > div:nth-child(2) > button {
+  flex:0 0 auto; min-height:42px; height:auto; padding:.5rem .8rem; border-radius:8px; box-shadow:none;
+}
+.nx-warranty-search-refined .nx-warranty-search-scanner > p {grid-column:1/-1; font-size:.74rem;}
+.nx-warranty-search-summary {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:.75rem 1rem; padding:.15rem 0 .8rem; border-bottom:1px solid var(--svc-line);
+}
+.nx-warranty-search-identification {flex:1 1 18rem; min-width:0;}
+.nx-warranty-search-imei {font-size:clamp(1.05rem,1.7vw,1.35rem); line-height:1.4; overflow-wrap:anywhere; letter-spacing:0;}
+.nx-warranty-search-origin {margin-top:.4rem; gap:.35rem .65rem;}
+.nx-warranty-search-origin p {font-size:.8rem; line-height:1.45; overflow-wrap:anywhere;}
+.nx-warranty-search-links {margin-top:.45rem; font-size:.8rem;}
+.nx-warranties-service .nx-warranty-search-summary button {min-height:36px; border-radius:8px; box-shadow:none;}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-warranty-search-cases {
+  border:1px solid var(--svc-line); border-radius:12px; background:var(--svc-card); box-shadow:none; min-width:0;
+}
+.nx-warranty-search-cases-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap;
+  padding:.7rem 1rem; border-bottom:1px solid var(--svc-line);
+}
+.nx-warranty-search-list {container-type:inline-size;}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-warranty-search-list > .nx-service-ticket {
+  display:grid; grid-template-columns:minmax(0,1fr); align-items:start; gap:.55rem;
+  min-width:0; min-height:0; padding:.85rem 1rem; border:0; border-bottom:1px solid var(--svc-line);
+  border-radius:0; background:transparent; box-shadow:none; transform:none;
+}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-warranty-search-list > .nx-service-ticket:last-child {border-bottom:0;}
+.nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-warranty-search-list > .nx-service-ticket:hover {background:hsl(var(--primary)/.025);}
+.nx-warranties-service .nx-warranty-search-list > .nx-service-ticket[data-selected="true"] {background:hsl(var(--primary)/.065);}
+.nx-warranty-search-list .nx-service-ticket-actions {flex-wrap:wrap;}
+@container (min-width:850px) {
+  .nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-warranty-search-list > .nx-service-ticket {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,auto); align-items:center; gap:1rem;
+  }
+  .nx-warranties-service .nx-warranty-search-list .nx-service-ticket-actions {max-width:16rem; justify-content:flex-end;}
+  .nx-warranty-search-list .nx-service-ticket-actions > label {white-space:nowrap;}
+  .nx-warranties-premium.nx-warranties-service.nx-warranties-refined .nx-warranty-search-list > .nx-service-ticket:has(.nx-history-outcome:empty) {
+    grid-template-columns:minmax(0,1fr) minmax(0,auto);
+  }
+  .nx-warranty-search-list .nx-history-outcome:empty {display:none;}
+}
+@media(max-width:680px) {
+  .nx-warranties-service .nx-warranty-search-refined .nx-warranty-search-scanner {grid-template-columns:minmax(0,1fr);}
+  .nx-warranty-search-refined .nx-warranty-search-scanner > div:nth-child(2) {flex-wrap:wrap;}
+  .nx-warranties-service .nx-warranty-search-refined .nx-warranty-search-scanner > div:nth-child(2) > button {min-height:44px;}
+  .nx-warranty-search-summary {align-items:flex-start;}
+  .nx-warranties-service .nx-warranty-search-summary button {min-height:44px;}
+}
