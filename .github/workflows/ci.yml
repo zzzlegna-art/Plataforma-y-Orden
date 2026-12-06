@@ -51,3 +51,31 @@ jobs:
 
       - name: Verify deployment structure
         run: pnpm run check:deploy
+
+  # Independent diagnostics: a failed security audit still fails the validate job.
+  # This job never deploys and uses only non-production test configuration.
+  excel-regression:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: test-public-anon-key-placeholder-1234567890
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8.6.12
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Excel and order regression tests
+        run: pnpm exec vitest run src/lib/order-excel.test.ts src/lib/actions/orders-quick.test.ts src/router-lazy-loading.test.tsx
+      - name: Check TypeScript
+        run: pnpm exec tsc --noEmit -p tsconfig.app.json
+      - name: Build
+        run: pnpm build

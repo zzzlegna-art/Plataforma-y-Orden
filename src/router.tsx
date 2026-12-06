@@ -20,6 +20,7 @@ const Panel = lazy(() => import("./pages/panel"));
 const Pedidos = lazy(() => import("./pages/pedidos"));
 const NuevoPedido = lazy(() => import("./pages/pedidos/nuevo"));
 const PedidoRapido = lazy(() => import("./pages/pedidos/rapido"));
+const PedidoExcel = lazy(() => import("./pages/pedidos/excel"));
 const PedidoDetalle = lazy(() => import("./pages/pedidos/detalle"));
 const PedidoHistoricoDetalle = lazy(() => import("./pages/pedidos/historial/detalle"));
 const Recepciones = lazy(() => import("./pages/recepcion"));
@@ -118,6 +119,11 @@ export const routers = [
             path: "pedidos/rapido",
             name: "pedido-rapido",
             element: <RequirePermission permission="orders.manage"><PedidoRapido /></RequirePermission>,
+          },
+          {
+            path: "pedidos/excel",
+            name: "pedido-excel",
+            element: <RequirePermission permission="orders.manage"><PedidoExcel /></RequirePermission>,
           },
           {
             path: "pedidos/:orderId",
