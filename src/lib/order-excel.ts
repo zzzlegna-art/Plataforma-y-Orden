@@ -1,6 +1,6 @@
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import type { Actor, Db, Order, Product, Unit, UnitCondition } from "./types";
-import { DomainError } from "./db";
+import { DomainError, createId } from "./db";
 import { esCodigoInterno } from "./imei";
 import { esProductoRepuesto, mayoristaGroupDeProducto } from "./products";
 import { variantePorColor, normalizarColor } from "./color-variants";
@@ -12,10 +12,10 @@ export const EXCEL_COLUMNS = 40;
 export const EXCEL_BYTES = 2 * 1024 * 1024;
 export type ExcelRow = { id: string; column: string; header: string; serial: string; error?: string };
 export type ExcelDraft = {
-  version: 1; file: string; customerId: string; rows: ExcelRow[];
+  version: 1; file: string; customerId: string; rows: ExcelRow[]; orderId?: string;
   excluded: string[]; colors: Record<string,string>; reviewed: string[];
 };
-export const emptyExcelDraft = (): ExcelDraft => ({version:1,file:"",customerId:"",rows:[],excluded:[],colors:{},reviewed:[]});
+export const emptyExcelDraft = (): ExcelDraft => ({version:1,file:"",customerId:"",rows:[],excluded:[],colors:{},reviewed:[],orderId:createId()});
 export type TemplateColumn = { sku: string; name: string; condition: UnitCondition; color?: string };
 const key = (s: string) => s.trim().toLowerCase();
 const words = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
@@ -120,7 +120,7 @@ export function makeOrderTemplate(columns: TemplateColumn[], capacity=250): Uint
   const parts:Record<string,string>={
     "[Content_Types].xml":'<Types xmlns="'+ct+'"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
     "_rels/.rels":'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-    "xl/workbook.xml":'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Pedido" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    "xl/workbook.xml":'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><bookViews><workbookView/></bookViews><sheets><sheet name="Pedido" sheetId="1" r:id="rId1"/></sheets></workbook>',
     "xl/_rels/workbook.xml.rels":'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>',
     "xl/worksheets/sheet1.xml":sheet,"xl/styles.xml":styles
   };
@@ -149,7 +149,7 @@ function headerCheck(header:string,p:Product,u:Unit):{error?:string;review?:bool
   const color=declared?variantePorColor(p,declared)?.color:found.length===1?found[0].color:undefined;
   if((declared&&!color)||found.length>1||(known&&!color&&variants.length))return {error:"El color del encabezado no coincide con una variante del catálogo."};
   if(color&&u.color&&key(normalizarColor(u.color))!==key(normalizarColor(color)))return {error:"El color registrado del equipo es diferente."};
-  return {color,review:!exact&&!(model&&actual&&model===actual)};
+  return {color,review:!exact&&!(model&&actual&&model===actual&&capacity(header)&&capacity(header)===capacity(p.name)&&condition)};
 }
 export type ExcelCheck={row:ExcelRow;unit?:Unit;product?:Product;input?:QuickOrderSerialInput;issue?:string;review?:boolean;options?:string[]};
 export function inspectExcelOrder(db:Db,draft:ExcelDraft):ExcelCheck[]{
@@ -192,7 +192,21 @@ export function inspectExcelOrder(db:Db,draft:ExcelDraft):ExcelCheck[]{
 export function createExcelOrder(db:Db,actor:Actor,draft:ExcelDraft):Order{
   requirePermission(actor,"orders.manage");
   if(!draft.rows.length||draft.rows.length>EXCEL_LIMIT)throw new DomainError("El pedido excede el límite de importación.");
+  if (!draft.orderId) throw new DomainError("No se pudo identificar la importación. Vuelve a cargar el archivo.");
+  const existing = db.orders.find(o => o.id === draft.orderId);
+  if (existing) {
+    const expected = draft.rows.filter(r => !draft.excluded.includes(r.id)).map(r => key(r.serial)).sort();
+    const lines = new Set(db.orderItems.filter(i => i.orderId === existing.id).map(i => i.id));
+    const unitById = new Map(db.units.map(u => [u.id, key(u.serial)]));
+    const actual = db.orderItemUnits.filter(i => lines.has(i.orderItemId)).map(i => unitById.get(i.unitId) ?? "").sort();
+    if (existing.customerId !== draft.customerId || existing.createdBy !== actor.id ||
+        existing.status === "cancelado" || existing.notes !== "Pedido desde Excel" ||
+        !expected.length || expected.join("|") !== actual.join("|")) {
+      throw new DomainError("Ya existe un pedido asociado a esta importación. Consulta su detalle antes de continuar.");
+    }
+    return existing;
+  }
   const checked=inspectExcelOrder(db,draft);
   if(!checked.length||checked.some(x=>!x.input))throw new DomainError("Revisa las inconsistencias antes de confirmar.");
-  return crearPedidoRapidoPorSeriales(db,actor,{customerId:draft.customerId,serials:checked.map(x=>x.input!)});
+  return crearPedidoRapidoPorSeriales(db,actor,{customerId:draft.customerId,serials:checked.map(x=>x.input!),orderId:draft.orderId,nota:"Pedido desde Excel"});
 }

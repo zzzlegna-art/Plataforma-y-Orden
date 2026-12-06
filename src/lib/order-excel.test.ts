@@ -34,6 +34,13 @@ describe("Pedido desde Excel",()=>{
   expect(db.orderItemUnits).toHaveLength(1);expect(db.units[0].status).toBe("en_bodega");
   expect(db.movements.filter(m=>m.type==="salida")).toHaveLength(0);
  });
+ it("no crea otro pedido si se reintenta la misma importación confirmada",()=>{
+  const db=fixture(), d=draft();
+  const order=createExcelOrder(db,actor,d);
+  expect(createExcelOrder(db,actor,d).id).toBe(order.id);
+  expect(db.orders).toHaveLength(1);
+  expect(db.orderItemUnits).toHaveLength(1);
+ });
  it("bloquea duplicados y equipos no disponibles sin crear pedidos",()=>{
   const db=fixture();const d=draft();d.rows.push({...d.rows[0],id:"0:B2",column:"0:B"});
   expect(inspectExcelOrder(db,d).every(x=>x.issue?.includes("repetido"))).toBe(true);

@@ -24,7 +24,7 @@ function loadDraft(key: string | null): ExcelDraft {
       !Array.isArray(v.excluded) || !v.excluded.every(x=>typeof x==="string") ||
       !Array.isArray(v.reviewed) || !v.reviewed.every(x=>typeof x==="string") ||
       !v.colors || typeof v.colors!=="object" || Array.isArray(v.colors) || !Object.values(v.colors).every(x=>typeof x==="string")) return emptyExcelDraft();
-    return v;
+    return {...v,orderId:v.orderId || emptyExcelDraft().orderId};
   } catch { return emptyExcelDraft(); }
 }
 const PedidoExcel = () => {
@@ -85,7 +85,8 @@ function Editor({draftKey}:{draftKey:string|null}) {
     return [...m.values()];
   },[checks]);
   const valid=checks.length-errors.length;
-  const canConfirm=Boolean(customer&&checks.length&&!errors.length&&!working&&!run.pending);
+  const existingOrder=db.orders.find(o=>o.id===draft.orderId);
+  const canConfirm=Boolean(customer&&checks.length&&!errors.length&&!working&&!run.pending&&!existingOrder);
   const begin=()=>{if(busy.current)return false;busy.current=true;setWorking(true);setMessage("");return true;};
   const end=()=>{busy.current=false;setWorking(false);};
   const upload=async(file?:File)=>{
@@ -119,6 +120,7 @@ function Editor({draftKey}:{draftKey:string|null}) {
   const confirm=async()=>{
     if(!canConfirm||!begin())return;
     const submitted=ref.current;
+    save(submitted); // Persiste el identificador antes de cualquier solicitud al servidor.
     try{
       await refrescar();
       const order=await run((latest,actor)=>createExcelOrder(latest,actor,submitted),{key:"crear-pedido-excel",weighty:true,deferOptimistic:true});
@@ -157,6 +159,7 @@ function Editor({draftKey}:{draftKey:string|null}) {
       </div>
       {draft.rows.length>0&&<label className="nx-excel-customer">02 · Cliente del pedido<select value={draft.customerId} disabled={working} onChange={e=>edit({customerId:e.target.value})}><option value="">Selecciona el cliente</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>}
     </section>
+    {existingOrder&&draft.rows.length>0&&<div className="nx-excel-alert">Ya existe un pedido asociado a esta importación. <Link className="underline" to={"/pedidos/"+existingOrder.id}>Consultar pedido</Link></div>}
     {message&&<p role="alert" className="nx-excel-alert">{message}</p>}
     {storageError&&draft.rows.length>0&&<p role="alert" className="nx-excel-alert">El borrador no se pudo guardar en este dispositivo. Evita recargar o salir.</p>}
     {!!draft.rows.length&&<>
