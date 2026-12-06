@@ -12,7 +12,7 @@ const readable = (value: string | null | undefined): string =>
   value ? value.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase()) : "No registrado";
 
 type TimelineEntry = { key: string; at: string; title: string; description: string | null };
-const buildTimeline = (trace: ArchivedImeiTrace): TimelineEntry[] => {
+export const buildArchivedTimeline = (trace: ArchivedImeiTrace): TimelineEntry[] => {
   const timeline: TimelineEntry[] = [
     {
       key: `order-${trace.order.sourceId}`,
@@ -28,7 +28,7 @@ const buildTimeline = (trace: ArchivedImeiTrace): TimelineEntry[] => {
         .filter(Boolean).join(" · ") || null,
     })),
     ...trace.warranties.flatMap((warranty) => [
-      ...(warranty.receivedAt ? [{
+      ...(warranty.receivedAt && !warranty.events.some((event) => event.status === "recibido" && Date.parse(event.occurredAt) === Date.parse(warranty.receivedAt!) && (event.notes ?? "").trim() === (warranty.reason ?? "").trim()) ? [{
         key: `warranty-${warranty.id}`,
         at: warranty.receivedAt,
         title: "Garantía recibida",
@@ -56,19 +56,19 @@ const buildTimeline = (trace: ArchivedImeiTrace): TimelineEntry[] => {
 
 /** Visualización unificada: relación comercial histórica, sin inventario editable ni UUID operativos. */
 export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }) => {
-  const timeline = buildTimeline(trace);
+  const timeline = buildArchivedTimeline(trace);
   const isDispatched = trace.order.status === "despachado";
   const hasImage = Boolean(trace.product.imageUrl);
 
   return (
-    <section aria-label="Hoja de vida histórica del serial" className="nx-trace-archived-record space-y-4 rounded-2xl border border-primary/25 bg-card p-4 shadow-sm sm:p-5">
+    <section aria-label="Historial histórico del equipo" className="nx-history-dossier space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
             <History className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-base font-semibold">Hoja de vida del serial</h2>
+            <h2 className="text-base font-semibold">Historial del equipo</h2>
             <p className="text-sm text-muted-foreground">Movimientos y pedido original de Techrez</p>
           </div>
         </div>
@@ -122,11 +122,6 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
             ) : null}
             {trace.unit.color ? <Badge variant="outline">Color: {trace.unit.color}</Badge> : null}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {hasImage
-              ? "Fotografía de la misma referencia en el catálogo actual de Nexora."
-              : "No existe una fotografía verificada para esta referencia. No se mostrará la de otro modelo."}
-          </p>
         </div>
       </div>
 
@@ -223,9 +218,6 @@ export const ArchivedImeiHistoryPanel = ({ trace }: { trace: ArchivedImeiTrace }
         </div>
       ) : null}
 
-      <p className="border-t pt-3 text-xs text-muted-foreground">
-        Información original del pedido y su trazabilidad archivada. No modifica existencias ni estados del inventario operativo.
-      </p>
     </section>
   );
 };

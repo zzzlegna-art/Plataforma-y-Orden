@@ -57,7 +57,7 @@ import {
 } from "@/lib/selectors";
 import type { Unit } from "@/lib/types";
 import { getArchivedImeiTrace, type ArchivedImeiTrace } from "@/lib/nexora-archived-imei-trace";
-import { ArchivedImeiHistoryPanel } from "./ArchivedImeiHistoryPanel";
+import { ArchivedImeiHistoryPanel, buildArchivedTimeline } from "./ArchivedImeiHistoryPanel";
 import { listSuppliers, type Supplier } from "@/lib/suppliers";
 import { buildUnifiedImeiCsv, collectMultisiteEventsForExport } from "@/lib/nexora-imei-unified-csv";
 import "./seriales-premium.css";
@@ -221,6 +221,10 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
     [db.products, serialPrevio?.referencia],
   );
   const timeline = useMemo(() => (unit ? getUnitTimeline(db, unit.id) : []), [db, unit]);
+  const visibleTimeline = useMemo(() => [
+    ...timeline.map((item) => ({ source: "operativo" as const, at: item.fecha, item })),
+    ...(historicalTrace ? buildArchivedTimeline(historicalTrace).map((item) => ({ source: "historico" as const, at: item.at, item })) : []),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), [timeline, historicalTrace]);
 
   // Recepción, venta, cliente y garantías del equipo (cada una se puede abrir desde aquí).
   const origen = useMemo(() => (unit ? getUnitOrigen(db, unit) : undefined), [db, unit]);
@@ -333,7 +337,7 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
           </Button>
         </div>
       ) : null}
-      {historicalTrace ? <ArchivedImeiHistoryPanel trace={historicalTrace} /> : null}
+      {historicalTrace && !unit ? <ArchivedImeiHistoryPanel trace={historicalTrace} /> : null}
 
       {search && !unit && garantiasPorSerialManual.length > 0 ? (
         <section className="space-y-3 rounded-lg border bg-card p-4 shadow-sm">
@@ -634,6 +638,31 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
               </div>
             ) : null}
 
+            {historicalTrace ? (
+              <div className="nx-history-order text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-semibold">Pedido histórico · Techrez</p>
+                  <Link className="text-xs font-medium text-primary hover:underline" to={`/pedidos/historial/${historicalTrace.order.sourceId}`}>Ver pedido completo</Link>
+                </div>
+                <p className="mt-1 break-words text-muted-foreground">
+                  <CodeLink to={`/pedidos/historial/${historicalTrace.order.sourceId}`}>{historicalTrace.order.code}</CodeLink> · {historicalTrace.customer.name} · {formatDateTime(historicalTrace.order.orderDate)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">Estado histórico: {historicalTrace.order.status.replaceAll("_", " ")}{historicalTrace.order.deliveryDate ? ` · Entrega: ${formatDateTime(historicalTrace.order.deliveryDate)}` : ""} · Cantidad original: {historicalTrace.line.quantity}</p>
+                {historicalTrace.warranties.length ? (
+                  <details className="mt-2 text-xs">
+                    <summary className="cursor-pointer font-medium">Garantías archivadas ({historicalTrace.warranties.length})</summary>
+                    {historicalTrace.warranties.map((warranty) => (
+                      <div key={warranty.id} className="mt-2 break-words">
+                        <strong>{warranty.code ?? "Garantía histórica"}</strong> · {warranty.status.replaceAll("_", " ")}
+                        {warranty.reason ? <p>{warranty.reason}</p> : null}
+                        {warranty.replacementSerial ? <p>IMEI de reemplazo: {warranty.replacementSerial}</p> : null}
+                      </div>
+                    ))}
+                  </details>
+                ) : null}
+              </div>
+            ) : null}
+
             {garantiasRelacionadas.length > 0 ? (
               <div className="nx-history-related">
                 <h3 className="nx-history-subtitle">Garantías vinculadas <span className="text-muted-foreground font-normal">({garantiasRelacionadas.length})</span></h3>
@@ -724,13 +753,28 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                 <History className="h-4 w-4 text-primary" />
                 {t("serialHistory.timeline")}
               </h3>
-              <span className="text-xs text-muted-foreground">{timeline.length} {timeline.length === 1 ? "evento" : "eventos"}</span>
+              <span className="text-xs text-muted-foreground">{visibleTimeline.length} {visibleTimeline.length === 1 ? "evento" : "eventos"}</span>
             </div>
-            {timeline.length === 0 ? (
+            {visibleTimeline.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("serialHistory.noEvents")}</p>
             ) : (
               <ol className="nx-history-events">
-                {timeline.map((item) => (
+                {visibleTimeline.map((entry) => {
+                  if (entry.source === "historico") return (
+                    <li key={`archived-${entry.item.key}`} className="nx-history-event">
+                      <span className="nx-history-event-dot" aria-hidden="true" />
+                      <div className="nx-history-event-meta">
+                        <span className="nx-history-event-kind">{entry.item.title}</span>
+                        <time dateTime={entry.at}>{formatDateTime(entry.at)}</time>
+                        <span className="text-xs text-muted-foreground">Techrez · Histórico</span>
+                      </div>
+                      <div className="nx-history-event-body">
+                        {entry.item.description ? <p className="text-sm break-words leading-relaxed">{entry.item.description}</p> : null}
+                      </div>
+                    </li>
+                  );
+                  const item = entry.item;
+                  return (
                   <li key={item.id} className="nx-history-event" data-kind={item.tipo}>
                     <span className="nx-history-event-dot" aria-hidden="true" />
                     <div className="nx-history-event-meta">
@@ -746,7 +790,8 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                     ) : null}
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ol>
             )}
             </section>

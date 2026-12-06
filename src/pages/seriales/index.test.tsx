@@ -232,6 +232,10 @@ describe("Historial de seriales", () => {
     expect(screen.getByText(/no disponible para asignarlo a otro/)).toBeTruthy();
     expect(screen.getByText(/Cliente de prueba/)).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Ver pedido completo" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Historial histórico del equipo" })).toBeNull();
+    const unifiedHistory = screen.getByRole("region", { name: i18n.t("serialHistory.timeline") });
+    expect(unifiedHistory.textContent).toContain("Despacho por pedido");
+    expect(unifiedHistory.textContent).toContain("Techrez · Histórico");
     expect(screen.queryByRole("region", { name: "Historial de ubicación inicial del IMEI" })).toBeNull();
     expect(screen.queryByText("Hoja de vida · ubicación inicial")).toBeNull();
     expect(screen.getByText(i18n.t("serialHistory.timeline"))).toBeTruthy();
@@ -248,6 +252,8 @@ describe("Historial de seriales", () => {
     render(<I18nextProvider i18n={i18n}><Almacen db={db} serial=" 359111222333444 " /></I18nextProvider>);
     const link = await screen.findByRole("link", { name: "Ver pedido completo" });
     expect(link.getAttribute("href")).toBe("/pedidos/historial/historical-order-original");
+    expect(screen.getByRole("region", { name: "Historial histórico del equipo" })).toBeTruthy();
+    expect(screen.queryByText("Hoja de vida del serial")).toBeNull();
     expect(screen.getByText("Movimientos y pedido original de Techrez")).toBeTruthy();
     expect(screen.getByText("Cliente histórico de prueba")).toBeTruthy();
     await userEvent.setup().click(screen.getByRole("button", { name: "Imprimir etiqueta" }));
@@ -263,7 +269,7 @@ describe("Historial de seriales", () => {
     vi.mocked(getArchivedImeiTrace).mockResolvedValueOnce(null);
     render(<I18nextProvider i18n={i18n}><Almacen db={emptyDb()} serial="PED-HIST-001" /></I18nextProvider>);
     expect(await screen.findByText(i18n.t("serialHistory.notFound"))).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Hoja de vida histórica del serial" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Historial histórico del equipo" })).toBeNull();
   });
 
   it("informa una consulta histórica fallida sin afirmar que el serial no existe", async () => {
