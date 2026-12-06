@@ -84,7 +84,8 @@ describe("Garantías · En servicio, agrupado por lote (igual que Recibidos)", (
     render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
     await user.click(screen.getByRole("button", { name: /^En servicio/ }));
 
-    const botones = screen.getAllByRole("button", { expanded: false });
+    const botones = screen.getAllByRole("button", { expanded: false, name: /^Pedido PED-/ });
+    expect(botones).toHaveLength(2);
     expect(within(botones[0]).getByText("PED-260901-001", { exact: false })).toBeTruthy();
 
     await user.click(botones[0]);

@@ -19,6 +19,13 @@ import { NEXT_SESSION_KEY } from "@/lib/next-workspaces";
 import { quickOrderDraftKey, readQuickOrderDraft, writeQuickOrderDraft, clearConfirmedQuickOrderDraft } from "@/lib/quick-order-draft";
 
 const seriales = Array.from({ length: 5 }, (_, i) => "35000000000000" + i);
+// Use the accessible keyboard interaction to open Radix selects consistently in JSDOM.
+const openSelect = async (user: ReturnType<typeof userEvent.setup>, trigger: HTMLElement) => {
+  expect(trigger.hasAttribute("disabled")).toBe(false);
+  trigger.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+};
 const initialDb = (withColors = false): Db => {
   const db = emptyDb();
   db.customers.push({
@@ -102,7 +109,7 @@ describe("Pedido rápido · visibilidad de seriales", () => {
   it("muestra cinco IMEI agrupados de forma compacta, permite copiar y quitar sin cambiar el flujo", async () => {
     const user = userEvent.setup();
     render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
-    await user.click(screen.getByRole("combobox"));
+    await openSelect(user, screen.getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     const scanner = screen.getByPlaceholderText("Escanea IMEI y presiona Enter");
     for (const serial of seriales) {
@@ -133,11 +140,11 @@ describe("Pedido rápido · visibilidad de seriales", () => {
   it("solicita color y cantidad una vez, completa el lote y pregunta de nuevo", async () => {
     const user = userEvent.setup();
     render(<I18nextProvider i18n={i18n}><Almacen withColors /></I18nextProvider>);
-    await user.click(screen.getByRole("combobox"));
+    await openSelect(user, screen.getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[0] + "{Enter}");
     const config = screen.getByLabelText("Configurar lote de color");
-    await user.click(within(config).getByRole("combobox"));
+    await openSelect(user, within(config).getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: "Negro" }));
     const qty = within(config).getByRole("spinbutton");
     await user.clear(qty);
@@ -150,7 +157,7 @@ describe("Pedido rápido · visibilidad de seriales", () => {
       seriales.slice(0, 2).map(serial => ({ serial, color: "Negro" })));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[2] + "{Enter}");
     const next = screen.getByLabelText("Configurar lote de color");
-    await user.click(within(next).getByRole("combobox"));
+    await openSelect(user, within(next).getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: "Azul" }));
     await user.click(within(next).getByRole("button", { name: "Iniciar lote" }));
     expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.serials[2]).toEqual({ serial: seriales[2], color: "Azul" });
@@ -161,11 +168,11 @@ describe("Pedido rápido · autoguardado", () => {
   it("recupera cliente, IMEI y color tras desmontar y volver a abrir la pantalla", async () => {
     const user = userEvent.setup();
     const first = render(<I18nextProvider i18n={i18n}><Almacen withColors /></I18nextProvider>);
-    await user.click(screen.getByRole("combobox"));
+    await openSelect(user, screen.getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[0] + "{Enter}");
     const config = screen.getByLabelText("Configurar lote de color");
-    await user.click(within(config).getByRole("combobox"));
+    await openSelect(user, within(config).getByRole("combobox"));
     await user.click(await screen.findByRole("option", { name: "Negro" }));
     const qty = within(config).getByRole("spinbutton");
     await user.clear(qty);

@@ -101,7 +101,7 @@ describe("Garantías · Servicio ordenado por fecha de recepción", () => {
 
     // Los tres comparten pedido, así que quedan en un solo lote: hay que abrirlo para ver el
     // orden real de las tarjetas (los lotes empiezan cerrados, como en Recibidos).
-    await user.click(screen.getByRole("button", { expanded: false }));
+    await user.click(screen.getByRole("button", { expanded: false, name: /^Pedido PED-260901-001/ }));
 
     const codigos = screen.getAllByText(/^GAR-/).map((nodo) => nodo.textContent);
     expect(codigos).toEqual(["GAR-260910-001", "GAR-260921-001", "GAR-260922-001"]);

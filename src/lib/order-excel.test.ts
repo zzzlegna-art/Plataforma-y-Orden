@@ -48,6 +48,21 @@ describe("Pedido desde Excel",()=>{
   d.excluded=["0:B2"];db.units[0].status="vendido";
   expect(()=>createExcelOrder(db,actor,d)).toThrow();expect(db.orders).toHaveLength(0);
  });
+ it("impide reservar un serial de un pedido preparado",()=>{
+  const db=fixture(), d=draft();
+  createExcelOrder(db,actor,d);
+  const other={...d,orderId:emptyExcelDraft().orderId};
+  expect(inspectExcelOrder(db,other)[0].issue).toContain("Reservado");
+  expect(()=>createExcelOrder(db,actor,other)).toThrow();
+  expect(db.orders).toHaveLength(1);expect(db.orderItemUnits).toHaveLength(1);
+ });
+ it("bloquea una garantía activa aunque la unidad figure en bodega",()=>{
+  const db=fixture(),d=draft();
+  db.warranties.push({id:"w",code:"GAR-TEST",unitId:"u",reason:"Prueba",status:"recibido",receivedAt:"2026-01-01",createdBy:actor.id});
+  expect(inspectExcelOrder(db,d)[0].issue).toContain("Garantía activa");
+  expect(()=>createExcelOrder(db,actor,d)).toThrow();
+  expect(db.orders).toHaveLength(0);
+ });
  it("valida encabezados abreviados, condición y capacidad",()=>{
   const db=fixture();const d=draft();
   d.rows[0].header="16 DE 128 NUEVO";expect(inspectExcelOrder(db,d)[0].issue).toBeUndefined();
