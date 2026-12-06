@@ -37,6 +37,7 @@ export function parseOrderExcel(buffer: ArrayBuffer | Uint8Array): ExcelRow[] {
     if (/vbaProject|externalLinks|embeddings|activeX/i.test(file.name)) throw Error("No se admiten macros, objetos incrustados ni vínculos externos.");
     return /^xl\/(?:workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(file.name);
   }});
+  if(Object.values(files).reduce((sum,bytes)=>sum+bytes.length,0)>16*1024*1024) throw Error("El Excel excede los límites de seguridad.");
   const parse=(path:string): Document=>{
     const bytes=files[path];
     if(!bytes) throw Error("El Excel no contiene la estructura esperada.");
@@ -139,7 +140,7 @@ function headerCheck(header:string,p:Product,u:Unit):{error?:string;review?:bool
   const condition=/\b(seminuevo|semi nuevo|usado)\b/.test(text)?"seminuevo":/\b(nuevo|new)\b/.test(text)?"nuevo":undefined;
   if(condition&&condition!==u.condition)return {error:"La condición del Excel no coincide con inventario."};
   if(header.includes("|")&&!exact)return {error:"El SKU del encabezado no coincide con inventario."};
-  if(model&&actual&&model!==actual)return {error:"La referencia del Excel no coincide con inventario."};
+  if(model&&(!actual||model!==actual))return {error:"La referencia del Excel no coincide con inventario."};
   if(model&&actual&&capacity(header)&&capacity(p.name)&&capacity(header)!==capacity(p.name))return {error:"La capacidad del Excel no coincide con inventario."};
   const declared=header.includes("|")?header.split("|")[3]?.trim():undefined;
   const separated=words(header.replace(/([a-z])(\d)/gi,"$1 $2"));
@@ -194,5 +195,7 @@ export function createExcelOrder(db:Db,actor:Actor,draft:ExcelDraft):Order{
   if(!draft.rows.length||draft.rows.length>EXCEL_LIMIT)throw new DomainError("El pedido excede el límite de importación.");
   const checked=inspectExcelOrder(db,draft);
   if(!checked.length||checked.some(x=>!x.input))throw new DomainError("Revisa las inconsistencias antes de confirmar.");
-  return crearPedidoRapidoPorSeriales(db,actor,{customerId:draft.customerId,serials:checked.map(x=>x.input!)});
+  const order=crearPedidoRapidoPorSeriales(db,actor,{customerId:draft.customerId,serials:checked.map(x=>x.input!)});
+  order.notes="Importado desde Excel";
+  return order;
 }
