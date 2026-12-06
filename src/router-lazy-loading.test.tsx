@@ -61,6 +61,7 @@ describe("carga diferida de NEXORA", () => {
     "pedidos",
     "pedidos/nuevo",
     "pedidos/rapido",
+    "pedidos/excel",
     "pedidos/:orderId",
     "pedidos/historial/:sourceId",
     "clientes",
