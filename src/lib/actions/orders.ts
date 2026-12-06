@@ -80,14 +80,15 @@ const buildLineas = (
 export const createOrder = (
   db: Db,
   actor: Actor,
-  input: { customerId: string; nota?: string; lineas: PedidoLineaInput[] },
+  input: { customerId: string; nota?: string; lineas: PedidoLineaInput[]; orderId?: string },
 ): Order => {
   requirePermission(actor, "orders.manage");
   const customer = db.customers.find((item) => item.id === input.customerId);
   if (!customer) throw new DomainError("errors.customerRequired");
   if (!customer.isActive) throw new DomainError("errors.customerInactive");
 
-  const orderId = createId();
+  const orderId = input.orderId ?? createId();
+  if (db.orders.some((existing) => existing.id === orderId)) throw new DomainError("El identificador del pedido ya existe.");
   const order: Order = {
     id: orderId,
     code: nextDailyCode(db.orders.map((item) => item.code), "PED"),

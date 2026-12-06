@@ -61,7 +61,7 @@ const reservedInActiveOrder = (db: Db, unitId: string): boolean =>
 export const crearPedidoRapidoPorSeriales = (
   db: Db,
   actor: Actor,
-  input: { customerId: string; serials: QuickOrderSerialInput[] },
+  input: { customerId: string; serials: QuickOrderSerialInput[]; orderId?: string; nota?: string },
 ): Order => {
   requirePermission(actor, "orders.manage");
   const customer = db.customers.find((candidate) => candidate.id === input.customerId);
@@ -130,6 +130,8 @@ export const crearPedidoRapidoPorSeriales = (
 
   const order = createOrder(db, actor, {
     customerId: customer.id,
+    orderId: input.orderId,
+    nota: input.nota,
     lineas: [...lines.values()],
   });
   for (const entry of resolved) {
