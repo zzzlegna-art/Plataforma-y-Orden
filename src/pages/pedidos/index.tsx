@@ -250,6 +250,7 @@ const Pedidos = () => {
                 Pedido rápido
               </Link>
             </Button>
+            <Button variant="outline" asChild><Link to="/pedidos/rapido?excel=1"><FileSpreadsheet /> Pedido desde Excel</Link></Button>
             <Button asChild>
               <Link to="/pedidos/nuevo">
                 <Plus />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Check, FileText, Package, ScanLine, ShoppingBag, X, Zap } from "lucide-react";
+import { ArrowLeft, Check, FileSpreadsheet, Download, FileText, Package, ScanLine, ShoppingBag, X, Zap } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { OptionSelect } from "@/components/shared/option-select";
@@ -16,6 +16,8 @@ import { currentQuickOrderDraftKey, readQuickOrderDraft, writeQuickOrderDraft, c
 import { crearPedidoRapidoPorSeriales, previewQuickOrderUnit, type QuickOrderSerialInput } from "@/lib/actions/orders-quick";
 import { mayoristaGroupDeProducto, esProductoRepuesto } from "@/lib/products";
 import { normalizarColor, variantePorColor } from "@/lib/color-variants";
+
+import { parseOrderExcel, downloadOrderExcelTemplate, MAX_ORDER_EXCEL_BYTES, normalizeOrderReference, type OrderExcelRow } from "@/lib/order-excel";
 
 import "./pedido-rapido.css";
 
@@ -50,6 +52,14 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     latestDbRef.current = db;
   }
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const excelMode = searchParams.get("excel") === "1";
+  const [showExcel, setShowExcel] = useState(excelMode);
+  const [excelRows, setExcelRows] = useState<OrderExcelRow[]>([]);
+  const [excelName, setExcelName] = useState("");
+  const [excelError, setExcelError] = useState("");
+  const [excelReading, setExcelReading] = useState(false);
+  const excelReadRef = useRef(false);
   const runAction = useRunAction();
   const [initial] = useState(() => readQuickOrderDraft(draftKey));
   const [customerId, setCustomerId] = useState(initial.draft.customerId);
@@ -122,6 +132,57 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
       return "El cliente no tiene habilitada esa categoría de productos.";
     }
     return null;
+  };
+
+  const readExcel = async (file: File) => {
+    if (confirmingRef.current || excelReadRef.current) return;
+    excelReadRef.current = true;
+    setExcelReading(true);
+    setExcelRows([]);
+    setExcelName(file.name);
+    setExcelError("");
+    try {
+      if (!/\.xlsx$/i.test(file.name) || file.size > MAX_ORDER_EXCEL_BYTES) throw new Error("Selecciona un archivo .xlsx de hasta 2 MB.");
+      const data = await file.arrayBuffer();
+      setExcelRows(parseOrderExcel(data));
+    } catch (error) {
+      setExcelError(error instanceof Error ? error.message : "No se pudo leer el Excel.");
+    } finally {
+      excelReadRef.current = false;
+      setExcelReading(false);
+    }
+  };
+
+  const evaluateExcelRow = (row: OrderExcelRow) => {
+    const preview = previewQuickOrderUnit(latestDbRef.current, row.serial);
+    const problem = customer ? validateAvailable(row.serial) : "Selecciona el cliente del pedido.";
+    if (problem || !preview) return { row, preview, error: problem || "Serial desconocido." };
+    const reference = normalizeOrderReference(row.reference);
+    if (reference && ![preview.product.name, preview.product.sku].some(value => normalizeOrderReference(value) === reference)) {
+      return { row, preview, error: "La referencia del Excel no coincide con el nombre o SKU de inventario." };
+    }
+    const variant = variantePorColor(preview.product, row.color || preview.suggestedColor);
+    if (preview.colors.length && (!variant || (preview.unit.color && normalizarColor(preview.unit.color).toLocaleLowerCase("es") !== normalizarColor(variant.color).toLocaleLowerCase("es")))) {
+      return { row, preview, error: "Indica un color compatible en el Excel." };
+    }
+    if (!preview.colors.length && row.color) return { row, preview, error: "La referencia no tiene variantes de color." };
+    const entry: QuickOrderSerialInput = { serial: preview.unit.serial, color: variant?.color };
+    return { row, preview, entry, error: "" };
+  };
+  const excelPreview = excelRows.map(evaluateExcelRow);
+  const excelProblems = excelPreview.filter(item => item.error).length;
+  const importExcel = () => {
+    if (confirmingRef.current || excelReadRef.current || pendingRef.current || batchRef.current || !excelRows.length) return;
+    const evaluated = excelRows.map(evaluateExcelRow);
+    if (evaluated.some(item => item.error || !item.entry)) { toast.error("Corrige los errores del Excel antes de importar."); return; }
+    const entries = evaluated.flatMap(item => item.entry ? [item.entry] : []);
+    serialsRef.current = [...serialsRef.current, ...entries];
+    setSerials(serialsRef.current);
+    saveDraft(customerRef.current, serialsRef.current);
+    setExcelRows([]);
+    setExcelName("");
+    setExcelError("");
+    toast.success(entries.length + " seriales añadidos al borrador. Revisa y confirma el pedido.");
   };
 
   const validateSerial = (raw: string): string | null => {
@@ -278,7 +339,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     const preview = previewQuickOrderUnit(db, entry.serial);
     return !preview || !preview.product.isActive || preview.unit.status !== "en_bodega" || activeReservations.has(preview.unit.id);
   });
-  const canSubmit = Boolean(customer && serials.length && !missingColors && !changedStock && !pendingSerial && !colorBatch && !confirming && !runAction.pending);
+  const canSubmit = Boolean(customer && serials.length && !missingColors && !changedStock && !pendingSerial && !colorBatch && !excelName && !excelReading && !confirming && !runAction.pending);
 
   const confirm = async () => {
     if (confirmingRef.current || !canSubmit) return;
@@ -313,8 +374,8 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
       <header className="nx-quick-hero">
         <PageHeader
           className="nx-quick-hero-heading flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-          title={<span className="nx-quick-heading-title"><Zap className="h-5 w-5" aria-hidden="true" /> Pedido rápido por seriales</span>}
-          description="Selecciona el cliente, escanea los equipos y confirma."
+          title={<span className="nx-quick-heading-title">{excelMode ? <FileSpreadsheet className="h-5 w-5" /> : <Zap className="h-5 w-5" aria-hidden="true" />}{excelMode ? "Pedido desde Excel" : "Pedido rápido por seriales"}</span>}
+          description={excelMode ? "Carga el archivo, selecciona el cliente, valida y confirma." : "Selecciona el cliente, escanea los equipos y confirma."}
           actions={<>
             {customerId || serials.length || draftStatus === "unavailable" ? (
           <ConfirmDialog
@@ -355,6 +416,37 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
           triggerClassName="nx-quick-customer-picker"
         />
         {customer?.categoriaMayorista ? <p className="nx-quick-customer-hint">Categoría habilitada: {customer.categoriaMayorista === "ambos" ? "Tecnología y repuestos" : customer.categoriaMayorista}</p> : null}
+      </section>
+
+      <section className="rounded-xl border border-border bg-card p-4 space-y-3" aria-label="Importar pedido desde Excel">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-primary" /><div><h2 className="font-semibold">Importar desde Excel</h2><p className="text-xs text-muted-foreground">Carga hasta 500 equipos sin reservarlos todavía.</p></div></div>
+          <Button type="button" size="sm" variant="outline" onClick={() => setShowExcel(!showExcel)}>{showExcel ? "Ocultar" : "Abrir importación"}</Button>
+        </div>
+        {showExcel && <>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => { try { downloadOrderExcelTemplate(); } catch { toast.error("No se pudo descargar la plantilla."); } }}><Download className="h-4 w-4" /> Descargar plantilla</Button>
+            <label className="min-w-0 flex-1 text-xs font-medium">
+              <span>Archivo Excel (.xlsx)</span>
+              <Input type="file" accept=".xlsx" disabled={confirming || excelReading || Boolean(pendingSerial || colorBatch)} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void readExcel(file); }} />
+            </label>
+          </div>
+          <p className="text-xs text-muted-foreground">Una hoja: Referencia (nombre exacto o SKU), Serial y Color cuando sea necesario. También puedes usar columnas con el nombre exacto de cada referencia. Conserva los seriales como texto.</p>
+          {excelName && <div className="flex flex-wrap items-center justify-between gap-2"><p className="break-all text-sm font-medium">{excelName}</p><Button type="button" variant="ghost" size="sm" disabled={excelReading || confirming} onClick={() => { setExcelRows([]); setExcelName(""); setExcelError(""); }}>Quitar archivo</Button></div>}
+          {excelReading && <p role="status" className="text-sm">Leyendo Excel…</p>}
+          {excelError && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{excelError}</p>}
+          {excelRows.length > 0 && <>
+            <div className="flex flex-wrap gap-3 text-sm" role="status"><strong>{excelRows.length} seriales</strong><span>{excelRows.length - excelProblems} válidos</span><span className={excelProblems ? "text-destructive" : "text-muted-foreground"}>{excelProblems} con errores</span></div>
+            {!customer && <p className="text-sm font-medium text-primary">Selecciona arriba el cliente para validar el archivo.</p>}
+            <div className="max-h-72 overflow-auto rounded-lg border border-border">
+              <table className="w-full text-left text-xs"><thead className="sticky top-0 bg-muted"><tr><th className="p-2">Fila / serial</th><th className="p-2">Referencia</th><th className="p-2">Validación</th></tr></thead><tbody>
+                {excelPreview.map(({row, preview, error}, index) => <tr key={index} className="border-t border-border"><td className="p-2 break-all"><span className="text-muted-foreground">{row.row} · </span>{row.serial}</td><td className="p-2">{preview?.product.name || row.reference || "—"}</td><td className={"p-2 " + (error ? "text-destructive" : "text-primary")}>{error || "Disponible"}</td></tr>)}
+              </tbody></table>
+            </div>
+            <Button type="button" className="w-full sm:w-auto" disabled={Boolean(excelProblems || !customer || confirming || pendingSerial || colorBatch || excelReading)} onClick={importExcel}><Check className="h-4 w-4" /> Añadir {excelRows.length} seriales al pedido</Button>
+            <p className="text-xs text-muted-foreground">No se importa parcialmente. Corrige el archivo si tiene errores; después confirma el pedido en el resumen habitual.</p>
+          </>}
+        </>}
       </section>
 
       <div className="nx-quick-workspace">
@@ -512,8 +604,8 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
       <section className="nx-quick-confirm-bar">
         <div className="nx-quick-confirm-copy">
           <strong>{serials.length} IMEI · {groups.length} referencias</strong>
-          {pendingSerial || colorBatch || missingColors || changedStock ? (
-            <span role="status">{pendingSerial ? "Define el lote del primer IMEI." : colorBatch ? "Completa o finaliza el lote activo antes de confirmar." : missingColors ? "Selecciona los " + missingColors + " colores pendientes." : "Revisa seriales: alguno ya no está disponible."}</span>
+          {pendingSerial || colorBatch || missingColors || changedStock || excelName ? (
+            <span role="status">{excelName ? "Importa o retira el Excel antes de confirmar." : pendingSerial ? "Define el lote del primer IMEI." : colorBatch ? "Completa o finaliza el lote activo antes de confirmar." : missingColors ? "Selecciona los " + missingColors + " colores pendientes." : "Revisa seriales: alguno ya no está disponible."}</span>
           ) : null}
         </div>
         <ConfirmDialog
