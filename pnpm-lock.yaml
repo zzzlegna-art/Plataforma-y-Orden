@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  dompurify: ^3.4.17
+  dompurify: 3.5.0
   postcss: ^8.5.31
   postcss-selector-parser: ^7.1.7
 
@@ -128,8 +128,8 @@ dependencies:
     specifier: ^12.23.12
     version: 12.23.12(react-dom@19.1.1)(react@19.1.1)
   i18next:
-    specifier: ^25.5.2
-    version: 25.5.2(typescript@5.9.2)
+    specifier: 26.3.4
+    version: 26.3.4(typescript@5.9.2)
   i18next-browser-languagedetector:
     specifier: ^8.2.1
     version: 8.2.1
@@ -168,7 +168,7 @@ dependencies:
     version: 7.62.0(react@19.1.1)
   react-i18next:
     specifier: ^15.7.3
-    version: 15.7.3(i18next@25.5.2)(react-dom@19.1.1)(react@19.1.1)(typescript@5.9.2)
+    version: 15.7.3(i18next@26.3.4)(react-dom@19.1.1)(react@19.1.1)(typescript@5.9.2)
   react-is:
     specifier: ^19.3.0
     version: 19.3.0
@@ -176,8 +176,8 @@ dependencies:
     specifier: ^3.0.5
     version: 3.0.5(react-dom@19.1.1)(react@19.1.1)
   react-router-dom:
-    specifier: ^7.18.4
-    version: 7.18.4(react-dom@19.1.1)(react@19.1.1)
+    specifier: 7.18.5
+    version: 7.18.5(react-dom@19.1.1)(react@19.1.1)
   recharts:
     specifier: ^3.1.2
     version: 3.1.2(@types/react@19.1.12)(react-dom@19.1.1)(react-is@19.3.0)(react@19.1.1)(redux@5.0.1)
@@ -3644,8 +3644,8 @@ packages:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
     dev: true
 
-  /dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  /dompurify@3.5.0:
+    resolution: {integrity: sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==}
     requiresBuild: true
     optionalDependencies:
       '@types/trusted-types': 2.0.7
@@ -4099,15 +4099,14 @@ packages:
     engines: {node: '>=18'}
     dev: false
 
-  /i18next@25.5.2(typescript@5.9.2):
-    resolution: {integrity: sha512-lW8Zeh37i/o0zVr+NoCHfNnfvVw+M6FQbRp36ZZ/NyHDJ3NJVpp2HhAUyU9WafL5AssymNoOjMRB48mmx2P6Hw==}
+  /i18next@26.3.4(typescript@5.9.2):
+    resolution: {integrity: sha512-pa7m0d7pBDqGHZxljT+WPFeyFgQ7P7SciPPo1tTqYuO0z4sqADYhwnBESmmGp/wEof1inwdls/k8ZgTg8rxFHA==}
     peerDependencies:
-      typescript: ^5
+      typescript: ^5 || ^6
     peerDependenciesMeta:
       typescript:
         optional: true
     dependencies:
-      '@babel/runtime': 7.29.10
       typescript: 5.9.2
     dev: false
 
@@ -4298,7 +4297,7 @@ packages:
     optionalDependencies:
       canvg: 3.0.11
       core-js: 3.50.0
-      dompurify: 3.4.17
+      dompurify: 3.5.0
       html2canvas: 1.4.1
     dev: false
 
@@ -4804,7 +4803,7 @@ packages:
       react: 19.1.1
     dev: false
 
-  /react-i18next@15.7.3(i18next@25.5.2)(react-dom@19.1.1)(react@19.1.1)(typescript@5.9.2):
+  /react-i18next@15.7.3(i18next@26.3.4)(react-dom@19.1.1)(react@19.1.1)(typescript@5.9.2):
     resolution: {integrity: sha512-AANws4tOE+QSq/IeMF/ncoHlMNZaVLxpa5uUGW1wjike68elVYr0018L9xYoqBr1OFO7G7boDPrbn0HpMCJxTw==}
     peerDependencies:
       i18next: '>= 25.4.1'
@@ -4822,7 +4821,7 @@ packages:
     dependencies:
       '@babel/runtime': 7.29.10
       html-parse-stringify: 3.1.0
-      i18next: 25.5.2(typescript@5.9.2)
+      i18next: 26.3.4(typescript@5.9.2)
       react: 19.1.1
       react-dom: 19.1.1(react@19.1.1)
       typescript: 5.9.2
@@ -4905,8 +4904,8 @@ packages:
       react-dom: 19.1.1(react@19.1.1)
     dev: false
 
-  /react-router-dom@7.18.4(react-dom@19.1.1)(react@19.1.1):
-    resolution: {integrity: sha512-yrfmJHIpDG7taCpqKjT1G5B6q3O2K+RN8/fgNf0lTjCwiPbQ0ei6vXX9ZjQR+7ld8Tr7Z5xmyMnZ8YJrphWQUw==}
+  /react-router-dom@7.18.5(react-dom@19.1.1)(react@19.1.1):
+    resolution: {integrity: sha512-9HcfDMU6JJ/fp6gJZYGwNE6RknVGS4kBjH1HkNw959mCJi70TVwdipQWv2FEol9uGpi+SZTFtVpJPtEQfayeOw==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
       react: '>=18'
@@ -4914,11 +4913,11 @@ packages:
     dependencies:
       react: 19.1.1
       react-dom: 19.1.1(react@19.1.1)
-      react-router: 7.18.4(react-dom@19.1.1)(react@19.1.1)
+      react-router: 7.18.5(react-dom@19.1.1)(react@19.1.1)
     dev: false
 
-  /react-router@7.18.4(react-dom@19.1.1)(react@19.1.1):
-    resolution: {integrity: sha512-PUPQcMhMGRAslLcvtlPz/kmzBEWPhLdgLFrL7pLNepBL6dX0lWj4WD2cUYVgYCuT3jxvghYFg81cDTj44DhetQ==}
+  /react-router@7.18.5(react-dom@19.1.1)(react@19.1.1):
+    resolution: {integrity: sha512-dTgvcXDOrLPrlLHrcZAqWveiK1hMSqN+rGAJzegP8HtmNkfRxOoshGWBNX3ZJ0cZjOHkRdlUJtaIhZMLLyGyPw==}
     engines: {node: '>=20.0.0'}
     peerDependencies:
       react: '>=18'
