@@ -65,7 +65,7 @@ describe("Login · identidad premium y desplazamiento vertical", () => {
     expect(screen.queryByText("guide.firstTime")).toBeNull();
     expect(screen.getByRole("button", { name: /Guía de Nexora/i })).toBeTruthy();
     expect(screen.getByLabelText(/correo/i)).toBeTruthy();
-    expect(screen.getByLabelText(/contraseña/i)).toBeTruthy();
+    expect(screen.getByLabelText(/contraseña/i, { selector: "input" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Entrar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cambiar tema" })).toBeTruthy();
     const styles = readFileSync("src/pages/login/login-premium.css", "utf8");
@@ -86,7 +86,7 @@ describe("Login · al entrar bien, pasa a la app (con la animación cuando el na
     dibujar(vi.fn().mockResolvedValue({ ok: true }));
 
     await user.type(screen.getByLabelText(/correo/i), "bod@x.com");
-    await user.type(screen.getByLabelText(/contraseña/i), "secreta123");
+    await user.type(screen.getByLabelText(/contraseña/i, { selector: "input" }), "secreta123");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
     expect(await screen.findByText("Pantalla del panel")).toBeTruthy();
@@ -97,7 +97,7 @@ describe("Login · al entrar bien, pasa a la app (con la animación cuando el na
     dibujar(vi.fn().mockResolvedValue({ ok: false, error: "errors.invalidCredentials" }));
 
     await user.type(screen.getByLabelText(/correo/i), "bod@x.com");
-    await user.type(screen.getByLabelText(/contraseña/i), "mala");
+    await user.type(screen.getByLabelText(/contraseña/i, { selector: "input" }), "mala");
     await user.click(screen.getByRole("button", { name: "Entrar" }));
 
     expect(await screen.findByText(/inválid|incorrect/i)).toBeTruthy();

@@ -40,6 +40,13 @@ const Login = () => {
   // que el intento anterior (si no, la 2ª vez no habría cambio de estado que la reactive).
   const [shakeKey, setShakeKey] = useState(0);
   const submitRef = useRef<HTMLButtonElement>(null);
+  // The visibility control is desktop-only. Remask if the viewport becomes mobile.
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width:821px)");
+    const remask = () => { if (!desktop.matches) setShowPassword(false); };
+    desktop.addEventListener("change", remask);
+    return () => desktop.removeEventListener("change", remask);
+  }, []);
 
   useEffect(() => {
     if (user) navigate(from ?? "/panel", { replace: true });
