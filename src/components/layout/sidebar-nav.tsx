@@ -22,15 +22,9 @@ import "./sidebar-premium.css";
 const SIDEBAR_GROUPS = [
   {
     id: "home",
-    label: "INICIO",
+    label: "MENÚ PRINCIPAL",
     icon: LayoutDashboard,
-    routes: ["/mi-sede", "/panel"],
-  },
-  {
-    id: "warehouse",
-    label: "BODEGA",
-    icon: Boxes,
-    routes: ["/recepcion"],
+    routes: ["/mi-sede", "/panel", "/recepcion"],
   },
   {
     id: "inventory",
@@ -58,23 +52,18 @@ export const SidebarNav = ({ onNavigate }: { onNavigate?: () => void }) => {
   })).filter((group) => group.items.length > 0);
 
   return (
-    <div className="nx-sidebar-premium safe-top flex h-full min-h-0 flex-col px-3 pb-4">
+    <div className="nx-sidebar-premium nx-sidebar-emerald flex h-full min-h-0 flex-col">
       <div className="nx-sidebar-brand" aria-label="Nexora Smart Operations">
         <BrandLogo variant="horizontal" className="nx-sidebar-logo" />
         <p className="nx-sidebar-tagline">SMART OPERATIONS</p>
       </div>
 
-      <div className="nx-sidebar-nav-caption" aria-hidden="true">
-        <span>MENÚ PRINCIPAL</span>
-      </div>
-
       <nav aria-label="Navegación principal" className="nx-sidebar-navigation">
-        {groups.map((group, index) => (
+        {groups.map((group) => (
           <section key={group.id} className="nx-sidebar-group" aria-label={group.label}>
             <div className="nx-sidebar-group-heading">
               <group.icon aria-hidden="true" />
               <span>{group.label}</span>
-              <span className="nx-sidebar-group-count">{String(index + 1).padStart(2, "0")}</span>
             </div>
 
             <div className="nx-sidebar-group-links">

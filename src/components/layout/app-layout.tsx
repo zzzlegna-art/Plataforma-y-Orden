@@ -44,7 +44,7 @@ export const AppLayout = () => {
 
   return (
     <div className={`flex min-h-[100svh] h-[100dvh] min-w-0 overflow-hidden bg-background${pathname === "/panel" ? " nx-emerald-shell" : ""}`}>
-      <aside className="sticky top-0 hidden h-screen w-[280px] shrink-0 border-r border-sidebar-border lg:flex lg:flex-col">
+      <aside className="nx-emerald-sidebar-frame sticky top-0 hidden h-[100dvh] w-[252px] shrink-0 border-r lg:flex lg:flex-col">
         <SidebarNav />
       </aside>
 
@@ -70,7 +70,7 @@ export const AppLayout = () => {
       <MobileTabBar />
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-        <SheetContent side="left" className="w-[min(88vw,320px)] border-sidebar-border p-0">
+        <SheetContent side="left" className="nx-emerald-sidebar-drawer w-[min(88vw,340px)] p-0" aria-describedby={undefined}>
           <SheetTitle className="sr-only">Menú</SheetTitle>
           <SidebarNav onNavigate={() => setMenuOpen(false)} />
         </SheetContent>
