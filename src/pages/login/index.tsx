@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Boxes, Lock, Mail, ScanBarcode, ShieldCheck } from "lucide-react";
+import { ArrowRight, Boxes, ClipboardList, Lock, Mail, ScanBarcode, ShieldCheck } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { InstallAppButton } from "@/components/shared/install-app-button";
@@ -15,10 +15,11 @@ import { conTransicionCircular } from "@/lib/circular-transition";
 import { cn } from "@/lib/utils";
 import "./login-premium.css";
 
-const FEATURES = [
-  { icon: ScanBarcode, key: "recepcion", title: "Recepción", description: "Ingreso por serial o IMEI" },
-  { icon: Boxes, key: "inventario", title: "Inventario", description: "Trazabilidad de cada unidad" },
-  { icon: ShieldCheck, key: "garantias", title: "Garantías", description: "Seguimiento y devoluciones" },
+const MODULES = [
+  { icon: ScanBarcode, key: "recepcion", title: "Recepción" },
+  { icon: Boxes, key: "inventario", title: "Inventario" },
+  { icon: ClipboardList, key: "pedidos", title: "Pedidos" },
+  { icon: ShieldCheck, key: "garantias", title: "Garantías" },
 ];
 
 /** Inicio de sesión. Las cuentas las crea el administrador. */
@@ -73,29 +74,27 @@ const Login = () => {
       <main className="nx-login-stage">
         <section className="nx-login-story" aria-label="Nexora, plataforma de operaciones">
           <div className="nx-login-story-top">
-            <span className="nx-login-workspace-label">PLATAFORMA DE OPERACIONES</span>
-            <h2 className="nx-login-headline">{t("auth.heroTitle")}</h2>
-            <p className="nx-login-story-description">{t("auth.heroSubtitle")}</p>
+            <span className="nx-login-workspace-label">GESTIÓN OPERATIVA</span>
+            <h2 className="nx-login-headline">Todo conectado.<br/><span>Todo en orden.</span></h2>
+            <p className="nx-login-story-description">El inventario, los pedidos y las garantías de tu empresa en un solo lugar.</p>
           </div>
-          <div className="nx-login-workflow">
-            <div className="nx-login-workflow-heading">
-              <span>Flujo de operación</span>
-              <span className="nx-login-workflow-index" aria-hidden="true">01 — 03</span>
+          <div className="nx-login-network" aria-label="Módulos conectados en Nexora">
+            <svg className="nx-login-network-lines" viewBox="0 0 520 270" preserveAspectRatio="none" aria-hidden="true">
+              <ellipse className="nx-login-network-orbit" cx="260" cy="135" rx="168" ry="102" />
+              <ellipse className="nx-login-network-orbit inner" cx="260" cy="135" rx="112" ry="70" />
+              <path className="nx-login-network-link" d="M260 135H198Q182 135 182 119V70Q182 55 167 55H112 M260 135H322Q338 135 338 119V70Q338 55 353 55H408 M260 135H198Q182 135 182 151V200Q182 215 167 215H112 M260 135H322Q338 135 338 151V200Q338 215 353 215H408" />
+            </svg>
+            <div className="nx-login-network-center" aria-hidden="true">
+              <div className="nx-login-network-core"><img src="/branding/nexora-symbol.webp" alt="" draggable={false}/></div>
             </div>
-            <ol className="nx-login-feature-list">
-              {FEATURES.map((feature,index) => (
-                <li key={feature.key} className="nx-login-feature">
-                  <span className="nx-login-feature-icon"><feature.icon aria-hidden="true" /></span>
-                  <span className="nx-login-feature-copy">
-                    <strong>{feature.title}</strong>
-                    <small>{feature.description}</small>
-                  </span>
-                  <span className="nx-login-feature-number" aria-hidden="true">0{index+1}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="nx-login-workflow-end"><span className="nx-login-story-line" aria-hidden="true" /> Una sola plataforma. Toda tu operación.</div>
+            {MODULES.map(module=>(
+              <div key={module.key} className={`nx-login-module nx-login-module-${module.key}`}>
+                <module.icon aria-hidden="true" />
+                <span>{module.title}</span>
+              </div>
+            ))}
           </div>
+          <div className="nx-login-story-end"><span className="nx-login-story-line" aria-hidden="true" /> Control y trazabilidad por unidad.</div>
         </section>
 
         <section className="nx-login-access" aria-labelledby="login-title">

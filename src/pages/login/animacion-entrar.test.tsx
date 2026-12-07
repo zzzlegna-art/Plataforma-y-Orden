@@ -59,6 +59,8 @@ describe("Login · identidad premium y desplazamiento vertical", () => {
     expect(scroll?.classList.contains("overflow-hidden")).toBe(false);
     expect(document.querySelector(".nx-login-stage")).toBeTruthy();
     expect(document.querySelector(".nx-login-story")).toBeTruthy();
+    expect(screen.getByLabelText("Módulos conectados en Nexora")).toBeTruthy();
+    expect(document.querySelectorAll(".nx-login-module")).toHaveLength(4);
     expect(screen.getByRole("heading", { name: "Inicia sesión", level: 1 })).toBeTruthy();
     expect(screen.queryByText("guide.firstTime")).toBeNull();
     expect(screen.getByRole("button", { name: /Guía de Nexora/i })).toBeTruthy();
@@ -71,6 +73,10 @@ describe("Login · identidad premium y desplazamiento vertical", () => {
     expect(styles).toMatch(/overflow-y:\s*auto\s*!important/);
     expect(styles).toMatch(/@media\s*\(max-height:\s*680px\)/);
     expect(styles).toContain(".dark .nx-login-story");
+    expect(styles).toContain(".dark .nx-login-premium");
+    expect(styles).toContain("--nx-hero-ink:#102b46");
+    expect(styles).toContain("--nx-hero-ink:#eaf4fd");
+    expect(styles).toMatch(/@media\s*\(min-width:821px\)/);
   });
 });
 
