@@ -34,7 +34,7 @@ import {
   type ProductFormDraft,
 } from "@/lib/product-form-draft";
 import { getProductImageExtension, validateProductImageFile } from "@/lib/product-image";
-import { swatchForVariant, verifyVariantPhotoUrls } from "@/lib/product-color-photos";
+import { coverPhotoVariant, moveCoverToFront, swatchForVariant, verifyVariantPhotoUrls } from "@/lib/product-color-photos";
 import { getProductTechnicalSpecFieldsForCategory, getProductTechnicalSpecsForCategory } from "@/lib/product-specs";
 import { etiquetaTipoProducto, tiposProductoOrdenados } from "@/lib/products";
 import type { Product, ProductCategory, ProductTechnicalSpecs, ProductColorVariant } from "@/lib/types";
@@ -266,6 +266,22 @@ export const ProductFormDialog = ({
     setColorVariants((old) => old.filter((_, i) => i !== index));
   };
 
+  const coverIndex = form.categoria && form.categoria !== "repuesto"
+    ? colorVariants.findIndex((variant,index) => Boolean(variant.imageUrl?.trim() || variantImageFiles[index])) : -1;
+  const hasVariantCover = coverIndex >= 0;
+  const chooseCover = (index: number) => {
+    if(savingRef.current || index === coverIndex || !colorVariants[index] || !(variantImageFiles[index] || colorVariants[index].imageUrl?.trim())) return;
+    setColorVariants(previous => moveCoverToFront(previous,index));
+    setVariantImageFiles(previous => {
+      const next: Record<number,File> = {};
+      for(const [key,file] of Object.entries(previous)){
+        const oldIndex=Number(key);
+        next[oldIndex===index ? 0 : oldIndex<index ? oldIndex+1 : oldIndex]=file;
+      }
+      return next;
+    });
+  };
+
   const selectedProductType = db.productTypes.find((type) => type.key === form.categoria);
   const technicalEnabled = Boolean(
     form.categoria &&
@@ -289,7 +305,7 @@ export const ProductFormDialog = ({
     };
     try {
       let imageUrl: string | null | undefined = product?.imageUrl;
-      if (imageFile) {
+      if (!hasVariantCover && imageFile) {
         const extension = getProductImageExtension(imageFile.type);
         uploadedPath = `products/${crypto.randomUUID()}.${extension}`;
         const { error } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).upload(uploadedPath, imageFile, {
@@ -304,7 +320,7 @@ export const ProductFormDialog = ({
           return;
         }
         imageUrl = supabase.storage.from(PRODUCT_IMAGE_BUCKET).getPublicUrl(uploadedPath).data.publicUrl;
-      } else if (removeImage) {
+      } else if (!hasVariantCover && removeImage) {
         imageUrl = null;
       }
 
@@ -361,6 +377,10 @@ export const ProductFormDialog = ({
         .single();
       if (comprobacionError || !verifyVariantPhotoUrls(payload.colorVariants, guardado?.color_variants)) {
         toast.error("No se pudieron verificar las fotografías por color en el servidor.");
+        return;
+      }
+      if (coverPhotoVariant(payload.colorVariants)?.color !== coverPhotoVariant(guardado?.color_variants as ProductColorVariant[] | undefined)?.color) {
+        toast.error("No se pudo verificar la portada de color guardada.");
         return;
       }
       // Solo limpiar URLs anteriores que ya no estén enlazadas a ninguna foto.
@@ -531,8 +551,7 @@ export const ProductFormDialog = ({
                   <div>
                   <p className="text-sm font-bold text-foreground">Colores por variante</p>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    Una sola referencia y SKU. Define los colores disponibles para identificar cada equipo.
-                    Puedes adjuntar una fotografía opcional por color para el visor de inventario.
+                    Una sola referencia y SKU. Las fotos de color se reutilizan como portada, sin subir otra imagen.
                   </p>
                   </div>
                 </div>
@@ -576,6 +595,7 @@ export const ProductFormDialog = ({
                           <VariantPhotoPreview file={variantImageFiles[index]} url={variant.imageUrl} color={variant.color} />
                           <div className="min-w-0">
                             <p className="text-xs font-semibold">Fotografía de {variant.color || "este color"}</p>
+                            {index === coverIndex && <span className="nx-editor-cover-label">Portada actual</span>}
                             <p className="text-[11px] text-muted-foreground">
                               Opcional · JPG, PNG o WebP · máximo 5 MB
                             </p>
@@ -591,6 +611,7 @@ export const ProductFormDialog = ({
                               }}
                             />
                           </label>
+                          {(variantImageFiles[index] || variant.imageUrl?.trim()) && index !== coverIndex && <Button type="button" size="sm" variant="ghost" className="nx-editor-cover-action" onClick={() => chooseCover(index)} disabled={saving}>Usar como portada</Button>}
                           {variantImageFiles[index] || variant.imageUrl ? (
                             <Button type="button" size="icon" variant="ghost"
                               aria-label={`Quitar foto del color ${variant.color || index + 1}`}
@@ -606,7 +627,7 @@ export const ProductFormDialog = ({
               )}
             </section>
           ) : null}
-          <section className="nx-editor-panel nx-editor-image" aria-labelledby="nx-editor-image-title">
+          {!hasVariantCover && <section className="nx-editor-panel nx-editor-image" aria-labelledby="nx-editor-image-title">
             <div className="nx-editor-section-heading nx-editor-image-heading">
               <div>
                 <h3 id="nx-editor-image-title">Imagen del producto</h3>
@@ -660,7 +681,7 @@ export const ProductFormDialog = ({
               ) : null}
             </div>
           </div>
-          </section>
+          </section>}
           </div>
           </div>
           <details className="nx-editor-advanced">

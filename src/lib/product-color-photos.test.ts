@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imageForVariant, inventoryProductPhoto, swatchForVariant, verifyVariantPhotoUrls } from "./product-color-photos";
+import { coverPhotoVariant, imageForVariant, inventoryProductPhoto, moveCoverToFront, swatchForVariant, verifyVariantPhotoUrls } from "./product-color-photos";
 import { createProduct, updateProduct } from "./actions/catalogs";
 import { emptyDb } from "./db";
 import type { Actor } from "./types";
@@ -27,11 +27,13 @@ describe("fotografías opcionales por color", () => {
     expect(imageForVariant(product.imageUrl)).toBe(product.imageUrl);
   });
 
-  it("abre el visor con una foto real de variante cuando falta la foto principal", () => {
+  it("prioriza una foto real de variante aunque exista foto general", () => {
     expect(inventoryProductPhoto(undefined, [blanco, azul])).toBe(blanco.imageUrl);
     expect(inventoryProductPhoto("https://example.org/principal.webp", [blanco, azul]))
-      .toBe("https://example.org/principal.webp");
-    expect(inventoryProductPhoto(undefined, [{ color: "Blanco", price: 1, cost: 1 }]))
+      .toBe(blanco.imageUrl);
+    expect(inventoryProductPhoto("https://example.org/principal.webp", [])).toBe("https://example.org/principal.webp");
+    expect(inventoryProductPhoto("https://example.org/principal.webp", [{ imageUrl: undefined }])).toBe("https://example.org/principal.webp");
+    expect(inventoryProductPhoto(undefined, [{ imageUrl: undefined }]))
       .toBeUndefined();
   });
 
@@ -71,5 +73,22 @@ describe("fotografías opcionales por color", () => {
     expect(swatchForVariant({ color: "Blanco" })).toBe("#ffffff");
     expect(swatchForVariant({ color: "Borgoña" })).toBe("#752b4a");
     expect(swatchForVariant({ color: "Azul", swatchHex: "#448aff" })).toBe("#448aff");
+  });
+});
+
+describe("portada automática y elección de color",()=>{
+  it("permite elegir una portada sin duplicar archivos ni cambiar las variantes",()=>{
+    const source=[blanco,azul];
+    const selected=moveCoverToFront(source,1);
+    expect(coverPhotoVariant(selected)?.color).toBe("Azul");
+    expect(inventoryProductPhoto("https://example.org/general.webp",selected)).toBe(azul.imageUrl);
+    expect(source[0]).toBe(blanco);
+    expect(selected).toEqual([azul,blanco]);
+  });
+  it("omite fotos vacías o fallidas y conserva el respaldo general",()=>{
+    const base="https://example.org/general.webp";
+    expect(inventoryProductPhoto(base,[{imageUrl:" "},blanco,azul],[blanco.imageUrl])).toBe(azul.imageUrl);
+    expect(inventoryProductPhoto(base,[blanco,azul],[blanco.imageUrl,azul.imageUrl])).toBe(base);
+    expect(inventoryProductPhoto(base,[],[base])).toBeUndefined();
   });
 });

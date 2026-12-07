@@ -481,3 +481,7 @@
   .nx-product-editor .nx-editor-variant-photo-field{flex-basis:100%;flex-wrap:wrap;}
   .nx-product-editor .nx-editor-variant-photo-field .min-w-0{flex:1 1 50%;}
 }
+
+/* Portada reutilizada de una variante, sin segunda tarjeta de carga. */
+.nx-editor-cover-label{display:inline-flex;margin-top:3px;color:hsl(var(--primary));font-size:11px;font-weight:650;line-height:1.4}
+.nx-editor-cover-action{font-size:11px;white-space:normal;min-height:30px;height:auto;text-align:left;padding:5px 8px;color:hsl(var(--primary));}

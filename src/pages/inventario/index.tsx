@@ -76,7 +76,7 @@ import {
 import { descargarCsv } from "@/lib/csv";
 import { getProductTechnicalSpecFieldsForCategory } from "@/lib/product-specs";
 import { variantePorColor } from "@/lib/color-variants";
-import { imageForVariant, inventoryProductPhoto, swatchForVariant } from "@/lib/product-color-photos";
+import { coverPhotoVariant, imageForVariant, inventoryProductPhoto, swatchForVariant } from "@/lib/product-color-photos";
 import { coincideBusquedaInventario, indexUnitSerialsByProduct } from "@/lib/inventory-search";
 import { clearInventoryFilters, getInventoryFilters, updateInventoryFilter } from "@/lib/inventory-filters";
 import { todayIso } from "@/lib/format";
@@ -177,24 +177,22 @@ const ProductThumbnail = ({
   size?: "sm" | "md";
 }) => {
   const { t } = useTranslation();
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
   const [selectedColor, setSelectedColor] = useState<string | null>(null);
-  const [variantImageFailed, setVariantImageFailed] = useState(false);
+  const photoKey = JSON.stringify([product.id, product.imageUrl, product.colorVariants?.map(v => [v.color,v.imageUrl])]);
   useEffect(() => {
-    setImageFailed(false);
-    setVariantImageFailed(false);
+    setFailedUrls([]);
     setSelectedColor(null);
-  }, [product.imageUrl, product.id]);
-  // Solo mostrar fotografías asignadas explícitamente a esta referencia.
-  // No deducir fotos de celulares a partir del nombre de pantallas o repuestos.
-  const imagenPrincipal = product.imageUrl && !imageFailed ? product.imageUrl : undefined;
-  // Si solo se subieron fotografías de variantes, la vista sigue disponible:
-  // tomar la primera imagen real del propio producto, sin inventar fotografías.
-  const imageUrl = inventoryProductPhoto(imagenPrincipal, product.colorVariants);
-  const selectedVariant = variantePorColor(product, selectedColor);
-  const selectedPhoto = selectedVariant?.imageUrl && !variantImageFailed
-    ? selectedVariant.imageUrl : undefined;
-  const zoomImage = imageForVariant(imageUrl, selectedPhoto ? selectedVariant : undefined);
+  }, [photoKey]);
+  const markPhotoFailed = (url?: string) => {
+    if (url) setFailedUrls(previous => previous.includes(url) ? previous : [...previous,url]);
+  };
+  const portada = coverPhotoVariant(product.colorVariants, failedUrls);
+  const imageUrl = inventoryProductPhoto(product.imageUrl, product.colorVariants, failedUrls);
+  const selectedVariant = variantePorColor(product, selectedColor) ?? portada;
+  const selectedPhoto = selectedVariant?.imageUrl?.trim() && !failedUrls.includes(selectedVariant.imageUrl.trim())
+    ? selectedVariant.imageUrl.trim() : undefined;
+  const zoomImage = imageForVariant(imageUrl, selectedPhoto ? { imageUrl:selectedPhoto } : undefined);
 
   const Icon =
     product.categoria === "celular"
@@ -233,7 +231,7 @@ const ProductThumbnail = ({
 
   if (imageUrl) {
     return (
-      <Dialog>
+      <Dialog onOpenChange={open => { if(open) setSelectedColor(null); }}>
         <DialogTrigger asChild>
           <button
             type="button"
@@ -248,7 +246,7 @@ const ProductThumbnail = ({
               alt={product.name}
               loading="lazy"
               decoding="async"
-              onError={() => setImageFailed(true)}
+              onError={() => markPhotoFailed(imageUrl)}
               className="absolute inset-0 z-10 h-full w-full object-contain p-1.5"
             />
             <span className="absolute bottom-1 right-1 z-20 rounded-lg bg-black/65 p-1.5 text-white opacity-0 shadow-sm transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -285,9 +283,7 @@ const ProductThumbnail = ({
                     : product.name}
                   className="nx-inventory-zoom-photo"
                   decoding="async"
-                  onError={() => {
-                    if (selectedPhoto) setVariantImageFailed(true);
-                  }}
+                  onError={() => markPhotoFailed(zoomImage)}
                 />
               </div>
               {(product.colorVariants?.length ?? 0) > 0 ? (
@@ -295,21 +291,21 @@ const ProductThumbnail = ({
                   <div className="nx-inventory-zoom-colors-copy">
                     <span>Colores disponibles</span>
                     <p>{selectedVariant?.color || "Vista principal"} · {
-                      selectedVariant
-                        ? (selectedPhoto ? "Foto del color" : "Se muestra la foto principal")
-                        : (imagenPrincipal ? "Imagen original" : "Foto registrada de una variante")
+                      selectedPhoto ? "Foto del color"
+                        : selectedVariant ? (portada ? "Sin foto propia · vista de " + portada.color : "Sin foto propia · imagen general")
+                          : "Imagen general"
                     }</p>
                   </div>
                   <div className="nx-inventory-zoom-swatches">
-                    <button type="button"
+                    {!portada && <button type="button"
                       aria-label="Mostrar imagen principal"
                       title="Imagen principal"
                       aria-pressed={!selectedColor}
                       className="nx-inventory-zoom-default-swatch"
-                      onClick={() => { setSelectedColor(null); setVariantImageFailed(false); }}
-                    ><ImageIcon className="h-4 w-4" aria-hidden="true" /></button>
+                      onClick={() => setSelectedColor(null)}
+                    ><ImageIcon className="h-4 w-4" aria-hidden="true" /></button>}
                     {product.colorVariants?.map((variant) => {
-                      const active = variant.color === selectedColor;
+                      const active = variant.color === selectedVariant?.color;
                       return (
                         <button key={variant.color} type="button"
                           aria-label={`Mostrar color ${variant.color}`}
@@ -320,7 +316,6 @@ const ProductThumbnail = ({
                           className="nx-inventory-zoom-swatch"
                           onClick={() => {
                             setSelectedColor(variant.color);
-                            setVariantImageFailed(false);
                           }}
                         >
                           <span style={{ backgroundColor: swatchForVariant(variant) }} />

@@ -30,12 +30,28 @@ export const swatchForVariant = (variant: Pick<ProductColorVariant, "color" | "s
   return "#8796a8";
 };
 
-/** Prioridad de foto para el inventario: principal real, luego primera foto de color. */
+/** La primera variante fotografiada es la portada. El orden se guarda con el catálogo. */
+export const coverPhotoVariant = <T extends Pick<ProductColorVariant, "imageUrl">>(
+  variants: readonly T[] | undefined,
+  failedUrls: readonly string[] = [],
+): T | undefined => variants?.find(v => {
+  const url = v.imageUrl?.trim();
+  return Boolean(url && !failedUrls.includes(url));
+});
+
+/** Prioriza fotos reales de color; conserva la general como respaldo, sin duplicar archivos. */
 export const inventoryProductPhoto = (
   mainImage: string | undefined,
   variants: readonly Pick<ProductColorVariant, "imageUrl">[] | undefined,
-): string | undefined => mainImage?.trim() ||
-  variants?.find((v) => v.imageUrl?.trim())?.imageUrl?.trim() || undefined;
+  failedUrls: readonly string[] = [],
+): string | undefined => coverPhotoVariant(variants, failedUrls)?.imageUrl?.trim() ||
+  (mainImage?.trim() && !failedUrls.includes(mainImage.trim()) ? mainImage.trim() : undefined);
+
+/** Elegir portada cambia solo el orden, nunca el color, el SKU o la URL. */
+export const moveCoverToFront = <T,>(items: readonly T[], index: number): T[] =>
+  index > 0 && index < items.length
+    ? [items[index], ...items.slice(0, index), ...items.slice(index + 1)]
+    : [...items];
 
 /** If a variant has no separate photograph, continue showing the exact main image. */
 export const imageForVariant = (base: string | undefined, variant?: Pick<ProductColorVariant, "imageUrl">): string | undefined =>
