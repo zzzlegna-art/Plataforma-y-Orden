@@ -273,15 +273,15 @@ const Panel = () => {
     [db.movements, reporteDesde, reporteHasta],
   );
   const operationalChartData = [
-    { name: "Pedidos abiertos", value: data.kpis.openOrders, color: "#3b82f6" },
-    { name: "Garantías abiertas", value: data.kpis.openWarranties, color: "#8b5cf6" },
-    { name: "Stock bajo", value: data.kpis.lowStockProducts, color: "#f59e0b" },
-    { name: "Recibidas este mes", value: data.kpis.receivedThisMonth, color: "#06b6d4" },
+    { name: "Pedidos abiertos", value: data.kpis.openOrders, color: "var(--nx-ops-orders)" },
+    { name: "Garantías abiertas", value: data.kpis.openWarranties, color: "var(--nx-ops-warranties)" },
+    { name: "Stock bajo", value: data.kpis.lowStockProducts, color: "var(--nx-ops-stock)" },
+    { name: "Recibidas este mes", value: data.kpis.receivedThisMonth, color: "var(--nx-ops-received)" },
   ];
   const operationalChartTotal = operationalChartData.reduce((total, item) => total + item.value, 0);
 
   return (
-    <div className="space-y-5 stagger nx-dashboard-premium nx-dashboard-showcase nx-dashboard-refined">
+    <div className="space-y-5 stagger nx-dashboard-premium nx-dashboard-showcase nx-dashboard-refined nx-dashboard-emerald">
       {/* 1 · Resumen de la operación: indicadores y accesos principales. */}
       <section className="nx-dashboard-block nx-dashboard-block--summary space-y-5" aria-label="Resumen de la operación">
       <div className="nx-dashboard-heading nx-dashboard-summary-heading">
@@ -292,7 +292,7 @@ const Panel = () => {
         <Link to="/seriales" className="nx-dashboard-serial-link">Consultar seriales <ArrowRight className="h-4 w-4" /></Link>
       </div>
 
-      <section aria-label="Período de actividad e informes" className="space-y-2">
+      <section aria-label="Período de actividad e informes" className="nx-emerald-report space-y-2">
         <div>
           <h2 className="text-sm font-semibold">Período de actividad e informes</h2>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -395,15 +395,15 @@ const Panel = () => {
                 <AreaChart data={movementChartData} margin={{ top: 12, right: 18, left: 2, bottom: 5 }}>
                   <defs>
                     <linearGradient id="movementEntriesPremiumFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--nx-movement-cyan)" stopOpacity={0.34} />
+                      <stop offset="0%" stopColor="var(--nx-movement-cyan)" stopOpacity={0.22} />
                       <stop offset="100%" stopColor="var(--nx-movement-cyan)" stopOpacity={0.035} />
                     </linearGradient>
                     <linearGradient id="movementAssignmentsPremiumFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--nx-movement-amber)" stopOpacity={0.32} />
+                      <stop offset="0%" stopColor="var(--nx-movement-amber)" stopOpacity={0.08} />
                       <stop offset="100%" stopColor="var(--nx-movement-amber)" stopOpacity={0.035} />
                     </linearGradient>
                     <linearGradient id="movementExitsPremiumFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--nx-movement-violet)" stopOpacity={0.3} />
+                      <stop offset="0%" stopColor="var(--nx-movement-violet)" stopOpacity={0.14} />
                       <stop offset="100%" stopColor="var(--nx-movement-violet)" stopOpacity={0.035} />
                     </linearGradient>
                   </defs>
@@ -501,7 +501,115 @@ const Panel = () => {
 
       </section>
 
-      {/* 3 · Rendimiento: clasificaciones y últimas unidades, sin perder acciones. */}
+      {/* 3 · Seguimiento de garantías con alertas y casos pendientes. */}
+      <section className="nx-dashboard-block nx-dashboard-block--warranties space-y-4" aria-label="Prioridades de garantías">
+      <section className="nx-warranty-section space-y-4" aria-labelledby="warranty-priorities-heading">
+        <div className="nx-warranty-section__heading">
+          <div className="nx-warranty-section__title">
+            <span className="nx-warranty-section__accent" aria-hidden="true" />
+            <div>
+              <h2 id="warranty-priorities-heading">Prioridades de garantías</h2>
+              <p>Casos que requieren seguimiento, ordenados por tiempo sin movimiento.</p>
+            </div>
+          </div>
+          <Link to="/garantias" className="nx-manage-warranties">
+            Gestionar garantías <ArrowRight className="h-4 w-4" />
+          </Link>
+        </div>
+        <div className="nx-emerald-warranty-grid grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { title: "Críticas", count: prioridadesGarantia.criticas.length, description: "15 días o más sin movimiento", tone: "critical", Icon: TriangleAlert },
+            { title: "Estancadas", count: prioridadesGarantia.estancadas.length, description: "De 7 a 14 días sin movimiento", tone: "stalled", Icon: Clock3 },
+            { title: "Pendientes de entrega", count: prioridadesGarantia.listas.length, description: "Reenvío pendiente", tone: "pending", Icon: Truck },
+            { title: "En servicio técnico", count: prioridadesGarantia.tecnico.length, description: "Equipos con el técnico", tone: "service", Icon: Wrench },
+          ].map(({ title, count, description, tone, Icon }) => (
+            <div key={title} className={`nx-warranty-kpi nx-warranty-kpi--${tone}`}>
+              <span className="nx-warranty-kpi__icon" aria-hidden="true"><Icon className="h-6 w-6" /></span>
+              <div className="nx-warranty-kpi__text">
+                <h3 className="nx-warranty-kpi__title">{title}</h3>
+                <p className="nx-warranty-kpi__value tabular-nums">{count}</p>
+                <p className="nx-warranty-kpi__description">{description}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+        {data.openWarranties.length === 0 ? (
+          <div className="nx-warranty-empty" role="status">
+            <span className="nx-warranty-empty__icon" aria-hidden="true"><Inbox className="h-4 w-4" /></span>
+            No hay garantías abiertas que requieran seguimiento.
+          </div>
+        ) : (
+          <div className="nx-refined-cases overflow-hidden rounded-xl border bg-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
+              <h3 className="text-sm font-semibold">Casos para revisar</h3>
+              <span className="text-xs text-muted-foreground">Hasta 6 casos con mayor antigüedad</span>
+            </div>
+            <div className="divide-y">
+              {data.openWarranties.slice(0, 6).map((view) => {
+                const days = diasSinMovimiento(view);
+                return (
+                  <Link key={view.warranty.id} to={`/garantias/${view.warranty.id}`}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-muted/40">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{view.warranty.code}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {view.product?.name ?? view.warranty.referenciaManual ?? "Referencia no registrada"} · {view.unit?.serial ?? view.warranty.imeiManual ?? "Sin serial"}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <WarrantyStatusBadge status={view.warranty.status} />
+                      <span className={cn("rounded-full px-2 py-1 text-xs font-semibold tabular-nums",
+                        days >= DIAS_GARANTIA_CRITICA ? "bg-destructive/10 text-destructive" :
+                        days >= DIAS_GARANTIA_ESTANCADA ? "bg-amber-100 text-amber-700" : "bg-muted text-muted-foreground")}>
+                        {days} d sin movimiento
+                      </span>
+                      <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {garantiaMasAntigua && (
+        <div
+          role="alert"
+          className={cn(
+            "flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3",
+            diasMasAntigua >= DIAS_GARANTIA_CRITICA
+              ? "border-destructive/40 bg-destructive/10"
+              : "border-warning/40 bg-warning/10",
+          )}
+        >
+          <TriangleAlert
+            className={cn(
+              "h-5 w-5 shrink-0",
+              diasMasAntigua >= DIAS_GARANTIA_CRITICA ? "text-destructive" : "text-warning",
+            )}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">
+              {t("dashboard.staleWarrantiesTitle", { count: data.staleWarranties.length })}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t("dashboard.staleWarrantiesBody", {
+                days: DIAS_GARANTIA_ESTANCADA,
+                code: garantiaMasAntigua.warranty.code,
+                oldest: diasMasAntigua,
+              })}
+            </p>
+          </div>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/garantias">{t("dashboard.staleWarrantiesView")}</Link>
+          </Button>
+        </div>
+      )}
+
+      </section>
+
+      {/* 4 · Rendimiento: clasificaciones y últimas unidades, sin perder acciones. */}
       <section className="nx-dashboard-block nx-dashboard-block--performance space-y-4" aria-label="Rendimiento de pedidos">
       <div className="nx-dashboard-performance-heading flex flex-wrap items-center justify-between gap-3">
         <div className="nx-warranty-section__title">
@@ -633,114 +741,6 @@ const Panel = () => {
         </section>
       </div>
 
-
-      </section>
-
-      {/* 4 · Seguimiento de garantías con alertas y casos pendientes. */}
-      <section className="nx-dashboard-block nx-dashboard-block--warranties space-y-4" aria-label="Prioridades de garantías">
-      <section className="nx-warranty-section space-y-4" aria-labelledby="warranty-priorities-heading">
-        <div className="nx-warranty-section__heading">
-          <div className="nx-warranty-section__title">
-            <span className="nx-warranty-section__accent" aria-hidden="true" />
-            <div>
-              <h2 id="warranty-priorities-heading">Prioridades de garantías</h2>
-              <p>Casos que requieren seguimiento, ordenados por tiempo sin movimiento.</p>
-            </div>
-          </div>
-          <Link to="/garantias" className="nx-manage-warranties">
-            Gestionar garantías <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            { title: "Críticas", count: prioridadesGarantia.criticas.length, description: "15 días o más sin movimiento", tone: "critical", Icon: TriangleAlert },
-            { title: "Estancadas", count: prioridadesGarantia.estancadas.length, description: "De 7 a 14 días sin movimiento", tone: "stalled", Icon: Clock3 },
-            { title: "Pendientes de entrega", count: prioridadesGarantia.listas.length, description: "Reenvío pendiente", tone: "pending", Icon: Truck },
-            { title: "En servicio técnico", count: prioridadesGarantia.tecnico.length, description: "Equipos con el técnico", tone: "service", Icon: Wrench },
-          ].map(({ title, count, description, tone, Icon }) => (
-            <div key={title} className={`nx-warranty-kpi nx-warranty-kpi--${tone}`}>
-              <span className="nx-warranty-kpi__icon" aria-hidden="true"><Icon className="h-6 w-6" /></span>
-              <div className="nx-warranty-kpi__text">
-                <h3 className="nx-warranty-kpi__title">{title}</h3>
-                <p className="nx-warranty-kpi__value tabular-nums">{count}</p>
-                <p className="nx-warranty-kpi__description">{description}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        {data.openWarranties.length === 0 ? (
-          <div className="nx-warranty-empty" role="status">
-            <span className="nx-warranty-empty__icon" aria-hidden="true"><Inbox className="h-4 w-4" /></span>
-            No hay garantías abiertas que requieran seguimiento.
-          </div>
-        ) : (
-          <div className="nx-refined-cases overflow-hidden rounded-xl border bg-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
-              <h3 className="text-sm font-semibold">Casos para revisar</h3>
-              <span className="text-xs text-muted-foreground">Hasta 6 casos con mayor antigüedad</span>
-            </div>
-            <div className="divide-y">
-              {data.openWarranties.slice(0, 6).map((view) => {
-                const days = diasSinMovimiento(view);
-                return (
-                  <Link key={view.warranty.id} to={`/garantias/${view.warranty.id}`}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 transition-colors hover:bg-muted/40">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{view.warranty.code}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {view.product?.name ?? view.warranty.referenciaManual ?? "Referencia no registrada"} · {view.unit?.serial ?? view.warranty.imeiManual ?? "Sin serial"}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <WarrantyStatusBadge status={view.warranty.status} />
-                      <span className={cn("rounded-full px-2 py-1 text-xs font-semibold tabular-nums",
-                        days >= DIAS_GARANTIA_CRITICA ? "bg-destructive/10 text-destructive" :
-                        days >= DIAS_GARANTIA_ESTANCADA ? "bg-amber-100 text-amber-700" : "bg-muted text-muted-foreground")}>
-                        {days} d sin movimiento
-                      </span>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {garantiaMasAntigua && (
-        <div
-          role="alert"
-          className={cn(
-            "flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3",
-            diasMasAntigua >= DIAS_GARANTIA_CRITICA
-              ? "border-destructive/40 bg-destructive/10"
-              : "border-warning/40 bg-warning/10",
-          )}
-        >
-          <TriangleAlert
-            className={cn(
-              "h-5 w-5 shrink-0",
-              diasMasAntigua >= DIAS_GARANTIA_CRITICA ? "text-destructive" : "text-warning",
-            )}
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">
-              {t("dashboard.staleWarrantiesTitle", { count: data.staleWarranties.length })}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("dashboard.staleWarrantiesBody", {
-                days: DIAS_GARANTIA_ESTANCADA,
-                code: garantiaMasAntigua.warranty.code,
-                oldest: diasMasAntigua,
-              })}
-            </p>
-          </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/garantias">{t("dashboard.staleWarrantiesView")}</Link>
-          </Button>
-        </div>
-      )}
 
       </section>
 

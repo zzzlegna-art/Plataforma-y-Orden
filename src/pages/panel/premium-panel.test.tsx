@@ -66,11 +66,12 @@ describe("panel premium sin cambiar la barra lateral", () => {
     const expected = [
       "Resumen de la operación",
       "Movimiento de inventario",
-      "Rendimiento de pedidos",
       "Prioridades de garantías",
+      "Rendimiento de pedidos",
     ];
     const regions = [...container.querySelectorAll(".nx-dashboard-showcase > section.nx-dashboard-block")];
     expect(regions.map((region) => region.getAttribute("aria-label"))).toEqual(expected);
+    expect(container.querySelector(".nx-dashboard-emerald")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Resumen de la operación" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Movimiento de inventario" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Rendimiento de pedidos" })).toBeTruthy();

@@ -43,7 +43,7 @@ export const AppLayout = () => {
   );
 
   return (
-    <div className="flex min-h-[100svh] h-[100dvh] min-w-0 overflow-hidden bg-background">
+    <div className={`flex min-h-[100svh] h-[100dvh] min-w-0 overflow-hidden bg-background${pathname === "/panel" ? " nx-emerald-shell" : ""}`}>
       <aside className="sticky top-0 hidden h-screen w-[280px] shrink-0 border-r border-sidebar-border lg:flex lg:flex-col">
         <SidebarNav />
       </aside>

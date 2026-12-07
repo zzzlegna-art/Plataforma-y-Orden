@@ -195,3 +195,29 @@
     scroll-padding-bottom: 6.25rem;
   }
 }
+
+/* Green workspace only while Dashboard is active. Other routes keep their established theme. */
+.nx-emerald-shell {
+ --primary:145 64% 30%;--primary-glow:145 59% 40%;--primary-foreground:0 0% 100%;--ring:145 64% 30%;
+ --background:150 14% 97%;--foreground:155 27% 13%;--card:0 0% 100%;--card-foreground:155 27% 13%;
+ --border:150 13% 88%;--muted:150 13% 94%;--muted-foreground:150 9% 37%;
+ --sidebar-background:0 0% 100%;--sidebar-foreground:155 24% 17%;--sidebar-border:150 13% 88%;--sidebar-primary:145 64% 30%;--sidebar-accent:150 22% 94%;
+}
+html.dark .nx-emerald-shell {
+ --primary:142 68% 58%;--primary-glow:145 63% 44%;--primary-foreground:150 50% 8%;--ring:142 68% 58%;
+ --background:158 43% 7%;--foreground:147 23% 94%;--card:157 32% 11%;--card-foreground:147 23% 94%;
+ --border:154 23% 23%;--muted:154 24% 16%;--muted-foreground:151 13% 70%;
+ --sidebar-background:158 43% 7%;--sidebar-foreground:147 23% 94%;--sidebar-border:154 23% 23%;--sidebar-primary:142 68% 58%;--sidebar-accent:154 24% 16%;
+}
+.nx-emerald-shell .nx-app-main {background:hsl(var(--background));}
+.nx-emerald-shell .nx-app-topbar {background:radial-gradient(ellipse at 70% -120%,hsl(var(--primary)/.13),transparent 65%),hsl(var(--card));box-shadow:none;}
+.nx-emerald-shell .nx-app-topbar::after {background:hsl(var(--border));}
+.nx-emerald-shell .nx-sidebar-premium {background:radial-gradient(ellipse at -55% 95%,hsl(var(--sidebar-primary)/.09),transparent 48%),hsl(var(--sidebar-background));}
+.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-link-icon {background:transparent;border-color:transparent;box-shadow:none;}
+.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-link--active {background:linear-gradient(115deg,#247d42,#125b38);color:#fff;border-color:transparent;box-shadow:0 7px 18px -12px #166534;}
+.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-link--active .nx-sidebar-link-icon,.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-link--active .nx-sidebar-link-arrow {color:#fff;background:transparent;border-color:transparent;}
+.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-link--active::before {display:none;}
+.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-brand {border-bottom:0;margin-bottom:4px;}
+.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-brand::after {display:none;}
+.nx-emerald-shell .nx-sidebar-premium .nx-sidebar-group-count {display:none;}
+@media(min-width:1024px){.nx-emerald-shell > aside {width:238px;}.nx-emerald-shell .nx-app-main {padding-inline:clamp(20px,2.2vw,36px);padding-top:22px;}}
