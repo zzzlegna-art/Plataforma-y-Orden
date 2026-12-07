@@ -40,12 +40,11 @@ const Login = () => {
   // que el intento anterior (si no, la 2ª vez no habría cambio de estado que la reactive).
   const [shakeKey, setShakeKey] = useState(0);
   const submitRef = useRef<HTMLButtonElement>(null);
-  // The visibility control is desktop-only. Remask if the viewport becomes mobile.
+  // Both layouts have the same visibility control. Mask on leaving the page.
   useEffect(() => {
-    const desktop = window.matchMedia("(min-width:821px)");
-    const remask = () => { if (!desktop.matches) setShowPassword(false); };
-    desktop.addEventListener("change", remask);
-    return () => desktop.removeEventListener("change", remask);
+    const remask = () => { if (document.hidden) setShowPassword(false); };
+    document.addEventListener("visibilitychange", remask);
+    return () => document.removeEventListener("visibilitychange", remask);
   }, []);
 
   useEffect(() => {
@@ -85,10 +84,17 @@ const Login = () => {
         <path d="M0 685C170 802 270 837 410 900H0Z" fill="url(#nx-login-wave-bottom)" opacity=".55"/>
         <path d="M0 808C128 763 235 817 326 900H0Z" fill="url(#nx-login-wave-bottom)" stroke="var(--nx-wave-edge)" strokeWidth="1.5"/>
       </svg>
+      <svg className="nx-login-waves-mobile" viewBox="0 0 400 850" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="nx-mobile-wave-top" x1="0" y1="0" x2="1" y2=".9"><stop stopColor="var(--nx-wave-pale)"/><stop offset=".65" stopColor="var(--nx-wave-blue)"/><stop offset="1" stopColor="var(--nx-wave-cyan)"/></linearGradient>
+          <linearGradient id="nx-mobile-wave-bottom" x1="0" y1="1" x2="1" y2="0"><stop stopColor="var(--nx-wave-blue)"/><stop offset=".6" stopColor="var(--nx-wave-cyan)"/><stop offset="1" stopColor="var(--nx-wave-pale)"/></linearGradient>
+        </defs>
+        <path d="M150 0H400V192C330 123 221 105 150 0Z" fill="url(#nx-mobile-wave-top)" opacity=".52"/>
+        <path d="M185 0H400V155C304 124 246 88 185 0Z" fill="url(#nx-mobile-wave-top)" stroke="var(--nx-wave-edge)" strokeWidth=".8"/>
+        <path d="M0 737C77 783 153 808 242 850H0Z" fill="url(#nx-mobile-wave-bottom)" opacity=".48"/>
+        <path d="M0 793C77 776 131 810 185 850H0Z" fill="url(#nx-mobile-wave-bottom)" stroke="var(--nx-wave-edge)" strokeWidth=".8"/>
+      </svg>
       <header className="nx-login-toolbar">
-        <div className="nx-login-mobile-brand">
-          <BrandLogo variant="horizontal" className="nx-login-logo" />
-        </div>
         <span className="nx-login-wordmark" role="img" aria-label="Nexora">
           <img src="/branding/nexora-wordmark-light.png" alt="" width="415" height="92" className="nx-login-wordmark-light" draggable={false}/>
           <img src="/branding/nexora-wordmark-dark.png" alt="" width="415" height="92" className="nx-login-wordmark-dark" draggable={false}/>

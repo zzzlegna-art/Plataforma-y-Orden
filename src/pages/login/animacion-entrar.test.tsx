@@ -113,9 +113,9 @@ describe("Login · referencia visual de escritorio",()=>{
     expect(document.querySelector('.nx-login-wordmark img')?.getAttribute("src")).toBe("/branding/nexora-wordmark-light.png");
     expect(document.querySelector('.nx-login-core-logo img')?.getAttribute("src")).toBe("/branding/nexora-symbol.png");
     expect(document.querySelectorAll(".nx-login-toolbar > .nx-login-wordmark")).toHaveLength(1);
-    expect(document.querySelector(".nx-login-toolbar > .nx-login-mobile-brand .nx-login-logo")).toBeTruthy();
+    expect(document.querySelector(".nx-login-toolbar > .nx-login-mobile-brand")).toBeNull();
     const css=readFileSync("src/pages/login/login-premium.css","utf8");
-    expect(css).toContain(".nx-login-toolbar > .nx-login-mobile-brand {display:none !important;}");
+    expect(css).toContain(".nx-login-toolbar > .nx-login-wordmark {display:block;width:clamp(160px,14.7vw,228px);flex:none;}");
     expect(css).toContain(".dark .nx-login-wordmark > .nx-login-wordmark-light {display:none;}");
     expect(css).toContain("max-width:448px;justify-self:center");
     expect(css).toContain(".nx-login-access-inner {max-width:360px;}");
@@ -131,5 +131,22 @@ describe("Login · referencia visual de escritorio",()=>{
     await user.click(screen.getByRole("button",{name:"Ocultar contraseña"}));
     expect(field.getAttribute("type")).toBe("password");
     expect(login).not.toHaveBeenCalled();
+  });
+});
+
+describe("Login · referencia visual móvil",()=>{
+  it("reutiliza un solo logotipo, una sola ilustración y un único formulario",()=>{
+    dibujar(vi.fn().mockResolvedValue({ok:false}));
+    expect(document.querySelectorAll(".nx-login-toolbar > .nx-login-wordmark")).toHaveLength(1);
+    expect(document.querySelectorAll(".nx-login-network")).toHaveLength(1);
+    expect(document.querySelectorAll(".nx-login-form")).toHaveLength(1);
+    expect(document.querySelector(".nx-login-waves-mobile")).toBeTruthy();
+    const styles=readFileSync("src/pages/login/login-premium.css","utf8");
+    const mobile=styles.slice(styles.indexOf("/* Mobile reference:"));
+    expect(mobile).toContain("@media (max-width:820px)");
+    expect(mobile).toContain(".nx-login-story,.dark .nx-login-story {display:flex");
+    expect(mobile).toContain(".nx-login-password-toggle {display:grid");
+    expect(mobile).toContain(".dark .nx-login-premium");
+    expect(mobile).toContain("font-size:16px;padding-left:39px");
   });
 });
