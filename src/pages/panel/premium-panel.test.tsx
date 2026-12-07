@@ -165,6 +165,9 @@ describe("panel premium sin cambiar la barra lateral", () => {
     const despachados = screen.getByRole("button", { name: "Celulares despachados" });
 
     expect(pedidos.getAttribute("aria-pressed")).toBe("true");
+    expect(pedidos.closest(".nx-emerald-ranking-switch")).toBeTruthy();
+    expect(document.querySelectorAll(".nx-emerald-ranking-icon")).toHaveLength(2);
+    expect(document.querySelectorAll(".nx-emerald-ranking-link")).toHaveLength(2);
     fireEvent.click(despachados);
     expect(despachados.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText(/Solo pedidos con estado despachado registrados en NEXORA/)).toBeTruthy();

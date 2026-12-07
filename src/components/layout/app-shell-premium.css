@@ -221,3 +221,29 @@ html.dark .nx-emerald-shell {
 .nx-emerald-shell .nx-sidebar-premium .nx-sidebar-brand::after {display:none;}
 .nx-emerald-shell .nx-sidebar-premium .nx-sidebar-group-count {display:none;}
 @media(min-width:1024px){.nx-emerald-shell > aside {width:238px;}.nx-emerald-shell .nx-app-main {padding-inline:clamp(20px,2.2vw,36px);padding-top:22px;}}
+
+/* Re-declare derived tokens at the scope where their inputs change.
+   CSS variables inherited from :root otherwise retain the cyan gradient.
+   The stock detail dialog is portaled to body, so opt it in explicitly. */
+.nx-emerald-shell,.nx-emerald-dialog {
+ --primary:145 64% 30%;--primary-glow:145 59% 40%;--primary-foreground:0 0% 100%;--ring:145 64% 30%;
+ --gradient-primary:linear-gradient(115deg,hsl(var(--primary-glow)),hsl(var(--primary)));
+ --background:150 14% 97%;--foreground:155 27% 13%;--card:0 0% 100%;--card-foreground:155 27% 13%;
+ --popover:0 0% 100%;--popover-foreground:155 27% 13%;
+ --secondary:150 15% 94%;--secondary-foreground:155 27% 19%;
+ --accent:150 24% 92%;--accent-foreground:145 58% 25%;
+ --input:150 13% 86%;--border:150 13% 88%;--muted:150 13% 94%;--muted-foreground:150 9% 37%;
+ --info:153 36% 32%;--info-foreground:0 0% 100%;
+ --sidebar-accent-foreground:155 27% 19%;--sidebar-ring:145 64% 30%;--sidebar-primary-foreground:0 0% 100%;
+ --shadow-glow:0 0 20px hsl(var(--primary)/.12);
+}
+html.dark .nx-emerald-shell,html.dark .nx-emerald-dialog {
+ --primary:142 68% 58%;--primary-glow:145 63% 44%;--primary-foreground:150 50% 8%;--ring:142 68% 58%;
+ --background:158 43% 7%;--foreground:147 23% 94%;--card:157 32% 11%;--card-foreground:147 23% 94%;
+ --popover:157 32% 11%;--popover-foreground:147 23% 94%;
+ --secondary:154 24% 16%;--secondary-foreground:147 23% 94%;--accent:153 28% 20%;--accent-foreground:145 54% 78%;
+ --input:154 23% 27%;--border:154 23% 23%;--muted:154 24% 16%;--muted-foreground:151 13% 70%;
+ --info:151 38% 72%;--info-foreground:158 43% 7%;
+ --sidebar-accent-foreground:147 23% 94%;--sidebar-ring:142 68% 58%;--sidebar-primary-foreground:150 50% 8%;
+}
+.nx-emerald-dialog {background:hsl(var(--card));color:hsl(var(--foreground));border-color:hsl(var(--border));}

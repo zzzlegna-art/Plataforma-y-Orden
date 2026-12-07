@@ -560,7 +560,7 @@ const Panel = () => {
                       <WarrantyStatusBadge status={view.warranty.status} />
                       <span className={cn("rounded-full px-2 py-1 text-xs font-semibold tabular-nums",
                         days >= DIAS_GARANTIA_CRITICA ? "bg-destructive/10 text-destructive" :
-                        days >= DIAS_GARANTIA_ESTANCADA ? "bg-amber-100 text-amber-700" : "bg-muted text-muted-foreground")}>
+                        days >= DIAS_GARANTIA_ESTANCADA ? "bg-warning/10 text-warning" : "bg-muted text-muted-foreground")}>
                         {days} d sin movimiento
                       </span>
                       <ArrowRight className="h-4 w-4 text-muted-foreground" />
@@ -577,7 +577,7 @@ const Panel = () => {
         <div
           role="alert"
           className={cn(
-            "flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3",
+            "nx-emerald-stale-alert flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3",
             diasMasAntigua >= DIAS_GARANTIA_CRITICA
               ? "border-destructive/40 bg-destructive/10"
               : "border-warning/40 bg-warning/10",
@@ -633,7 +633,7 @@ const Panel = () => {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Alcance del análisis de pedidos">
+      <div className="nx-emerald-ranking-switch flex flex-wrap items-center gap-2" role="group" aria-label="Alcance del análisis de pedidos">
         <Button type="button" size="sm" variant={mostrarRankingGlobal ? "default" : "outline"}
           aria-pressed={mostrarRankingGlobal} onClick={() => setRankingMode("pedidos")}>
           Pedidos globales
@@ -648,7 +648,7 @@ const Panel = () => {
           <div aria-hidden="true" className="hidden" />
           <div className="relative mb-4 flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
-              <span className="rounded-xl bg-primary/10 p-2 text-primary ring-1 ring-primary/10">
+              <span className="nx-emerald-ranking-icon rounded-xl p-2">
                 <TrendingUp className="h-4 w-4" />
               </span>
               <div className="min-w-0">
@@ -662,7 +662,7 @@ const Panel = () => {
             </div>
             <Link
               to="/inventario"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/15 bg-background/70 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+              className="nx-emerald-ranking-link inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
             >
               {t("common.viewAll")}
               <ArrowRight className="h-3 w-3" />
@@ -696,7 +696,7 @@ const Panel = () => {
           <div aria-hidden="true" className="hidden" />
           <div className="relative mb-4 flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
-              <span className="rounded-xl bg-info/15 p-2 text-info ring-1 ring-info/10">
+              <span className="nx-emerald-ranking-icon rounded-xl p-2">
                 <Users className="h-4 w-4" />
               </span>
               <div className="min-w-0">
@@ -710,7 +710,7 @@ const Panel = () => {
             </div>
             <Link
               to="/clientes"
-              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-info/20 bg-background/70 px-3 py-1.5 text-xs font-medium text-info transition-colors hover:bg-info/10"
+              className="nx-emerald-ranking-link inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors"
             >
               {t("common.viewAll")}
               <ArrowRight className="h-3 w-3" />
@@ -746,7 +746,7 @@ const Panel = () => {
 
       {/* El diálogo conserva los mismos controles; fuera del flujo visual de las secciones. */}
       <Dialog open={stockDialogOpen} onOpenChange={setStockDialogOpen}>
-        <DialogContent className="max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-5xl gap-0 overflow-hidden p-0">
+        <DialogContent className="nx-emerald-dialog max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-5xl gap-0 overflow-hidden p-0">
           <DialogHeader className="border-b px-5 pb-4 pt-5 pr-12 sm:px-6 sm:pt-6">
             <div className="mb-2 flex items-center gap-2">
               <span className="rounded-lg bg-warning/10 p-2 text-warning"><TriangleAlert className="h-5 w-5" /></span>

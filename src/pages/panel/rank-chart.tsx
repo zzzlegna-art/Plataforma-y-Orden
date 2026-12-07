@@ -33,7 +33,7 @@ export const RankChart = ({ data, formatValue, summaryLabel, selectedSummaryLabe
         />
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+            <span className="nx-emerald-rank-kicker inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
               <Sparkles className="h-3 w-3" />
               Resumen del ranking
             </span>
@@ -47,7 +47,7 @@ export const RankChart = ({ data, formatValue, summaryLabel, selectedSummaryLabe
           {selected ? (
             <div className="max-w-[48%] shrink-0 text-right">
               <span className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold",
+                "nx-emerald-rank-position inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold",
                 isLeader
                   ? "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                   : "border-primary/20 bg-primary/10 text-primary",
@@ -98,7 +98,7 @@ export const RankChart = ({ data, formatValue, summaryLabel, selectedSummaryLabe
               <span className="flex items-center gap-3">
                 <span
                   className={cn(
-                    "grid h-9 w-9 shrink-0 place-items-center rounded-xl border text-[11px] font-bold tabular-nums transition-transform duration-200 group-hover:scale-105",
+                    "nx-emerald-rank-number grid h-9 w-9 shrink-0 place-items-center rounded-xl border text-[11px] font-bold tabular-nums transition-transform duration-200 group-hover:scale-105",
                     rankTone,
                   )}
                   aria-label={`Puesto ${index + 1}`}
@@ -115,10 +115,10 @@ export const RankChart = ({ data, formatValue, summaryLabel, selectedSummaryLabe
                   <span
                     role="img"
                     aria-label={row.name + ": " + formatValue(row.value) + ", " + share + "% del total del ranking"}
-                    className="block h-2 overflow-hidden rounded-full bg-muted/80 ring-1 ring-inset ring-border/40"
+                    className="nx-emerald-rank-track block h-2 overflow-hidden rounded-full bg-muted/80 ring-1 ring-inset ring-border/40"
                   >
                     <span
-                      className="block h-full rounded-full transition-[width] duration-700 ease-out"
+                      className="nx-emerald-rank-fill block h-full rounded-full transition-[width] duration-700 ease-out"
                       style={{
                         width: String(barWidth) + "%",
                         background: "linear-gradient(90deg, hsl(var(--primary)) 0%, hsl(var(--primary-glow)) 100%)",

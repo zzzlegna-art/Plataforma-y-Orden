@@ -147,3 +147,41 @@ html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-da
  .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-kpi-section .nx-premium-stat-label,.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-kpi-section .nx-wide-label {font-size:.72rem;}
  .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-operations-chart-layout {grid-template-columns:minmax(0,1fr);}
 }
+
+/* Final emerald palette: status severity is not a decorative brand color. */
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald {
+ --nx-rank-bar:#25834e;--nx-rank-track:#edf1ee;--nx-neutral-ink:#52665b;--nx-neutral-wash:#edf1ef;
+ --nx-panel-muted:hsl(var(--muted-foreground));--nx-panel-outline:var(--nx-emerald-edge);
+ --nx-panel-surface:var(--nx-emerald-panel);
+}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald {
+ --nx-rank-bar:#57c77d;--nx-rank-track:#223b2f;--nx-neutral-ink:#b3c7ba;--nx-neutral-wash:#20382d;
+ --nx-panel-text:var(--nx-emerald-ink);--nx-panel-card-base:var(--nx-emerald-panel);--nx-panel-chart-surface:var(--nx-emerald-panel);
+}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-switch {gap:4px;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-switch button {border:1px solid var(--nx-emerald-edge);border-radius:10px;background:transparent;color:var(--nx-emerald-ink);box-shadow:none;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-switch button[aria-pressed="true"] {background:#176b40;border-color:#176b40;color:#fff;}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-switch button[aria-pressed="true"] {background:#245b3b;border-color:#438258;color:#eefbf1;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-switch button[aria-pressed="false"]:hover {background:var(--nx-emerald-soft);}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-icon {background:var(--nx-emerald-soft);color:var(--nx-emerald);box-shadow:none;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-link {background:transparent;color:var(--nx-emerald);border:0;box-shadow:none;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-ranking-link:hover {background:var(--nx-emerald-soft);}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-rank-kicker {background:none;color:var(--nx-emerald);padding:0;letter-spacing:.08em;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-rank-position {border:0;background:var(--nx-emerald-soft);color:var(--nx-emerald);}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-rank-number {border:0;background:transparent;color:var(--nx-neutral-ink);border-radius:6px;width:30px;height:30px;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-refined-rank-row[aria-pressed="true"] .nx-emerald-rank-number {color:var(--nx-emerald);font-weight:800;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-rank-track {background:var(--nx-rank-track);box-shadow:none;height:6px;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-rank-fill {background:var(--nx-rank-bar) !important;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--pending {--nx-kpi-tone:var(--nx-emerald);--nx-kpi-icon:var(--nx-emerald-soft);--nx-kpi-wash:var(--nx-emerald-soft);}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--service {--nx-kpi-tone:var(--nx-neutral-ink);--nx-kpi-icon:var(--nx-neutral-wash);--nx-kpi-wash:var(--nx-neutral-wash);}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--pending {--nx-kpi-tone:var(--nx-emerald);--nx-kpi-icon:var(--nx-emerald-soft);--nx-kpi-wash:var(--nx-emerald-soft);}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--service {--nx-kpi-tone:var(--nx-neutral-ink);--nx-kpi-icon:var(--nx-neutral-wash);--nx-kpi-wash:var(--nx-neutral-wash);}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--critical {--nx-kpi-tone:hsl(var(--destructive));--nx-kpi-icon:hsl(var(--destructive)/.10);}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--stalled {--nx-kpi-tone:hsl(var(--warning));--nx-kpi-icon:hsl(var(--warning)/.12);}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--critical {--nx-kpi-tone:hsl(var(--destructive));--nx-kpi-icon:hsl(var(--destructive)/.14);}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-warranty-kpi--stalled {--nx-kpi-tone:hsl(var(--warning));--nx-kpi-icon:hsl(var(--warning)/.14);}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-stale-alert {background:transparent;border-width:0 0 0 3px;border-radius:6px;box-shadow:none;}
+.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-stale-alert a {color:var(--nx-emerald);background:transparent;border-color:var(--nx-emerald-edge);}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-movement-tooltip {background:var(--nx-emerald-panel);border-color:var(--nx-emerald-edge);}
+html.dark .nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-movement-premium .nx-movement-range {background:var(--nx-emerald-panel);border-color:var(--nx-emerald-edge);}
+@media(prefers-reduced-motion:reduce) {.nx-dashboard-showcase.nx-dashboard-premium.nx-dashboard-refined.nx-dashboard-emerald .nx-emerald-rank-fill {transition:none;}}
