@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { ProductPicker } from "@/components/shared/product-picker";
 import { ProductThumbnail } from "@/components/shared/product-thumbnail";
+import { inventoryProductPhoto } from "@/lib/product-color-photos";
 import { SerialScanInput } from "@/components/shared/serial-scan-input";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -426,12 +427,12 @@ const NuevaRecepcion = () => {
       if (result !== null) navigate("/recepcion");
     });
 
-  /** Acciones de cierre: en escritorio van en el encabezado, en móvil en la barra inferior. */
+  /** Una única barra de cierre, adaptable y sin duplicar diálogos. */
   const actionButtons = (
     <>
       <ConfirmDialog
         trigger={
-          <Button variant="outline" type="button" disabled={busy || pendientes > 0}>
+          <Button variant="outline" type="button" aria-label={t("receptions.discard")} className="nx-entry-discard" disabled={busy || pendientes > 0}>
             <Trash2 />
             <span className="hidden sm:inline">{t("receptions.discard")}</span>
           </Button>
@@ -445,6 +446,7 @@ const NuevaRecepcion = () => {
       <Button
         type="button"
         loading={saving}
+        className="nx-entry-confirm"
         disabled={items.length === 0 || saving || busy || procesandoColaRef.current || pendientes > 0}
         onClick={() => void handleConfirm()}
       >
@@ -474,11 +476,12 @@ const NuevaRecepcion = () => {
 
 
   return (
-    <div className="nx-reception-entry nx-entry-compact flex flex-1 flex-col gap-4 animate-fade-in">
+    <div className="nx-reception-entry nx-entry-compact nx-entry-emerald flex flex-1 flex-col gap-4">
       <PageHeader
+        className="nx-entry-header nx-page-header flex flex-wrap items-center justify-between gap-2"
         title={
           <span className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="lg:hidden" asChild>
+            <Button variant="ghost" size="icon" className="nx-entry-back shrink-0" asChild>
               <Link to="/recepcion" aria-label={t("common.back")}>
                 <ArrowLeft />
               </Link>
@@ -495,12 +498,9 @@ const NuevaRecepcion = () => {
           <div className="flex flex-wrap items-center gap-2">
             {reception ? (
               <Badge
-                tone={confirmed ? "success" : "info"}
+                tone={confirmed ? "success" : "primary"}
                 label={t(`receptionStatus.${confirmed ? "confirmada" : "captura"}`)}
               />
-            ) : null}
-            {!confirmed ? (
-              <div className="hidden gap-2 lg:flex">{actionButtons}</div>
             ) : null}
           </div>
         }
@@ -522,94 +522,8 @@ const NuevaRecepcion = () => {
           })}
         </div>
       </section>:null}
-      <div className="nx-reception-entry__workspace grid gap-5 lg:grid-cols-[minmax(21rem,26rem)_minmax(0,1fr)] lg:items-start">
-        <div className="nx-reception-entry__controls flex flex-col gap-4">
-          <section className="nx-reception-entry__details order-2 space-y-3 lg:order-2">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
-              <IconoSeccion>
-                <ClipboardList />
-              </IconoSeccion>
-              {t("receptions.headerTitle")}
-            </h3>
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label htmlFor="reception-supplier">Proveedor</Label>
-                {!confirmed ? (
-                  <SupplierFormDialog
-                    onSaved={(created) => {
-                      setSuppliers((current) =>
-                        [...current.filter((item) => item.id !== created.id), created]
-                          .sort((a, b) => a.name.localeCompare(b.name)));
-                      setSupplierId(created.id);
-                      if (receptionId) void persistHeader(created.id);
-                    }}
-                    trigger={
-                      <Button type="button" size="sm" variant="outline" disabled={saving || busy}>
-                        <Plus className="h-3.5 w-3.5" /> Crear proveedor
-                      </Button>
-                    }
-                  />
-                ) : null}
-              </div>
-              <select
-                id="reception-supplier"
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                value={supplierId}
-                disabled={confirmed || saving || busy || suppliersLoading}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setSupplierId(next);
-                  if (receptionId) void persistHeader(next);
-                }}
-              >
-                <option value="">{suppliersLoading ? "Cargando proveedores..." : "Selecciona un proveedor (opcional)"}</option>
-                {suppliers.filter((provider) => provider.isActive || provider.id === supplierId)
-                  .map((provider) => (
-                    <option key={provider.id} value={provider.id}>
-                      {provider.name}{provider.isActive ? "" : " (inactivo)"}
-                    </option>
-                  ))}
-              </select>
-              <p className="text-xs text-muted-foreground">
-                El proveedor se guarda con la recepción.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="reference">{t("receptions.reference")}</Label>
-              <Input
-                id="reference"
-                value={reference}
-                disabled={confirmed || pendientes > 0}
-                placeholder="REM-4471"
-                onChange={(event) => setReference(event.target.value)}
-                onBlur={() => void persistHeader()}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="receivedAt">{t("receptions.receivedAt")}</Label>
-              <Input
-                id="receivedAt"
-                type="date"
-                value={receivedAt}
-                disabled={confirmed || pendientes > 0}
-                onChange={(event) => setReceivedAt(event.target.value)}
-                onBlur={() => void persistHeader()}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="notes">{t("common.notes")}</Label>
-              <Textarea
-                id="notes"
-                rows={2}
-                value={notes}
-                disabled={confirmed || pendientes > 0}
-                onChange={(event) => setNotes(event.target.value)}
-                onBlur={() => void persistHeader()}
-              />
-            </div>
-          </section>
-
-          <section className="nx-reception-entry__capture order-1 space-y-3 lg:order-1">
+      <div className="nx-reception-entry__workspace">
+          <section className="nx-reception-entry__capture nx-entry-card space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <IconoSeccion>
                 <ScanLine />
@@ -621,7 +535,7 @@ const NuevaRecepcion = () => {
               <Label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {t("receptions.categoryTitle")}
               </Label>
-              <div className="flex flex-wrap gap-2">
+              <div className="nx-entry-categories flex flex-wrap gap-2">
                 {categoriaFiltros.map((option) => (
                   <Button
                     key={option.value || "all"}
@@ -647,7 +561,7 @@ const NuevaRecepcion = () => {
                   type="single"
                   value={condition}
                   onValueChange={(value) => value && pendientes === 0 && setCondition(value as UnitCondition)}
-                  className="justify-start"
+                  className="nx-entry-condition justify-start"
                 >
                   <ToggleGroupItem value="nuevo" className="flex-1" disabled={confirmed}>
                     {t("condition.nuevo")}
@@ -703,6 +617,7 @@ const NuevaRecepcion = () => {
               <div className="space-y-2">
                 <Label>{t("receptions.serialScan")}</Label>
                 <SerialScanInput
+                  className="nx-entry-scanner"
                   stacked
                   hidePhoto
                   submitLabel={t("receptions.add")}
@@ -753,9 +668,94 @@ const NuevaRecepcion = () => {
               {t(esRepuesto ? "receptions.repuestoHint" : "receptions.serialNote")}
             </p>
           </section>
-        </div>
 
-        <section className="nx-reception-entry__manifest flex flex-col overflow-hidden rounded-lg border bg-card shadow-sm lg:sticky lg:top-20 lg:max-h-[calc(100vh-7rem)]">
+        <div className="nx-entry-right">
+          <section className="nx-reception-entry__details nx-entry-card space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <IconoSeccion>
+                <ClipboardList />
+              </IconoSeccion>
+              {t("receptions.headerTitle")}
+            </h3>
+            <div className="nx-entry-supplier space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label htmlFor="reception-supplier">Proveedor</Label>
+                {!confirmed ? (
+                  <SupplierFormDialog
+                    onSaved={(created) => {
+                      setSuppliers((current) =>
+                        [...current.filter((item) => item.id !== created.id), created]
+                          .sort((a, b) => a.name.localeCompare(b.name)));
+                      setSupplierId(created.id);
+                      if (receptionId) void persistHeader(created.id);
+                    }}
+                    trigger={
+                      <Button type="button" size="sm" variant="outline" disabled={saving || busy}>
+                        <Plus className="h-3.5 w-3.5" /> Crear proveedor
+                      </Button>
+                    }
+                  />
+                ) : null}
+              </div>
+              <select
+                id="reception-supplier"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                value={supplierId}
+                disabled={confirmed || saving || busy || suppliersLoading}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setSupplierId(next);
+                  if (receptionId) void persistHeader(next);
+                }}
+              >
+                <option value="">{suppliersLoading ? "Cargando proveedores..." : "Selecciona un proveedor (opcional)"}</option>
+                {suppliers.filter((provider) => provider.isActive || provider.id === supplierId)
+                  .map((provider) => (
+                    <option key={provider.id} value={provider.id}>
+                      {provider.name}{provider.isActive ? "" : " (inactivo)"}
+                    </option>
+                  ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                El proveedor se guarda con la recepción.
+              </p>
+            </div>
+            <div className="nx-entry-reference space-y-2">
+              <Label htmlFor="reference">{t("receptions.reference")}</Label>
+              <Input
+                id="reference"
+                value={reference}
+                disabled={confirmed || pendientes > 0}
+                placeholder="REM-4471"
+                onChange={(event) => setReference(event.target.value)}
+                onBlur={() => void persistHeader()}
+              />
+            </div>
+            <div className="nx-entry-date space-y-2">
+              <Label htmlFor="receivedAt">{t("receptions.receivedAt")}</Label>
+              <Input
+                id="receivedAt"
+                type="date"
+                value={receivedAt}
+                disabled={confirmed || pendientes > 0}
+                onChange={(event) => setReceivedAt(event.target.value)}
+                onBlur={() => void persistHeader()}
+              />
+            </div>
+            <div className="nx-entry-notes space-y-2">
+              <Label htmlFor="notes">{t("common.notes")}</Label>
+              <Textarea
+                id="notes"
+                rows={2}
+                value={notes}
+                disabled={confirmed || pendientes > 0}
+                onChange={(event) => setNotes(event.target.value)}
+                onBlur={() => void persistHeader()}
+              />
+            </div>
+          </section>
+
+        <section className="nx-reception-entry__manifest nx-entry-card flex flex-col overflow-hidden">
           <div className="nx-reception-entry__manifest-head flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
             <div className="flex min-w-0 items-center gap-3">
               <IconoSeccion>
@@ -787,7 +787,7 @@ const NuevaRecepcion = () => {
                   <div key={grupo.clave}>
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
-                        <ProductThumbnail src={grupo.product?.imageUrl} alt={grupo.product?.name ?? "Referencia"} size="md" className="h-12 w-12" />
+                        <ProductThumbnail src={inventoryProductPhoto(grupo.product?.imageUrl, grupo.product?.colorVariants)} alt={grupo.product?.name ?? "Referencia"} size="md" className="h-12 w-12" />
                         <div className="min-w-0">
                           <p className="break-words text-sm font-semibold">{grupo.product?.name ?? "—"}</p>
                           <p className="font-tabular truncate text-xs text-muted-foreground">
@@ -834,10 +834,11 @@ const NuevaRecepcion = () => {
             </>
           )}
         </section>
+        </div>
       </div>
 
       {!confirmed ? (
-        <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] z-30 mx-4 flex shrink-0 items-center justify-between gap-3 rounded-lg border bg-card/95 p-3 shadow-elegant backdrop-blur lg:hidden">
+        <div className="nx-entry-checkout">
           <div className="min-w-0 text-sm">
             <p className="font-semibold">
               {t("receptions.itemsCount", { count: items.length })}
@@ -846,7 +847,7 @@ const NuevaRecepcion = () => {
               {t("receptions.itemsSummary", { total: items.length, nuevo: newCount, seminuevo: usedCount })}
             </p>
           </div>
-          <div className="flex shrink-0 gap-2">{actionButtons}</div>
+          <div className="nx-entry-checkout-actions">{actionButtons}</div>
         </div>
       ) : null}
     </div>

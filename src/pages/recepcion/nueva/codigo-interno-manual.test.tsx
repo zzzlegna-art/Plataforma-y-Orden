@@ -103,3 +103,19 @@ describe("Recepción · escribir a mano un código interno (no solo con el botó
     expect(mocks.toastError).toHaveBeenCalled();
   });
 });
+
+describe("Nueva recepción · composición Emerald", () => {
+  it("mantiene un único formulario de captura y una única barra de confirmación", () => {
+    const {container} = render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
+    expect(container.querySelectorAll(".nx-entry-emerald")).toHaveLength(1);
+    expect(container.querySelectorAll(".nx-entry-scanner")).toHaveLength(1);
+    expect(container.querySelectorAll(".nx-entry-checkout")).toHaveLength(1);
+    expect(container.querySelectorAll(".nx-entry-confirm")).toHaveLength(1);
+    expect(container.querySelector(".nx-entry-confirm")?.hasAttribute("disabled")).toBe(true);
+    expect(container.querySelector(".nx-entry-right .nx-reception-entry__details")).toBeTruthy();
+    expect(container.querySelector(".nx-entry-right .nx-reception-entry__manifest")).toBeTruthy();
+    const css = readFileSync("src/pages/recepcion/nueva/nueva-recepcion-premium.css","utf8");
+    expect(css).toContain("html.dark .nx-reception-entry.nx-entry-compact.nx-entry-emerald");
+    expect(css).toContain("position:fixed;inset:auto 12px calc(4.5rem + env(safe-area-inset-bottom,0px))");
+  });
+});
