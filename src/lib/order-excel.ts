@@ -91,7 +91,37 @@ export const parseOrderExcel = (data: ArrayBuffer): OrderExcelRow[] => {
   return rows;
 };
 
-export type OrderTemplateReference = { name: string; sku: string; colors: string[] };
+export type OrderTemplateReference = { name: string; sku: string; colors: string[]; swatches?: { color: string; hex?: string }[] };
+
+type ExcelColor = { fill: string; ink: string };
+/** Muted, readable colors; registered swatches cover uncommon commercial names. */
+export const orderExcelColor = (name: string, hex?: string): ExcelColor => {
+  const key = normalizeOrderReference(name);
+  const palette: [RegExp, ExcelColor][] = [
+    [/\b(negro|black|grafito|graphite|medianoche|midnight|obsidiana)\b/, {fill:"DCE1E7",ink:"263445"}],
+    [/\b(borgona|burgundy|vinotinto|vino|granate|maroon)\b/, {fill:"F2DEE6",ink:"702C48"}],
+    [/\b(azul|blue|navy|celeste|ultramar|ultramarine|cobalto)\b/, {fill:"DEEAFB",ink:"244F8A"}],
+    [/\b(blanco|white|perla|ivory|marfil)\b/, {fill:"F1F3F5",ink:"475569"}],
+    [/\b(dorado|gold|champagne|champan|arena|desert|desierto)\b/, {fill:"F5E8D1",ink:"795819"}],
+    [/\b(verde|green|menta|mint|jade|teal)\b/, {fill:"DDF0E4",ink:"286344"}],
+    [/\b(rojo|red|coral)\b/, {fill:"F8E0DF",ink:"923733"}],
+    [/\b(rosa|rosado|pink|rose)\b/, {fill:"F7E1EB",ink:"8A3E65"}],
+    [/\b(morado|purpura|violeta|purple|lavanda|lavender|lila)\b/, {fill:"ECE3F8",ink:"65448C"}],
+    [/\b(naranja|orange|cobre|copper)\b/, {fill:"FBE8D8",ink:"96501E"}],
+    [/\b(amarillo|yellow)\b/, {fill:"FCF2CB",ink:"806516"}],
+    [/\b(gris|gray|grey|plata|plateado|silver|titanio|titanium|natural)\b/, {fill:"E8EBEF",ink:"485668"}],
+    [/\b(marron|cafe|brown|beige|crema|cream)\b/, {fill:"EFE5DC",ink:"78543B"}],
+  ];
+  const known=palette.find(([pattern])=>pattern.test(key));
+  if(known) return known[1];
+  if(hex && /^#?[0-9a-f]{6}$/i.test(hex)){
+    const raw=hex.replace(/^#/,"");
+    const channels=[0,2,4].map(i=>parseInt(raw.slice(i,i+2),16));
+    const blend=(weight:number,base:number)=>channels.map(v=>Math.round(v*weight+base*(1-weight)).toString(16).padStart(2,"0")).join("").toUpperCase();
+    return {fill:blend(.22,255),ink:blend(.30,35)};
+  }
+  return {fill:"EEF2F6",ink:"475569"};
+};
 
 const xml = (s: string) => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const insertSheetContent = (source: string, content: string) => {
@@ -116,7 +146,7 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   };
   const sheet=XLSX.utils.aoa_to_sheet([["Referencia","IMEI","Condición","Color"]]);
   sheet["!cols"]=[{wch:44},{wch:30},{wch:19},{wch:27}];
-  for(let r=1;r<=MAX_ORDER_EXCEL_ROWS;r++) for(let c=0;c<4;c++) sheet[XLSX.utils.encode_cell({r,c})]={t:"s",v:"",z:"@",s:{numFmt:"@",fill:{fgColor:{rgb:r%2?"F0F9FA":"FFFFFF"}},border:{bottom:{style:"hair",color:{rgb:"D6E5EA"}}},alignment:{vertical:"center"}}};
+  for(let r=1;r<=MAX_ORDER_EXCEL_ROWS;r++) for(let c=0;c<4;c++) sheet[XLSX.utils.encode_cell({r,c})]={t:"s",v:"",z:"@",s:{numFmt:"@",fill:{fgColor:{rgb:"FFFFFF"}},border:{bottom:{style:"hair",color:{rgb:"D6E5EA"}}},alignment:{vertical:"center"}}};
   sheet["!ref"]="A1:D501"; sheet["!autofilter"]={ref:"A1:D501"}; header(sheet,4);
   sheet["!rows"]=[{hpt:32},...Array.from({length:500},()=>({hpt:22}))];
   XLSX.utils.book_append_sheet(book,sheet,"Pedido");
@@ -131,7 +161,7 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   summary["!cols"]=[{wch:45},{wch:17},{wch:17},{wch:17}];header(summary,2);
   XLSX.utils.book_append_sheet(book,summary,"Resumen NEXORA");
 
-  const guide=XLSX.utils.aoa_to_sheet([["NEXORA | Guía de importación","Cómo completar tu pedido"],["01 · Referencia","Elige el modelo en el desplegable o pega una opción del catálogo. Obligatorio si se va a recibir."],["02 · IMEI","Exactamente 15 dígitos; una unidad por fila. Pega solo valores, conserva formato Texto."],["03 · Condición","Nuevo o Seminuevo. Obligatoria para equipos que no existen."],["04 · Color","Elige un color de esa referencia. Obligatorio en recepción si el modelo tiene variantes."],["05 · Copiar y pegar","Puedes copiar referencias y pegar muchos IMEI. NEXORA vuelve a validar todo."],["06 · Resumen","Las fórmulas cuentan filas; la disponibilidad y el historial se comprueban en la plataforma."],["07 · Recepción inteligente","Solo se reciben equipos físicamente verificados, sin historial ni conflictos, con permisos."],["08 · Confirmar","Selecciona cliente, revisa el resultado y confirma. No se despachan equipos automáticamente."]]);
+  const guide=XLSX.utils.aoa_to_sheet([["NEXORA | Guía de importación","Cómo completar tu pedido"],["01 · Referencia","Elige el modelo en el desplegable o pega una opción del catálogo. Obligatorio si se va a recibir."],["02 · IMEI","Exactamente 15 dígitos; una unidad por fila. Pega solo valores, conserva formato Texto."],["03 · Condición","Nuevo o Seminuevo. Obligatoria para equipos que no existen."],["04 · Color","Elige un color de esa referencia: la celda toma un tono suave automáticamente. Obligatorio si el modelo tiene variantes."],["05 · Copiar y pegar","Pega solo valores para conservar desplegables, colores automáticos y formato. NEXORA vuelve a validar todo."],["06 · Resumen","Las fórmulas cuentan filas; la disponibilidad y el historial se comprueban en la plataforma."],["07 · Recepción inteligente","Solo se reciben equipos físicamente verificados, sin historial ni conflictos, con permisos."],["08 · Confirmar","Selecciona cliente, revisa el resultado y confirma. No se despachan equipos automáticamente."]]);
   guide["!cols"]=[{wch:32},{wch:108}];header(guide,2);XLSX.utils.book_append_sheet(book,guide,"Guía NEXORA");
   const references=XLSX.utils.aoa_to_sheet([["Opción de referencia","SKU","Nombre oficial","Colores"],...refs.map(item=>[item.label,item.sku,item.name,item.colors.join(", ")])]);
   references["!cols"]=[{wch:45},{wch:25},{wch:45},{wch:65}];header(references,4);if(refs.length)references["!autofilter"]={ref:"A1:D"+(refs.length+1)};
@@ -155,14 +185,46 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   const serialCheck='AND(LEN(B2)=15,IFERROR(TEXT(VALUE(B2),"000000000000000")=B2&"",FALSE),COUNTIF($B$2:$B$501,B2)=1)';
   const validation='<dataValidations count="4">'+val("list","A2:A501","NXREFS","Elige una referencia del catálogo.")+val("custom","B2:B501",serialCheck,"Escribe un IMEI único de 15 dígitos.")+val("list","C2:C501",'"Nuevo,Seminuevo"',"Elige Nuevo o Seminuevo.")+val("list","D2:D501",'INDIRECT(IFERROR("NXCOLOR_"&MATCH($A2,NXREFS,0),"NXEMPTY"))',"Elige un color de la referencia.")+'</dataValidations>';
   let style=strFromU8(files[stylePath]);
+  // Differential formats belong to the workbook stylesheet, not cell styles.
+  // Rules remain responsive to the cell value, including values pasted into the grid.
+  const dxfXml=(fill:string,ink:string)=>'<dxf><font><color rgb="FF'+ink+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+fill+'"/><bgColor rgb="FF'+fill+'"/></patternFill></fill></dxf>';
+  const dxfs=[dxfXml("FFC7CE","9C0006")];
+  const colorGroups=new Map<string,{fill:string;ink:string;names:string[]}>();
+  const seenColors=new Set<string>();
+  for(const item of catalog) for(const color of item.colors){
+    const label=color.trim();
+    const key=label.toLowerCase();
+    if(!key||seenColors.has(key))continue;
+    seenColors.add(key);
+    const swatch=item.swatches?.find(v=>normalizeOrderReference(v.color)===normalizeOrderReference(label))?.hex;
+    const appearance=orderExcelColor(label,swatch);
+    const groupKey=appearance.fill+":"+appearance.ink;
+    const group=colorGroups.get(groupKey);
+    if(group)group.names.push(label);else colorGroups.set(groupKey,{...appearance,names:[label]});
+  }
+  const groups=[...colorGroups.values()];
+  for(const group of groups)dxfs.push(dxfXml(group.fill,group.ink));
   const oldDxf=style.match(/<dxfs count="(\d+)"\s*\/>/);
-  const dxf='<dxf><font><color rgb="FF9C0006"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFFFC7CE"/><bgColor indexed="64"/></patternFill></fill></dxf>';
   let dxfId=0;
-  if(oldDxf){dxfId=Number(oldDxf[1]);style=style.replace(oldDxf[0],'<dxfs count="'+(dxfId+1)+'">'+dxf+'</dxfs>');}
-  else if(/<dxfs count="\d+">/.test(style)){style=style.replace(/<dxfs count="(\d+)">/,(_,n)=>{dxfId=Number(n);return '<dxfs count="'+(dxfId+1)+'">';}).replace("</dxfs>",dxf+"</dxfs>");}
-  else {const pos=style.search(/<(?:tableStyles|colors|extLst)\b|<\/styleSheet>/);if(pos<0)throw new Error("No se pudo preparar los estilos.");style=style.slice(0,pos)+'<dxfs count="1">'+dxf+'</dxfs>'+style.slice(pos);}
+  if(oldDxf){dxfId=Number(oldDxf[1]);style=style.replace(oldDxf[0],'<dxfs count="'+(dxfId+dxfs.length)+'">'+dxfs.join("")+'</dxfs>');}
+  else if(/<dxfs count="\d+">/.test(style)){style=style.replace(/<dxfs count="(\d+)">/,(_,n)=>{dxfId=Number(n);return '<dxfs count="'+(dxfId+dxfs.length)+'">';}).replace("</dxfs>",dxfs.join("")+"</dxfs>");}
+  else {const pos=style.search(/<(?:tableStyles|colors|extLst)\b|<\/styleSheet>/);if(pos<0)throw new Error("No se pudo preparar los estilos.");style=style.slice(0,pos)+'<dxfs count="'+dxfs.length+'">'+dxfs.join("")+'</dxfs>'+style.slice(pos);}
   files[stylePath]=strToU8(style);
-  const highlight='<conditionalFormatting sqref="B2:B501"><cfRule type="expression" dxfId="'+dxfId+'" priority="1"><formula>'+xml('AND(B2<>"",NOT('+serialCheck+'))')+'</formula></cfRule></conditionalFormatting>';
+  const rule=(id:number,priority:number,formula:string)=>'<cfRule type="expression" dxfId="'+id+'" priority="'+priority+'" stopIfTrue="1"><formula>'+xml(formula)+'</formula></cfRule>';
+  const serialHighlight='<conditionalFormatting sqref="B2:B501">'+rule(dxfId,1,'AND(B2<>"",NOT('+serialCheck+'))')+'</conditionalFormatting>';
+  // Invalid color takes priority over decorative color. Equality avoids COUNTIF wildcards.
+  const badColor='AND($D2<>"",IFERROR(SUMPRODUCT(--(INDIRECT("NXCOLOR_"&MATCH($A2,NXREFS,0))=$D2))=0,TRUE))';
+  const colorRules=[rule(dxfId,2,badColor)];
+  let priority=3;
+  groups.forEach((group,index)=>{
+    // Bound the formula length and number of OR arguments for large catalogs.
+    for(let i=0;i<group.names.length;i+=30){
+      const comparisons=group.names.slice(i,i+30).map(label=>'TRIM($D2)="'+label.replace(/"/g,'""')+'"');
+      const expression=comparisons.length===1?comparisons[0]:'OR('+comparisons.join(",")+')';
+      colorRules.push(rule(dxfId+1+index,priority++,expression));
+    }
+  });
+  const highlight=serialHighlight+'<conditionalFormatting sqref="D2:D501">'+colorRules.join("")+'</conditionalFormatting>';
   let main=strFromU8(files[mainPath]);
   // Freeze heading row; retain default sheet view when present.
   main=main.replace(/<sheetView\b([^>]*?)\/>/, '<sheetView$1><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView>');
