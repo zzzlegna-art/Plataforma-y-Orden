@@ -59,6 +59,9 @@ describe("Login · identidad premium y desplazamiento vertical", () => {
     expect(scroll?.classList.contains("overflow-hidden")).toBe(false);
     expect(document.querySelector(".nx-login-stage")).toBeTruthy();
     expect(document.querySelector(".nx-login-story")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Inicia sesión", level: 1 })).toBeTruthy();
+    expect(screen.queryByText("guide.firstTime")).toBeNull();
+    expect(screen.getByRole("button", { name: /Guía de Nexora/i })).toBeTruthy();
     expect(screen.getByLabelText(/correo/i)).toBeTruthy();
     expect(screen.getByLabelText(/contraseña/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Entrar" })).toBeTruthy();
