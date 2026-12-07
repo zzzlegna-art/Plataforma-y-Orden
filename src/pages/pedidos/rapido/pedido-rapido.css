@@ -390,3 +390,21 @@
   .nx-quick-compact .nx-quick-confirm-bar { padding:.75rem 0 .1rem; gap:.65rem; }
   .nx-quick-compact .nx-quick-serial-list { grid-template-columns:repeat(auto-fill,minmax(min(100%,10.5rem),1fr)); }
 }
+
+/* Excel intake: a distinct, responsive workflow using theme tokens. */
+.nx-excel-panel{border:1px solid hsl(var(--border));border-radius:18px;background:hsl(var(--card));padding:clamp(14px,2vw,24px);display:grid;gap:16px;min-width:0}
+.nx-excel-header,.nx-excel-file,.nx-excel-action{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.nx-excel-header h2{font-size:1.15rem;font-weight:750}.nx-excel-header p,.nx-excel-tile p,.nx-excel-action p{font-size:.82rem;color:hsl(var(--muted-foreground))}
+.nx-excel-symbol{display:grid;place-items:center;width:48px;height:48px;border-radius:14px;background:hsl(var(--primary)/.12);color:hsl(var(--primary));flex-shrink:0}
+.nx-excel-steps,.nx-excel-intake,.nx-excel-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.nx-excel-steps span{padding:10px 12px;border-radius:8px;background:hsl(var(--muted));font-size:.75rem;font-weight:650;color:hsl(var(--muted-foreground))}
+.nx-excel-steps span[data-active=true]{background:hsl(var(--primary)/.12);color:hsl(var(--primary))}
+.nx-excel-intake{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nx-excel-tile{min-width:0;display:grid;align-content:start;justify-items:start;gap:9px;border:1px solid hsl(var(--border));border-radius:14px;padding:16px;background:hsl(var(--muted)/.35)}
+.nx-excel-tile>svg{color:hsl(var(--primary))}.nx-excel-tile h3{font-size:1rem;font-weight:700}.nx-excel-tile label{width:100%}
+.nx-excel-file{padding:12px 14px;border:1px solid hsl(var(--border));border-radius:10px}
+.nx-excel-metrics>div{border:1px solid hsl(var(--border));border-radius:12px;padding:12px 15px;display:grid;gap:3px}.nx-excel-metrics span{font-size:.75rem;color:hsl(var(--muted-foreground))}.nx-excel-metrics strong{font-size:1.65rem;font-variant-numeric:tabular-nums}
+.nx-excel-table{max-height:420px;overflow:auto;border:1px solid hsl(var(--border));border-radius:12px}.nx-excel-table table{width:100%;min-width:760px;text-align:left;font-size:.8rem;border-collapse:separate;border-spacing:0}.nx-excel-table thead{position:sticky;top:0;z-index:2;background:hsl(var(--muted))}.nx-excel-table th,.nx-excel-table td{padding:12px;vertical-align:middle;border-bottom:1px solid hsl(var(--border))}.nx-excel-table th{font-size:.7rem;text-transform:uppercase;letter-spacing:.035em}.nx-excel-table td:nth-child(4){min-width:135px}.nx-excel-table td:last-child{max-width:250px}.nx-excel-status{font-size:.76rem;font-weight:550}
+.nx-excel-action{padding-top:10px;border-top:1px solid hsl(var(--border))}.nx-excel-action p{flex:1;min-width:180px}
+.nx-excel-order .nx-excel-summary{grid-template-columns:minmax(0,1fr)}.nx-excel-order .nx-quick-scan-panel[hidden]{display:none!important}
+@media(max-width:640px){.nx-excel-intake{grid-template-columns:1fr}.nx-excel-steps{gap:5px}.nx-excel-steps span{padding:8px 6px;font-size:.66rem}.nx-excel-metrics{gap:6px}.nx-excel-metrics>div{padding:8px}.nx-excel-metrics span{font-size:.65rem}.nx-excel-metrics strong{font-size:1.35rem}.nx-excel-action button{width:100%}}
