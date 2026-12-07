@@ -194,7 +194,7 @@ export const SerialesSeccion = ({
   ];
 
   return (
-    <section className="space-y-3">
+    <section className="nx-inv-serial-workspace" data-control-active={estado.activo} data-has-units={units.length > 0}>
       <ControlFisicoPanel
         product={product}
         estado={estado}
@@ -203,7 +203,8 @@ export const SerialesSeccion = ({
         totalUnidades={units.length}
       />
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="nx-inv-serial-list space-y-3">
+      <div className="nx-inv-serial-heading flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="text-sm font-semibold">
           {t("unit.title")}{" "}
           <span className="font-normal text-muted-foreground">
@@ -221,6 +222,7 @@ export const SerialesSeccion = ({
                   size="sm"
                   variant={vistaActiva === opcion ? "default" : "ghost"}
                   className="h-7 px-3"
+                  aria-pressed={vistaActiva === opcion}
                   onClick={() => setVista(opcion)}
                 >
                   {t(
@@ -241,6 +243,7 @@ export const SerialesSeccion = ({
                 size="sm"
                 variant={condicion === option ? "default" : "ghost"}
                 className="h-7 px-3"
+                aria-pressed={condicion === option}
                 onClick={() => onCambiarCondicion(option ?? undefined)}
               >
                 {option === undefined
@@ -254,7 +257,7 @@ export const SerialesSeccion = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5">
+      <div className="nx-inv-serial-search flex flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5">
         <div className="relative min-w-[180px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <input
@@ -284,7 +287,7 @@ export const SerialesSeccion = ({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-2">
+      <div className="nx-inv-printbar flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-2">
         <Checkbox
           aria-label={t("unit.selectAllForPrint")}
           checked={visibles.length > 0 && visibles.every((item) => seleccionados.has(item.unit.id))}
@@ -323,6 +326,7 @@ export const SerialesSeccion = ({
       </div>
 
       <DataTable
+        className="nx-inv-serial-table"
         rows={visibles}
         rowKey={(item) => item.unit.id}
         rowClassName={resaltar}
@@ -335,8 +339,8 @@ export const SerialesSeccion = ({
           </Button>
         ) : undefined}
         renderCard={(item) => (
-          <div className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
+          <div className="nx-inv-unit-card space-y-2">
+            <div className="nx-inv-unit-head flex items-start justify-between gap-2">
               <div className="flex min-w-0 items-center gap-1">
                 <Checkbox
                   aria-label={t("unit.selectForPrint")}
@@ -375,6 +379,7 @@ export const SerialesSeccion = ({
         )}
         columns={columnas}
       />
+      </div>
 
       <UnitDetailSheet
         unitId={selectedUnitId}

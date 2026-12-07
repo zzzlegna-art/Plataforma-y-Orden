@@ -30,3 +30,21 @@ describe("Visores premium · protección de distribución", () => {
     expect(editor).toContain(".nx-editor-variant-photo-field");
   });
 });
+
+describe("Inventario Emerald · listado y detalle", () => {
+  it("conserva las tres cantidades de stock y las adapta al catálogo", () => {
+    const source = readFileSync("src/pages/inventario/index.tsx","utf8");
+    expect(source).toContain('key: "stock"');
+    expect(source).toContain("stock.disponible.toLocaleString");
+    expect(source).toContain("stock.enPedidos.toLocaleString");
+    expect(source).toContain("stock.enSedeFisica.toLocaleString");
+  });
+  it("mantiene control físico y seriales en el mismo flujo con temas separados", () => {
+    const source = readFileSync("src/pages/inventario/detalle/seriales-section.tsx","utf8");
+    const styles = readFileSync("src/pages/inventario/inventory-premium.css","utf8");
+    expect(source.match(/<ControlFisicoPanel/g)).toHaveLength(1);
+    expect(source.match(/<PrintLabelsDialog/g)).toHaveLength(1);
+    expect(source).toContain("data-control-active={estado.activo}");
+    expect(styles).toContain("html.dark .nx-inventory-emerald");
+  });
+});

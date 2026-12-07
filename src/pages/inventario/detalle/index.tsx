@@ -7,6 +7,9 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/shared/page-header";
+import { ProductThumbnail } from "@/components/shared/product-thumbnail";
+import { inventoryProductPhoto } from "@/lib/product-color-photos";
+import "../inventory-premium.css";
 import { StockSummary } from "@/components/shared/stock-summary";
 import { ActiveBadge, Badge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -81,7 +84,7 @@ const ProductoDetalle = () => {
     !db.orderItems.some((item) => item.productId === product.id);
 
   return (
-    <div className="space-y-5 animate-fade-in">
+    <div className="nx-inventory-detail nx-inventory-emerald space-y-5 animate-fade-in">
       <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
         <Link to={rutaInventario}>
           <ArrowLeft />
@@ -89,7 +92,11 @@ const ProductoDetalle = () => {
         </Link>
       </Button>
 
-      <PageHeader
+      <div className="nx-inv-detail-header">
+      <div className="nx-inv-detail-identity">
+        <ProductThumbnail src={inventoryProductPhoto(product.imageUrl, product.colorVariants)} alt={product.name} size="xl" className="nx-inv-detail-photo" />
+        <PageHeader
+        className="nx-inv-detail-copy nx-page-header"
         title={product.name}
         description={
           <span className="flex flex-wrap items-center gap-2">
@@ -158,17 +165,19 @@ const ProductoDetalle = () => {
           </>
         ) : undefined}
       />
+      </div>
 
-      <div className="grid gap-3 sm:grid-cols-1">
+      <div className="nx-inv-minimum">
         <div className="rounded-lg border bg-card p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("product.minStock")}</p>
           <p className="font-tabular mt-1 text-xl font-semibold">{product.minStock}</p>
         </div>
       </div>
+      </div>
 
-      <StockSummary stock={stock} />
+      <section className="nx-inv-stock-summary" aria-label="Resumen de existencias"><StockSummary stock={stock} /></section>
       {(product.colorVariants?.length ?? 0) > 0 ? (
-        <section className="rounded-2xl border border-primary/20 bg-card p-4 sm:p-5">
+        <section className="nx-inv-color-stock rounded-2xl border border-primary/20 bg-card p-4 sm:p-5">
           <h2 className="text-base font-bold">Stock por color</h2>
           <p className="mt-1 text-xs text-muted-foreground">
             Una sola referencia y SKU con variantes de color para identificar los equipos.
@@ -227,7 +236,7 @@ const ProductoDetalle = () => {
         onCambiarCondicion={cambiarCondicion}
       />
 
-      <section className="space-y-3">
+      <section className="nx-inv-movements space-y-3">
         <h3 className="text-sm font-semibold">{t("movement.title")}</h3>
         <DataTable
           rows={movements}

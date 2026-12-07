@@ -109,6 +109,14 @@ const InventoryStatCard = ({
   </div>
 );
 
+const InventoryStockLine = ({ stock }: { stock: ProductStock }) => (
+  <div className="nx-inv-stock-line" aria-label="Existencias">
+    <span data-kind="free"><strong>{stock.disponible.toLocaleString("es-CO")}</strong> libres</span>
+    <span data-kind="assigned"><strong>{stock.enPedidos.toLocaleString("es-CO")}</strong> en pedidos</span>
+    <span data-kind="physical"><strong>{stock.enSedeFisica.toLocaleString("es-CO")}</strong> físicos</span>
+  </div>
+);
+
 const PRODUCT_THUMB_TONES: Record<string, string> = {
   celular:
     "from-sky-100 via-white to-cyan-100 text-sky-700 ring-sky-200/70 dark:from-sky-500/20 dark:via-card dark:to-cyan-500/10 dark:text-sky-300 dark:ring-sky-400/20",
@@ -255,7 +263,7 @@ const ProductThumbnail = ({
           </button>
         </DialogTrigger>
         <DialogContent
-          className={cn("nx-inventory-zoom", !showTechnicalSpecs && "nx-inventory-zoom-solo")}
+          className={cn("nx-emerald-dialog nx-inventory-zoom", !showTechnicalSpecs && "nx-inventory-zoom-solo")}
         >
           <DialogHeader className="nx-inventory-zoom-header">
             <div className="nx-inventory-zoom-heading">
@@ -733,11 +741,7 @@ const Inventario = () => {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        <span className="font-tabular font-semibold">{row.stock.disponible} libres</span>
-        <span className="font-tabular text-amber-700 dark:text-amber-300">{row.stock.enPedidos} en pedidos</span>
-        <span className="text-xs text-muted-foreground">{row.stock.enSedeFisica} físicos</span>
-      </div>
+      <InventoryStockLine stock={row.stock} />
       <CondicionPills stock={row.stock} />
       <div className="flex gap-2">
         <Button size="sm" variant="outline" asChild className="flex-1 rounded-xl">
@@ -749,7 +753,7 @@ const Inventario = () => {
         <ProductFormDialog
           product={row.product}
           trigger={
-            <Button size="sm" variant="ghost" className="flex-1 rounded-xl">
+            <Button size="sm" variant="ghost" className="nx-inv-edit flex-1 rounded-xl">
               <PencilLine />
               {t("common.edit")}
             </Button>
@@ -760,7 +764,7 @@ const Inventario = () => {
   );
 
   return (
-    <div className="space-y-4 stagger nx-operations nx-operations-inventario nx-catalog-compact">
+    <div className="space-y-4 stagger nx-operations nx-operations-inventario nx-catalog-compact nx-inventory-emerald">
       <header className="nx-catalog-header">
         <div className="nx-catalog-heading">
           <span className="nx-catalog-heading-icon"><Boxes aria-hidden="true" /></span>
@@ -775,7 +779,7 @@ const Inventario = () => {
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm"><Download /> Exportar <ChevronDown className="h-3.5 w-3.5" /></Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="nx-inventory-emerald-menu">
               <DropdownMenuItem onSelect={() => { setCatalogFormat("pdf"); setCatalogExportOpen(true); }}>
                 <BookOpen className="mr-2 h-4 w-4" />{t("catalog.exportButton")}
               </DropdownMenuItem>
@@ -787,7 +791,7 @@ const Inventario = () => {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <ProductFormDialog trigger={<Button size="sm"><Plus />{t("product.new")}</Button>} />
+          <ProductFormDialog trigger={<Button size="sm" className="nx-inventory-new"><Plus />{t("product.new")}</Button>} />
         </div>
       </header>
 
@@ -971,6 +975,11 @@ const Inventario = () => {
               ) : <span className="text-muted-foreground">—</span>,
           },
           {
+            key: "stock",
+            header: "Existencias",
+            cell: (row) => <InventoryStockLine stock={row.stock} />,
+          },
+          {
             key: "condition",
             header: t("product.condition"),
             cell: (row) => <CondicionPills stock={row.stock} />,
@@ -994,7 +1003,7 @@ const Inventario = () => {
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-8 w-8"
+                      className="nx-inv-edit h-8 w-8"
                       aria-label={t("common.edit")}
                     >
                       <PencilLine />
@@ -1158,7 +1167,7 @@ const Inventario = () => {
         }}
       >
         <DialogContent
-          className="sm:max-w-md"
+          className="nx-emerald-dialog sm:max-w-md"
           onEscapeKeyDown={(event) => {
             if (catalogExportProgress?.phase !== "complete") event.preventDefault();
           }}
