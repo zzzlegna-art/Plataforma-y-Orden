@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowRight, Boxes, ClipboardList, Lock, Mail, ScanBarcode, ShieldCheck } from "lucide-react";
+import { ArrowRight, Boxes, ClipboardList, Eye, EyeOff, Lock, Mail, ScanBarcode, ShieldCheck } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { InstallAppButton } from "@/components/shared/install-app-button";
@@ -32,6 +32,7 @@ const Login = () => {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   // Se incrementa en cada intento fallido: al usarlo como key, React vuelve a montar el
@@ -47,6 +48,7 @@ const Login = () => {
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setLoading(true);
+    setShowPassword(false);
     setErrorKey(null);
     const result = await login(email, password);
     setLoading(false);
@@ -66,8 +68,22 @@ const Login = () => {
 
   return (
     <div className="nx-login-premium nx-login-scroll">
+      <svg className="nx-login-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="nx-login-wave-top" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="var(--nx-wave-pale)"/><stop offset=".63" stopColor="var(--nx-wave-blue)"/><stop offset="1" stopColor="var(--nx-wave-cyan)"/></linearGradient>
+          <linearGradient id="nx-login-wave-bottom" x1=".1" y1="1" x2=".9" y2="0"><stop stopColor="var(--nx-wave-blue)"/><stop offset=".65" stopColor="var(--nx-wave-cyan)"/><stop offset="1" stopColor="var(--nx-wave-pale)"/></linearGradient>
+        </defs>
+        <path d="M960 0H1600V260C1415 215 1320 140 1220 0Z" fill="url(#nx-login-wave-top)" opacity=".58"/>
+        <path d="M1090 0H1600V237C1430 183 1360 102 1300 0Z" fill="url(#nx-login-wave-top)" stroke="var(--nx-wave-edge)" strokeWidth="1.3"/>
+        <path d="M0 685C170 802 270 837 410 900H0Z" fill="url(#nx-login-wave-bottom)" opacity=".55"/>
+        <path d="M0 808C128 763 235 817 326 900H0Z" fill="url(#nx-login-wave-bottom)" stroke="var(--nx-wave-edge)" strokeWidth="1.5"/>
+      </svg>
       <header className="nx-login-toolbar">
-        <BrandLogo variant="horizontal" className="nx-login-logo" />
+        <BrandLogo variant="horizontal" className="nx-login-logo nx-login-mobile-brand" />
+        <span className="nx-login-wordmark">
+          <img src="/branding/nexora-wordmark-light.png" alt="Nexora" width="415" height="92" className="dark:hidden" draggable={false}/>
+          <img src="/branding/nexora-wordmark-dark.png" alt="Nexora" width="415" height="92" className="hidden dark:block" draggable={false}/>
+        </span>
         <ThemeToggle />
       </header>
 
@@ -75,17 +91,17 @@ const Login = () => {
         <section className="nx-login-story" aria-label="Nexora, plataforma de operaciones">
           <div className="nx-login-story-top">
             <span className="nx-login-workspace-label">GESTIÓN OPERATIVA</span>
-            <h2 className="nx-login-headline">Todo conectado.<br/><span>Todo en orden.</span></h2>
+            <h2 className="nx-login-headline">Todo <span>conectado.</span></h2>
             <p className="nx-login-story-description">El inventario, los pedidos y las garantías de tu empresa en un solo lugar.</p>
           </div>
           <div className="nx-login-network" aria-label="Módulos conectados en Nexora">
-            <svg className="nx-login-network-lines" viewBox="0 0 520 270" preserveAspectRatio="none" aria-hidden="true">
-              <ellipse className="nx-login-network-orbit" cx="260" cy="135" rx="168" ry="102" />
-              <ellipse className="nx-login-network-orbit inner" cx="260" cy="135" rx="112" ry="70" />
-              <path className="nx-login-network-link" d="M260 135H198Q182 135 182 119V70Q182 55 167 55H112 M260 135H322Q338 135 338 119V70Q338 55 353 55H408 M260 135H198Q182 135 182 151V200Q182 215 167 215H112 M260 135H322Q338 135 338 151V200Q338 215 353 215H408" />
+            <svg className="nx-login-network-lines" viewBox="0 0 600 300" aria-hidden="true">
+              <defs><linearGradient id="nx-login-ring" x1="0" y1="0" x2="1" y2="1"><stop stopColor="var(--nx-orbit-blue)"/><stop offset=".5" stopColor="var(--nx-orbit-cyan)"/><stop offset="1" stopColor="var(--nx-orbit-blue)"/></linearGradient></defs>
+              <circle cx="300" cy="150" r="136" className="nx-login-network-orbit" stroke="url(#nx-login-ring)"/>
+              {[[300,14],[436,150],[300,286],[164,150]].map(([cx,cy])=><circle key={cx+":"+cy} className="nx-login-network-dot" cx={cx} cy={cy} r="4.5"/>)}
             </svg>
             <div className="nx-login-network-center" aria-hidden="true">
-              <div className="nx-login-network-core"><img src="/branding/nexora-symbol.webp" alt="" draggable={false}/></div>
+              <div className="nx-login-network-core"><BrandLogo variant="symbol" className="nx-login-core-logo" alt=""/></div>
             </div>
             {MODULES.map(module=>(
               <div key={module.key} className={`nx-login-module nx-login-module-${module.key}`}>
@@ -94,7 +110,6 @@ const Login = () => {
               </div>
             ))}
           </div>
-          <div className="nx-login-story-end"><span className="nx-login-story-line" aria-hidden="true" /> Control y trazabilidad por unidad.</div>
         </section>
 
         <section className="nx-login-access" aria-labelledby="login-title">
@@ -137,7 +152,7 @@ const Login = () => {
                     <Lock aria-hidden="true" className="nx-login-input-icon pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       id="password"
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       required
                       value={password}
@@ -145,10 +160,13 @@ const Login = () => {
                       placeholder="••••••••"
                       disabled={loading}
                       className={cn(
-                        "nx-login-field pl-9",
+                        "nx-login-field nx-login-password pl-9",
                         errorKey && "border-destructive focus-visible:ring-destructive",
                       )}
                     />
+                    <button type="button" className="nx-login-password-toggle" aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"} aria-pressed={showPassword} disabled={loading} onClick={()=>setShowPassword(v=>!v)}>
+                      {showPassword ? <EyeOff aria-hidden="true"/> : <Eye aria-hidden="true"/>}
+                    </button>
                   </div>
                 </div>
 

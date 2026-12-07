@@ -74,8 +74,8 @@ describe("Login · identidad premium y desplazamiento vertical", () => {
     expect(styles).toMatch(/@media\s*\(max-height:\s*680px\)/);
     expect(styles).toContain(".dark .nx-login-story");
     expect(styles).toContain(".dark .nx-login-premium");
-    expect(styles).toContain("--nx-hero-ink:#102b46");
-    expect(styles).toContain("--nx-hero-ink:#eaf4fd");
+    expect(styles).toContain("--nx-hero-ink:#071d42");
+    expect(styles).toContain("--nx-hero-ink:#edf6ff");
     expect(styles).toMatch(/@media\s*\(min-width:821px\)/);
   });
 });
@@ -102,5 +102,27 @@ describe("Login · al entrar bien, pasa a la app (con la animación cuando el na
 
     expect(await screen.findByText(/inválid|incorrect/i)).toBeTruthy();
     expect(screen.queryByText("Pantalla del panel")).toBeNull();
+  });
+});
+
+describe("Login · referencia visual de escritorio",()=>{
+  it("conserva solo el lema aprobado y usa los recursos oficiales",()=>{
+    dibujar(vi.fn().mockResolvedValue({ok:false}));
+    expect(screen.getByRole("heading",{name:"Todo conectado."})).toBeTruthy();
+    expect(screen.queryByText("Todo en orden.")).toBeNull();
+    expect(document.querySelector('.nx-login-wordmark img')?.getAttribute("src")).toBe("/branding/nexora-wordmark-light.png");
+    expect(document.querySelector('.nx-login-core-logo img')?.getAttribute("src")).toBe("/branding/nexora-symbol.png");
+  });
+  it("permite mostrar y ocultar contraseña sin enviar el formulario",async()=>{
+    const login=vi.fn().mockResolvedValue({ok:false});
+    dibujar(login);
+    const user=userEvent.setup();
+    const field=screen.getByLabelText("Contraseña",{selector:"input"});
+    await user.type(field,"prueba");
+    await user.click(screen.getByRole("button",{name:"Mostrar contraseña"}));
+    expect(field.getAttribute("type")).toBe("text");
+    await user.click(screen.getByRole("button",{name:"Ocultar contraseña"}));
+    expect(field.getAttribute("type")).toBe("password");
+    expect(login).not.toHaveBeenCalled();
   });
 });

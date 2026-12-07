@@ -211,6 +211,9 @@ const symbol = crop(logo, 112, 63, 236, 245);
 writePng('branding/nexora-logo-light.png', logo);
 writePng('branding/nexora-logo-dark.png', recolorDark(logo, true));
 writePng('branding/nexora-horizontal-light.png', horizontalLogo(logo));
+// Same official artwork, just the wordmark; the login orbit already contains the symbol.
+writePng('branding/nexora-wordmark-light.png', crop(logo, 19, 310, 415, 92));
+writePng('branding/nexora-wordmark-dark.png', crop(recolorDark(logo, true), 19, 310, 415, 92));
 // Compartir la variante PNG transparente de alto contraste con los PDF.
 // El build genera el base64 localmente: no depende de red ni de CSS al exportar.
 const pdfDarkLogoPng = writePng('branding/nexora-horizontal-dark.png', horizontalLogo(recolorDark(logo, true)));
