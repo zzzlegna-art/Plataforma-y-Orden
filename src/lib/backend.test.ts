@@ -891,3 +891,28 @@ describe("orden de seriales al recibir o serializar (no por un id interno al aza
     });
   });
 });
+
+describe("recepción inteligente y pedido Excel en una sola transacción", () => {
+  it("inserta la recepción y unidades nuevas antes de asignarlas al pedido", async () => {
+    const previo = antesDeDespachar();
+    const siguiente = cloneDb(previo);
+    siguiente.receptions.push({ id: "r-excel", code: "REC-00002", status: "confirmada", receivedAt: ahora, confirmedAt: ahora, createdBy: "", createdAt: ahora });
+    siguiente.units.push({ id: "u-nueva", productId: "", serial: "350000000000002", condition: "nuevo", status: "en_bodega", receptionId: "r-excel", receivedAt: ahora, createdBy: "" });
+    siguiente.orders.push({ id: "o-excel", code: "PED-00002", customerId: "", status: "preparado", orderDate: ahora, createdBy: "", createdAt: ahora, updatedAt: ahora });
+    siguiente.orderItems.push({ id: "oi-excel", orderId: "o-excel", productId: "", condition: "nuevo", quantity: 1 });
+    siguiente.orderItemUnits.push({ id: "a-excel", orderItemId: "oi-excel", unitId: "u-nueva", createdAt: ahora });
+    siguiente.movements.push({ id: "m-excel", productId: "", unitId: "u-nueva", type: "entrada", referenceType: "recepcion", referenceId: "r-excel", quantity: 1, createdAt: ahora, createdBy: "" });
+    mocks.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+    await pushDb(previo, siguiente);
+    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    const pasos = mocks.rpc.mock.calls[0][1].p_cambios.pasos as ReturnType<typeof calcularPasos>;
+    const index = (table: string) => pasos.findIndex(paso => paso.tabla === table);
+    expect(index("bodega_receptions")).toBeGreaterThanOrEqual(0);
+    expect(index("bodega_receptions")).toBeLessThan(index("bodega_units"));
+    expect(index("bodega_units")).toBeLessThan(index("bodega_order_item_units"));
+    expect(index("bodega_orders")).toBeLessThan(index("bodega_order_items"));
+    expect(index("bodega_order_items")).toBeLessThan(index("bodega_order_item_units"));
+    expect(index("bodega_units")).toBeLessThan(index("bodega_movements"));
+    expect(mocks.registro).toEqual([]);
+  });
+});

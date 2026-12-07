@@ -824,6 +824,26 @@ export const calcularPasos = (previo: Db, siguiente: Db): Paso[] => {
     }
   }
 
+  // Una recepción y un pedido Excel pueden confirmarse en la misma transacción.
+  // El trigger de asignación exige que la unidad exista físicamente en la tabla
+  // antes de insertar su vínculo al pedido. Mantener el orden habitual en los
+  // demás flujos (en particular despacho y garantías).
+  const pasoUnidades = pasos.find(p => p.op === "upsert" && p.tabla === "bodega_units");
+  const pasoAsignaciones = pasos.find(p => p.op === "upsert" && p.tabla === "bodega_order_item_units");
+  if (pasoUnidades?.op === "upsert" && pasoAsignaciones?.op === "upsert") {
+    const altasUnidades = new Set(pasoUnidades.nuevos ?? []);
+    const requiereRecepcionPrevia = pasoAsignaciones.filas.some(fila =>
+      typeof fila.unit_id === "string" && altasUnidades.has(fila.unit_id),
+    );
+    if (requiereRecepcionPrevia) {
+      // Recepción -> unidad -> asignación. Pedido y líneas ya están creados.
+      const dependencias = pasos.filter(p => p.op === "upsert" &&
+        ["bodega_receptions", "bodega_reception_items", "bodega_units"].includes(p.tabla));
+      for (const dependencia of dependencias) pasos.splice(pasos.indexOf(dependencia), 1);
+      pasos.splice(pasos.indexOf(pasoAsignaciones), 0, ...dependencias);
+    }
+  }
+
   pasos.push(...bajas.reverse());
 
   if (JSON.stringify(previo.settings) !== JSON.stringify(siguiente.settings)) {
