@@ -86,7 +86,8 @@ describe("Recepciones premium · datos y acciones preservadas", () => {
     const counters = summary.querySelectorAll(".nx-reception-stat__number");
     expect([...counters].map((item) => item.textContent)).toEqual(["3", "2", "1", "3"]);
     expect(container.querySelectorAll(".nx-reception-stat")).toHaveLength(4);
-    expect(container.querySelector(".nx-reception-compact")).toBeTruthy();
+    expect(container.querySelector(".nx-reception-compact.nx-reception-emerald")).toBeTruthy();
+    expect(container.querySelector(".nx-rec-desktop-product")).toBeTruthy();
     expect(screen.queryByText("Centro de mercancía")).toBeNull();
     expect(screen.getAllByRole("button", { name: /^Exportar$/i })).toHaveLength(1);
     expect(screen.getByRole("link", { name: /Nueva recepción/ }).getAttribute("href")).toBe("/recepcion/nueva");
@@ -126,6 +127,9 @@ describe("Recepciones premium · datos y acciones preservadas", () => {
     expect(css).toContain(".nx-reception-table");
     expect(css).toContain(".dark .nx-reception-premium");
     expect(css).toContain("@media (max-width: 560px)");
+    expect(css).toContain("nx-reception-emerald");
+    expect(css).toContain("html.dark .nx-reception-premium.nx-reception-compact.nx-reception-emerald");
+    expect(css).toContain(".nx-rec-mobile-head");
     expect(css).not.toMatch(/\.nx-app-sidebar|\.nx-sidebar-nav|\.nx-sidebar-/);
   });
 });

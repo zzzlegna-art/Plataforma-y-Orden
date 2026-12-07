@@ -20,6 +20,7 @@ import { toast } from "sonner";
 
 import { DataTable } from "@/components/shared/data-table";
 import { ProductThumbnail } from "@/components/shared/product-thumbnail";
+import { inventoryProductPhoto } from "@/lib/product-color-photos";
 import { PrintLabelsDialog } from "@/components/shared/print-labels-dialog";
 import { SearchField } from "@/components/shared/search-field";
 import { ConditionBadge, Badge } from "@/components/shared/status-badge";
@@ -361,45 +362,37 @@ const Recepciones = () => {
     return rest.length > 0 ? `${base} · ${t("receptions.moreProducts", { count: rest.length })}` : base;
   };
 
+  const productPhotos = (row: ReceptionRow) => row.products.slice(0, 3).map((item) => {
+    const product = db.products.find((candidate) => candidate.id === item.productId);
+    const src = inventoryProductPhoto(product?.imageUrl, product?.colorVariants);
+    return src ? <ProductThumbnail key={item.productId} src={src} alt={product?.name ?? item.name} size="xs" /> : null;
+  });
+
   const renderCard = (row: ReceptionRow) => (
-    <div className="nx-reception-table__mobile space-y-2">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-2">
-          <Checkbox
-            aria-label={t("export.selectForExport")}
-            checked={seleccionados.has(row.reception.id)}
-            onCheckedChange={() => alternarSeleccion(row.reception.id)}
-            className="mt-1 shrink-0"
-          />
-            <div className="min-w-0">
-              <p className="nx-reception-table__code font-tabular truncate">{row.reception.code}</p>
-              <div className="mt-1 flex min-w-0 items-center gap-2">
-                {row.products.slice(0, 3).map((item) => {
-                  const product = db.products.find((candidate) => candidate.id === item.productId);
-                  return product?.imageUrl ? (
-                    <ProductThumbnail key={item.productId} src={product.imageUrl} alt={product.name} size="xs" />
-                  ) : null;
-                })}
-                <p className="nx-reception-table__product break-words">{productSummary(row) || "—"}</p>
-              </div>
-              <p className="truncate text-xs text-muted-foreground">
-                {supplierName(row.reception.supplierId) ? `${supplierName(row.reception.supplierId)} · ` : ""}
-                {row.reception.reference ? `${row.reception.reference} · ` : ""}
-                {formatDate(row.reception.receivedAt)}
-              </p>
-            </div>
-          </div>
-        {row.reception.status === "confirmada" ? (
-          <Badge tone="success" label={t("receptionStatus.confirmada")} />
-        ) : (
-          <Badge tone="info" label={t("receptionStatus.captura")} />
-        )}
+    <div className="nx-reception-table__mobile">
+      <div className="nx-rec-mobile-head">
+        <Checkbox aria-label={t("export.selectForExport")} checked={seleccionados.has(row.reception.id)}
+          onCheckedChange={() => alternarSeleccion(row.reception.id)} className="shrink-0" />
+        <p className="nx-reception-table__code font-tabular">{row.reception.code}</p>
+        <Badge tone={row.reception.status === "confirmada" ? "success" : "warning"}
+          label={t(`receptionStatus.${row.reception.status}`)} />
       </div>
-      <div className="flex items-center justify-between">
+      <div className="nx-rec-mobile-product">
+        <div className="nx-rec-photos">{productPhotos(row)}</div>
+        <div className="min-w-0">
+          <p className="nx-reception-table__product break-words">{productSummary(row) || "—"}</p>
+          <p className="text-xs text-muted-foreground break-words">
+            {supplierName(row.reception.supplierId) ? `${supplierName(row.reception.supplierId)} · ` : ""}
+            {row.reception.reference ? `${row.reception.reference} · ` : ""}
+            {formatDate(row.reception.receivedAt)}
+          </p>
+        </div>
+      </div>
+      <div className="nx-rec-mobile-footer">
         <span className="text-xs text-muted-foreground">
           {t("receptions.unitCount", { count: row.reception.status === "confirmada" ? row.units.length : row.serials.length })}
         </span>
-        <div className="flex flex-wrap gap-1">
+        <div className="nx-rec-mobile-actions">
           <ReceptionSupplierDialog
             reception={db.receptions.find((item) => item.id === row.reception.id) ?? row.reception}
             suppliers={suppliers}
@@ -407,14 +400,10 @@ const Recepciones = () => {
           />
           {row.reception.status === "captura" ? (
             <Button size="sm" variant="outline" asChild>
-              <Link to={`/recepcion/nueva/${row.reception.id}`}>
-                {t("receptions.continue")}
-              </Link>
+              <Link to={`/recepcion/nueva/${row.reception.id}`}>{t("receptions.continue")}</Link>
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" onClick={() => setSelected(row)}>
-              <Eye /> {t("common.view")}
-            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected(row)}><Eye /> {t("common.view")}</Button>
           )}
         </div>
       </div>
@@ -422,7 +411,7 @@ const Recepciones = () => {
   );
 
   return (
-    <div className="space-y-4 stagger nx-operations nx-operations-recepcion nx-reception-premium nx-reception-compact">
+    <div className="space-y-4 stagger nx-operations nx-operations-recepcion nx-reception-premium nx-reception-compact nx-reception-emerald">
       <header className="nx-reception-hero">
         <div className="nx-reception-compact-heading">
           <span className="nx-reception-heading-icon"><Boxes aria-hidden="true" /></span>
@@ -595,12 +584,12 @@ const Recepciones = () => {
             cell: (row) => (
               <div>
                 <p className="nx-reception-table__code font-tabular">{row.reception.code}</p>
-                <p
+                <div className="nx-rec-desktop-product"><div className="nx-rec-photos">{productPhotos(row)}</div><p
                   className="nx-reception-table__product max-w-[20rem] truncate"
                   title={row.products.map((p) => `${p.name} × ${p.count}`).join("\n")}
                 >
                   {productSummary(row) || "—"}
-                </p>
+                </p></div>
                 {supplierName(row.reception.supplierId) ? (
                   <span className="nx-reception-table__supplier max-w-[20rem] truncate"><Building2 className="h-3 w-3 shrink-0" aria-hidden="true" /> Proveedor: {supplierName(row.reception.supplierId)}</span>
                 ) : null}
@@ -630,7 +619,7 @@ const Recepciones = () => {
               row.reception.status === "confirmada" ? (
                 <Badge tone="success" label={t("receptionStatus.confirmada")} />
               ) : (
-                <Badge tone="info" label={t("receptionStatus.captura")} />
+                <Badge tone="warning" label={t("receptionStatus.captura")} />
               ),
           },
           {
@@ -665,7 +654,7 @@ const Recepciones = () => {
       />
 
       <Sheet open={Boolean(selected)} onOpenChange={(open) => !open && cerrarPanel()}>
-        <SheetContent side="right" className="nx-reception-compact-detail w-full overflow-y-auto p-0 sm:max-w-xl">
+        <SheetContent side="right" className="nx-emerald-dialog nx-reception-compact-detail w-full overflow-y-auto p-0 sm:max-w-xl">
           <SheetHeader className="sticky top-0 z-10 border-b bg-background px-6 py-5 text-left">
             <SheetTitle className="font-tabular text-lg">{selected?.reception.code}</SheetTitle>
             <SheetDescription>
@@ -788,7 +777,7 @@ const Recepciones = () => {
       />
 
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="nx-emerald-dialog sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("export.button")}</DialogTitle>
             <DialogDescription>{t("export.choose")}</DialogDescription>

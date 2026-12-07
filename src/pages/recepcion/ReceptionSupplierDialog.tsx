@@ -51,7 +51,7 @@ export const ReceptionSupplierDialog = ({
   return (
     <Dialog open={open} onOpenChange={(value) => { if (!saving) setOpen(value); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="nx-emerald-dialog sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Proveedor de {reception.code}</DialogTitle>
           <DialogDescription>
