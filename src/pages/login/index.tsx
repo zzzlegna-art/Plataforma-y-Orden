@@ -86,10 +86,12 @@ const Login = () => {
         <path d="M0 808C128 763 235 817 326 900H0Z" fill="url(#nx-login-wave-bottom)" stroke="var(--nx-wave-edge)" strokeWidth="1.5"/>
       </svg>
       <header className="nx-login-toolbar">
-        <BrandLogo variant="horizontal" className="nx-login-logo nx-login-mobile-brand" />
-        <span className="nx-login-wordmark">
-          <img src="/branding/nexora-wordmark-light.png" alt="Nexora" width="415" height="92" className="dark:hidden" draggable={false}/>
-          <img src="/branding/nexora-wordmark-dark.png" alt="Nexora" width="415" height="92" className="hidden dark:block" draggable={false}/>
+        <div className="nx-login-mobile-brand">
+          <BrandLogo variant="horizontal" className="nx-login-logo" />
+        </div>
+        <span className="nx-login-wordmark" role="img" aria-label="Nexora">
+          <img src="/branding/nexora-wordmark-light.png" alt="" width="415" height="92" className="nx-login-wordmark-light" draggable={false}/>
+          <img src="/branding/nexora-wordmark-dark.png" alt="" width="415" height="92" className="nx-login-wordmark-dark" draggable={false}/>
         </span>
         <ThemeToggle />
       </header>

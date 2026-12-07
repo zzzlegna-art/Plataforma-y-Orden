@@ -112,6 +112,13 @@ describe("Login · referencia visual de escritorio",()=>{
     expect(screen.queryByText("Todo en orden.")).toBeNull();
     expect(document.querySelector('.nx-login-wordmark img')?.getAttribute("src")).toBe("/branding/nexora-wordmark-light.png");
     expect(document.querySelector('.nx-login-core-logo img')?.getAttribute("src")).toBe("/branding/nexora-symbol.png");
+    expect(document.querySelectorAll(".nx-login-toolbar > .nx-login-wordmark")).toHaveLength(1);
+    expect(document.querySelector(".nx-login-toolbar > .nx-login-mobile-brand .nx-login-logo")).toBeTruthy();
+    const css=readFileSync("src/pages/login/login-premium.css","utf8");
+    expect(css).toContain(".nx-login-toolbar > .nx-login-mobile-brand {display:none !important;}");
+    expect(css).toContain(".dark .nx-login-wordmark > .nx-login-wordmark-light {display:none;}");
+    expect(css).toContain("max-width:448px;justify-self:center");
+    expect(css).toContain(".nx-login-access-inner {max-width:360px;}");
   });
   it("permite mostrar y ocultar contraseña sin enviar el formulario",async()=>{
     const login=vi.fn().mockResolvedValue({ok:false});
