@@ -16,9 +16,9 @@ import { cn } from "@/lib/utils";
 import "./login-premium.css";
 
 const FEATURES = [
-  { icon: ScanBarcode, key: "auth.featureReceptions" },
-  { icon: Boxes, key: "auth.featureInventory" },
-  { icon: ShieldCheck, key: "auth.featureWarranties" },
+  { icon: ScanBarcode, key: "recepcion", title: "Recepción", description: "Ingreso por serial o IMEI" },
+  { icon: Boxes, key: "inventario", title: "Inventario", description: "Trazabilidad de cada unidad" },
+  { icon: ShieldCheck, key: "garantias", title: "Garantías", description: "Seguimiento y devoluciones" },
 ];
 
 /** Inicio de sesión. Las cuentas las crea el administrador. */
@@ -77,17 +77,24 @@ const Login = () => {
             <h2 className="nx-login-headline">{t("auth.heroTitle")}</h2>
             <p className="nx-login-story-description">{t("auth.heroSubtitle")}</p>
           </div>
-          <ul className="nx-login-feature-list">
-            {FEATURES.map(feature => (
-              <li key={feature.key} className="nx-login-feature">
-                <feature.icon aria-hidden="true" />
-                <span>{t(feature.key)}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="nx-login-story-end">
-            <span className="nx-login-story-line" aria-hidden="true" />
-            <span>Inventario · Pedidos · Garantías</span>
+          <div className="nx-login-workflow">
+            <div className="nx-login-workflow-heading">
+              <span>Flujo de operación</span>
+              <span className="nx-login-workflow-index" aria-hidden="true">01 — 03</span>
+            </div>
+            <ol className="nx-login-feature-list">
+              {FEATURES.map((feature,index) => (
+                <li key={feature.key} className="nx-login-feature">
+                  <span className="nx-login-feature-icon"><feature.icon aria-hidden="true" /></span>
+                  <span className="nx-login-feature-copy">
+                    <strong>{feature.title}</strong>
+                    <small>{feature.description}</small>
+                  </span>
+                  <span className="nx-login-feature-number" aria-hidden="true">0{index+1}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="nx-login-workflow-end"><span className="nx-login-story-line" aria-hidden="true" /> Una sola plataforma. Toda tu operación.</div>
           </div>
         </section>
 
