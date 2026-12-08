@@ -48,3 +48,16 @@ describe("Inventario Emerald · listado y detalle", () => {
     expect(styles).toContain("html.dark .nx-inventory-emerald");
   });
 });
+
+describe("Editor de producto Emerald", () => {
+  it("hereda la paleta en el diálogo y en los selectores portaled", () => {
+    const source=readFileSync("src/pages/inventario/ProductFormDialog.tsx","utf8");
+    expect(source).toContain("nx-product-editor nx-emerald-dialog nx-editor-emerald");
+    expect(source.match(/className="nx-emerald-dialog nx-editor-select-menu"/g)).toHaveLength(2);
+    expect(editor).toContain("--ed-green:#176b40");
+    expect(editor).toContain("--ed-green:#79d99a");
+    expect(editor).toContain("linear-gradient(115deg,#258044,#115e3a)");
+    expect(source.match(/onClick=\{\(\) => void save\(\)\}/g)).toHaveLength(1);
+    expect(source).toContain("!hasVariantCover");
+  });
+});

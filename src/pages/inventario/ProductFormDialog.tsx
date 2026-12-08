@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Camera, ChevronDown, ImagePlus, Palette, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Camera, ChevronDown, ImagePlus, PackagePlus, Palette, Plus, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -421,10 +421,15 @@ export const ProductFormDialog = ({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) setOpen(next); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="nx-product-editor !max-w-none">
+      <DialogContent className="nx-product-editor nx-emerald-dialog nx-editor-emerald !max-w-none">
         <DialogHeader className="nx-editor-header">
-          <DialogTitle>{product ? t("product.editTitle") : t("product.createTitle")}</DialogTitle>
-          <DialogDescription>{t("product.formDescription")}</DialogDescription>
+          <div className="nx-editor-title-row">
+            <span className="nx-editor-title-icon" aria-hidden="true"><PackagePlus /></span>
+            <div className="min-w-0">
+              <DialogTitle>{product ? t("product.editTitle") : t("product.createTitle")}</DialogTitle>
+              <DialogDescription>{t("product.formDescription")}</DialogDescription>
+            </div>
+          </div>
           {draftRestored ? (
             <p role="status" className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
               {t("product.draftRestored")}
@@ -442,7 +447,7 @@ export const ProductFormDialog = ({
               </div>
             </div>
             <div className="nx-editor-fields">
-          <div className="space-y-2">
+          <div className="nx-editor-field-sku space-y-2">
             <Label htmlFor="sku">{t("product.sku")}</Label>
             <Input
               id="sku"
@@ -470,7 +475,7 @@ export const ProductFormDialog = ({
               </button>
             </div>
           </div>
-          <div className="space-y-2">
+          <div className="nx-editor-field-name space-y-2">
             <Label htmlFor="name">{t("product.name")}</Label>
             <Input
               id="name"
@@ -486,9 +491,10 @@ export const ProductFormDialog = ({
               }}
             />
           </div>
-          <div className="space-y-2">
+          <div className="nx-editor-field-type space-y-2">
             <Label>{t("product.type")}</Label>
             <OptionSelect
+              className="nx-emerald-dialog nx-editor-select-menu"
               value={form.categoria}
               onChange={(value) => setForm((current) => ({
                 ...current,
@@ -506,9 +512,10 @@ export const ProductFormDialog = ({
             />
             <p className="text-xs text-muted-foreground">{t("product.typeHint")}</p>
           </div>
-          <div className="space-y-2">
+          <div className="nx-editor-field-brand space-y-2">
             <Label>{t("product.brand")}</Label>
             <OptionSelect
+              className="nx-emerald-dialog nx-editor-select-menu"
               value={form.brandId}
               onChange={(value) => setForm((current) => ({
                 ...current,
@@ -521,7 +528,7 @@ export const ProductFormDialog = ({
               options={db.brands.map((brand) => ({ value: brand.id, label: brand.name }))}
             />
           </div>
-          <div className="space-y-2">
+          <div className="nx-editor-field-minimum space-y-2">
             <Label htmlFor="minStock">{t("product.minStock")}</Label>
             <FormattedNumberInput
               id="minStock"
@@ -530,7 +537,7 @@ export const ProductFormDialog = ({
               onValueChange={(minStock) => setForm((current) => ({ ...current, minStock }))}
             />
           </div>
-          <div className="flex items-center justify-between rounded-md border px-3 py-2">
+          <div className="nx-editor-active flex items-center justify-between rounded-md border px-3 py-2">
             <Label htmlFor="isActive" className="text-sm">
               {t("common.active")}
             </Label>
@@ -635,15 +642,15 @@ export const ProductFormDialog = ({
               </div>
             </div>
           <div className="space-y-2 rounded-xl border border-border/70 p-3 sm:col-span-2">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="nx-editor-photo-row flex flex-col gap-3 sm:flex-row sm:items-start">
               {imagePreview ? (
                 <img
                   src={imagePreview}
                   alt={t("product.imagePreviewAlt")}
-                  className="h-24 w-24 shrink-0 rounded-xl border object-cover"
+                  className="nx-editor-photo h-24 w-24 shrink-0 rounded-xl border object-contain"
                 />
               ) : (
-                <div className="grid h-24 w-24 shrink-0 place-items-center rounded-xl border border-dashed bg-muted/40 text-muted-foreground">
+                <div className="nx-editor-photo-placeholder grid h-24 w-24 shrink-0 place-items-center rounded-xl border border-dashed bg-muted/40 text-muted-foreground">
                   <ImagePlus className="h-8 w-8" strokeWidth={1.6} />
                 </div>
               )}
@@ -832,7 +839,7 @@ export const ProductFormDialog = ({
           <Button variant="outline" type="button" disabled={saving} onClick={() => setOpen(false)}>
             {t("common.cancel")}
           </Button>
-          <Button type="button" loading={saving} onClick={() => void save()}>
+          <Button type="button" className="nx-editor-save" loading={saving} onClick={() => void save()}>
             {t("common.save")}
           </Button>
         </DialogFooter>
