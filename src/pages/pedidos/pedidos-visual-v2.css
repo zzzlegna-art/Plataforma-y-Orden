@@ -755,3 +755,89 @@
  .nx-operations-pedidos.nx-pedidos-compact .nx-pedidos-table > .divide-y > div {padding:.75rem;}
  .nx-orders-mobile-row {min-width:0;}
 }
+
+/* Pedidos Emerald — palette shared with Inventory and Reception. Only the list
+   and its export dialog are changed; filters, navigation and order data are not. */
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald,.nx-orders-export-emerald {
+ --ord-surface:#fff;--ord-canvas:#f5f7f6;--ord-edge:#dce5df;--ord-ink:#14251d;--ord-muted:#53675b;--ord-green:#176b40;--ord-soft:#edf5ef;
+ --ped-ink:var(--ord-ink);--ped-border:var(--ord-edge);--ped-surface:var(--ord-surface);--ped-muted:var(--ord-muted);--ped-soft:var(--ord-soft);--ped-cyan:var(--ord-green);
+}
+html.dark .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald,html.dark .nx-orders-export-emerald {
+ --ord-surface:#10281f;--ord-canvas:#0a1913;--ord-edge:#284638;--ord-ink:#edf6ef;--ord-muted:#a9bfb1;--ord-green:#79d99a;--ord-soft:#19382a;
+}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald {gap:14px;min-width:0;color:var(--ord-ink);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading {gap:12px;padding:4px 0 8px;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading-icon {background:var(--ord-soft);color:var(--ord-green);width:44px;height:44px;border-radius:11px;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading h1 {font-size:clamp(1.5rem,2.6vw,2rem);color:var(--ord-ink);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading p {color:var(--ord-muted);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading-actions :is(a,button) {min-height:42px;border-radius:10px;border:1px solid var(--ord-edge);background:var(--ord-surface);color:var(--ord-ink);box-shadow:none;font-weight:650;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading-actions .nx-orders-quick {background:var(--ord-soft);color:var(--ord-green);border-color:color-mix(in srgb,var(--ord-green) 22%,var(--ord-edge));}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading-actions .nx-orders-create {background:linear-gradient(115deg,#258044,#115e3a);border-color:#17653d;color:white;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading-actions .nx-orders-create:hover {background:linear-gradient(115deg,#20733e,#0c5130);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-overview {gap:0;padding:8px 0 16px;border-color:var(--ord-edge);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric {--stat-tone:var(--ord-green);--stat-icon:var(--ord-soft);--metric-color:var(--ord-green);background:transparent;box-shadow:none;min-height:65px;gap:10px;padding:8px 14px;align-items:center;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric[data-tone="amber"] {--stat-tone:hsl(var(--warning));--stat-icon:hsl(var(--warning)/.12);--metric-color:hsl(var(--warning));}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-icon {display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--stat-icon);color:var(--stat-tone);box-shadow:none;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-icon svg {width:20px;height:20px;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-label {color:var(--ord-muted);font-size:.76rem;letter-spacing:0;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-value {color:var(--ord-ink);font-size:clamp(1.45rem,2.4vw,1.9rem);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric + .nx-pedidos-metric {border-color:var(--ord-edge);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-filters {padding:0 0 10px;border-color:var(--ord-edge);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-filter-titlebar h2 {font-size:1rem;color:var(--ord-ink);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-filter-titlebar span {color:var(--ord-muted);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-filters .nx-orders-search {width:100%;max-width:none;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-filters input {height:44px;background:var(--ord-surface);border-color:var(--ord-edge);border-radius:10px;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs {display:flex;flex-wrap:wrap;overflow:visible;gap:4px;padding:0;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs .nx-pedidos-filter {border:0;border-radius:8px;background:transparent;color:var(--ord-muted);min-height:36px;box-shadow:none;transform:none;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs .nx-pedidos-filter[data-active="true"],.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs .nx-pedidos-filter[data-active="true"]:hover {background:var(--ord-soft);color:var(--ord-green);box-shadow:inset 0 -2px var(--ord-green);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs .nx-pedidos-filter[data-active="false"]:hover {background:var(--ord-soft);color:var(--ord-green);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs .nx-pedidos-filter .nx-pedidos-filter__count {background:transparent;color:inherit;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table {border:1px solid var(--ord-edge);border-radius:13px;background:var(--ord-surface);box-shadow:none;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table :is(thead,thead tr) {background:var(--ord-canvas);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table th {color:var(--ord-muted);letter-spacing:.025em;text-transform:none;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table tbody tr {height:58px;border-color:var(--ord-edge);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table tbody tr:hover {background:var(--ord-soft);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table td {padding:9px 12px;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-order-code {color:var(--ord-ink);font-weight:700;white-space:nowrap;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-avatar {background:var(--ord-soft);color:var(--ord-green);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-units {color:var(--ord-ink);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-view {color:var(--ord-green);border-radius:8px;min-height:36px;font-weight:650;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-view:hover {background:var(--ord-soft);color:var(--ord-green);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-mobile-row {display:grid;gap:8px;min-width:0;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-head {display:flex;align-items:flex-start;justify-content:space-between;gap:6px 9px;flex-wrap:wrap;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-head > div:first-child {flex:1 1 130px;min-width:0;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-head > div:first-child > p:first-child {white-space:normal;overflow-wrap:anywhere;font-weight:750;font-size:.86rem;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-head > span {font-size:.66rem;max-width:100%;white-space:normal;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-footer {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding-top:4px;border-top:1px solid var(--ord-edge);}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-units {font-size:.8rem;font-weight:650;}
+.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-footer .nx-order-view {margin-left:auto;padding-inline:6px;min-height:38px;font-size:.76rem;}
+.nx-premium-export-dialog.nx-orders-export-compact.nx-orders-export-emerald {background:var(--ord-surface);border-color:var(--ord-edge);color:var(--ord-ink);}
+.nx-orders-export-emerald .nx-premium-export-icon {background:var(--ord-soft);color:var(--ord-green);}
+.nx-orders-export-emerald .nx-premium-export-formats button {border-color:var(--ord-edge);color:var(--ord-ink);}
+.nx-orders-export-emerald .nx-premium-export-formats button:hover {background:var(--ord-soft);border-color:var(--ord-green);}
+.nx-orders-export-emerald .nx-premium-export-formats button svg {color:var(--ord-green);}
+@media(max-width:950px) {
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric:nth-child(3) {border-left:0;}
+}
+@media(max-width:767px) {
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-orders-heading-actions > :is(a,button) {min-height:42px;min-width:0;padding:6px;white-space:normal;font-size:.75rem;line-height:1.25;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-overview {grid-template-columns:repeat(2,minmax(0,1fr));row-gap:8px;padding:0 0 12px;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric {min-height:59px;padding:5px 7px;gap:7px;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-icon {width:29px;height:29px;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-icon svg {width:17px;height:17px;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-label {font-size:.7rem;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-value {font-size:1.35rem;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-filters input {font-size:16px;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;overflow:visible;padding:0;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs .nx-pedidos-filter {width:100%;min-width:0;min-height:39px;white-space:normal;line-height:1.2;padding:6px;font-size:.71rem;gap:5px;justify-content:flex-start;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-tabs .nx-pedidos-filter:last-child {grid-column:1/-1;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table:has(> .divide-y) {background:transparent;border:0;overflow:visible;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table > .divide-y {display:grid;gap:8px;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-table > .divide-y > div {padding:11px 12px;border:1px solid var(--ord-edge);border-radius:11px;background:var(--ord-surface);}
+}
+@media(max-width:360px) {
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-order-mobile-footer .nx-order-view {flex:0 1 auto;}
+ .nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald .nx-pedidos-metric-label {font-size:.66rem;}
+}
+@media(prefers-reduced-motion:reduce) {.nx-operations-pedidos.nx-pedidos-compact.nx-pedidos-emerald * {transition:none!important;}}

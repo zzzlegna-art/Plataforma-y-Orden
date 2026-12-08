@@ -2,7 +2,7 @@ import "./pedidos-premium.css";
 import "./pedidos-visual-v2.css";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardList, Download, Eye, FileSpreadsheet, FileText, Plus, Clock3, CircleDot, PackageCheck, Layers3, ScanLine } from "lucide-react";
+import { ClipboardList, Download, Eye, FileSpreadsheet, FileText, Plus, Clock3, CircleDot, PackageCheck, Layers3, ScanLine, ChevronRight } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -200,8 +200,8 @@ const Pedidos = () => {
   };
 
   const renderCard = (view: UnifiedOrderView) => (
-    <div className="nx-orders-mobile-row space-y-2">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <div className="nx-orders-mobile-row">
+      <div className="nx-order-mobile-head">
         <div className="min-w-0">
           <p className="font-tabular truncate font-semibold">{view.order.code}</p>
           <p className="break-words text-sm text-muted-foreground">
@@ -210,25 +210,26 @@ const Pedidos = () => {
         </div>
         <OrderStatusBadge status={view.order.status} />
       </div>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">{formatDate(view.order.orderDate)}</span>
-        <span className="font-tabular">
+      <div className="nx-order-mobile-footer">
+        <span className="text-xs text-muted-foreground">{formatDate(view.order.orderDate)}</span>
+        <span className="nx-order-mobile-units font-tabular">
           {t("order.serializedOf", { assigned: view.assigned, requested: view.requested })}
         </span>
-      </div>
-      <Button size="sm" variant="ghost" className="w-full justify-end" asChild>
+      <Button size="sm" variant="ghost" className="nx-order-view" asChild>
         {/* stopPropagation: la tarjeta ya navega al tocarla (onRowClick); sin esto, este enlace
            agregaba una SEGUNDA entrada al historial hacia la misma página, y "Volver" solo
            deshacía una, dejando al usuario a mitad de camino en vez de volver a la lista. */}
         <Link to={orderPath(view)} onClick={(event) => event.stopPropagation()}>
           {view.order.status === "en_preparacion" ? t("order.serializeTitle") : t("order.viewDetail")}
+          <ChevronRight aria-hidden="true" />
         </Link>
       </Button>
+      </div>
     </div>
   );
 
   return (
-    <div className="space-y-4 stagger nx-operations nx-operations-pedidos nx-pedidos-compact">
+    <div className="space-y-4 stagger nx-operations nx-operations-pedidos nx-pedidos-compact nx-pedidos-emerald">
       <header className="nx-orders-heading">
         <div className="nx-orders-heading-title">
           <span className="nx-orders-heading-icon"><ClipboardList aria-hidden="true" /></span>
@@ -244,14 +245,14 @@ const Pedidos = () => {
               <Download />
               {t("export.button")}
             </Button>
-            <Button variant="outline" asChild className="border-primary/40 bg-primary/10 text-primary hover:bg-primary/15">
+            <Button variant="outline" asChild className="nx-orders-quick">
               <Link to="/pedidos/rapido">
                 <ScanLine />
                 Pedido rápido
               </Link>
             </Button>
             <Button variant="outline" asChild><Link to="/pedidos/rapido?excel=1"><FileSpreadsheet /> Pedido desde Excel</Link></Button>
-            <Button asChild>
+            <Button asChild className="nx-orders-create">
               <Link to="/pedidos/nuevo">
                 <Plus />
                 {t("order.new")}
@@ -262,10 +263,10 @@ const Pedidos = () => {
 
       <section className="nx-pedidos-overview" aria-label="Resumen operativo de pedidos">
         {[
-          { label: "Total de pedidos", value: summary.total, hint: "Registros históricos y actuales", tone: "cyan", icon: Layers3 },
+          { label: "Total de pedidos", value: summary.total, hint: "Registros históricos y actuales", tone: "green", icon: Layers3 },
           { label: "En preparación", value: summary.inProgress, hint: "Pendientes de completar", tone: "green", icon: CircleDot },
           { label: "Pendientes de despacho", value: summary.prepared, hint: "Serializados y reservados", tone: "amber", icon: Clock3 },
-          { label: "Despachados", value: summary.dispatched, hint: "Pedidos finalizados", tone: "blue", icon: PackageCheck },
+          { label: "Despachados", value: summary.dispatched, hint: "Pedidos finalizados", tone: "green", icon: PackageCheck },
         ].map(({ label, value, hint, tone, icon: Icon }) => (
           <article className="nx-pedidos-metric" data-tone={tone} key={label}>
             <div className="nx-pedidos-metric-copy">
@@ -293,7 +294,7 @@ const Pedidos = () => {
           value={search}
           onChange={setSearch}
           placeholder={t("order.searchPlaceholder")}
-          className="sm:max-w-md"
+          className="nx-orders-search w-full"
         />
         <div className="nx-pedidos-tabs flex flex-wrap gap-2" role="group" aria-label="Filtrar pedidos por estado">
           <Button
@@ -390,7 +391,7 @@ const Pedidos = () => {
             header: t("common.actions"),
             align: "right",
             cell: (view) => (
-              <Button size="sm" variant="ghost" asChild>
+              <Button size="sm" variant="ghost" className="nx-order-view" asChild>
                 {/* Ídem: evita la doble navegación con la fila (ver el comentario en renderCard). */}
                 <Link to={orderPath(view)} onClick={(event) => event.stopPropagation()}>
                   <Eye />
@@ -404,7 +405,7 @@ const Pedidos = () => {
       </div>
 
       <Dialog open={exportOpen} onOpenChange={setExportOpen}>
-        <DialogContent className="nx-premium-export-dialog nx-orders-export-compact sm:max-w-lg">
+        <DialogContent className="nx-premium-export-dialog nx-orders-export-compact nx-emerald-dialog nx-orders-export-emerald sm:max-w-lg">
           <DialogHeader className="nx-premium-export-heading">
             <DialogTitle><span className="nx-premium-export-icon"><Download className="h-5 w-5" /></span>{t("export.button")}</DialogTitle>
             <DialogDescription>{t("export.choose")}</DialogDescription>

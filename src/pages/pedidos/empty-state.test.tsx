@@ -99,3 +99,17 @@ describe("Pedidos · estado vacío con acción", () => {
 
 });
 
+
+describe("Pedidos · Emerald", () => {
+  it("conserva accesos y filtros, y aplica la paleta también al diálogo de exportación", async () => {
+    const user = userEvent.setup();
+    const {container} = render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
+    expect(container.querySelector(".nx-pedidos-emerald")).toBeTruthy();
+    expect(screen.getByRole("link", {name:"Pedido rápido"}).getAttribute("href")).toBe("/pedidos/rapido");
+    expect(screen.getByRole("link", {name:"Pedido desde Excel"}).getAttribute("href")).toBe("/pedidos/rapido?excel=1");
+    expect(within(screen.getByRole("group", {name:"Filtrar pedidos por estado"})).getAllByRole("button")).toHaveLength(5);
+    await user.click(screen.getByRole("button", {name:i18n.t("export.button")}));
+    expect(screen.getByRole("dialog").classList.contains("nx-orders-export-emerald")).toBe(true);
+    expect(screen.getByRole("dialog").classList.contains("nx-emerald-dialog")).toBe(true);
+  });
+});
