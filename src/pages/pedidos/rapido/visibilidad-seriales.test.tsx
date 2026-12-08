@@ -8,10 +8,15 @@ import { I18nextProvider, initReactI18next } from "react-i18next";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/backend", () => ({}));
+vi.mock("@/lib/backend", () => ({ pullSerialSnapshot: vi.fn().mockResolvedValue(null) }));
+vi.mock("@/lib/nexora-archived-imei-trace", () => ({ getArchivedImeiTrace: vi.fn().mockResolvedValue(null) }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: vi.fn().mockResolvedValue({data:true,error:null}) } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { emptyDb } from "@/lib/db";
+import { luhnValido } from "@/lib/imei";
+import * as XLSX from "xlsx-js-style";
+import { pullSerialSnapshot } from "@/lib/backend";
 import type { Db, Unit } from "@/lib/types";
 import { AppContext, type AppValue } from "@/store/contexts";
 import PedidoRapido from "./index";
@@ -38,7 +43,7 @@ const initialDb = (withColors = false): Db => {
   return db;
 };
 
-const Almacen = ({ withColors = false }: { withColors?: boolean }) => {
+const Almacen = ({ withColors = false, excel = false }: { withColors?: boolean; excel?: boolean }) => {
   const [db] = useState(() => initialDb(withColors));
   const store = useMemo<AppValue>(() => ({
     db, ready: true, role: "admin", user: {
@@ -48,7 +53,7 @@ const Almacen = ({ withColors = false }: { withColors?: boolean }) => {
   }), [db]);
   return (
     <AppContext.Provider value={store}>
-      <MemoryRouter initialEntries={["/pedidos/rapido"]}>
+      <MemoryRouter initialEntries={[excel ? "/pedidos/rapido?excel=1" : "/pedidos/rapido"]}>
         <PedidoRapido />
       </MemoryRouter>
     </AppContext.Provider>
@@ -205,5 +210,38 @@ describe("Pedido rápido · autoguardado", () => {
     expect(writeQuickOrderDraft(key, draft, blocked)).toBe(false);
     expect(clearConfirmedQuickOrderDraft(key, draft, blocked)).toBe(false);
     expect(blocked.removeItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pedido desde Excel · recepción automática", () => {
+  it("valida un IMEI ausente como listo para recibir sin cambiar de modo y exige confirmación física", async () => {
+    const user = userEvent.setup();
+    render(<I18nextProvider i18n={i18n}><Almacen excel /></I18nextProvider>);
+    expect(screen.getByLabelText("Recepción automática activada")).toBeTruthy();
+    expect(screen.queryByRole("button", {name:/Tradicional/})).toBeNull();
+    await user.click(screen.getByRole("combobox"));
+    await user.click(await screen.findByRole("option", {name:"Iphone America"}));
+    const missing=Array.from({length:10},(_,digit)=>"35600000000001"+digit).find(luhnValido)!;
+    const workbook=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([
+      ["Referencia","IMEI","Condición"],["IP13-128",missing,"Seminuevo"],["IP13-128",seriales[0],"Seminuevo"]
+    ]),"Pedido");
+    const bytes=XLSX.write(workbook,{bookType:"xlsx",type:"array"}) as ArrayBuffer;
+    const file=new File([bytes],"pedido-prueba.xlsx",{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    Object.defineProperty(file,"arrayBuffer",{value:async()=>bytes});
+    await user.upload(screen.getByLabelText("Archivo Excel"),file);
+    expect(await screen.findByText("Listo para recibir")).toBeTruthy();
+    expect(screen.getByText("Disponible")).toBeTruthy();
+    expect(pullSerialSnapshot).toHaveBeenCalledWith(missing);
+    expect(screen.queryByText(/IMEI no encontrado en el inventario disponible/)).toBeNull();
+    const confirm=screen.getByRole("button",{name:"Confirmar recepción y pedido"}) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    await user.click(screen.getByRole("checkbox",{name:/Confirmo que los equipos están físicamente/}));
+    expect(confirm.disabled).toBe(false);
+  });
+  it("no limita la comprobación de equipos ausentes a 40",()=>{
+    const source=readFileSync("src/pages/pedidos/rapido/index.tsx","utf8");
+    expect(source).toContain("const batch = missing;");
+    expect(source).not.toContain("missing.slice(0,40)");
   });
 });

@@ -65,7 +65,6 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const [excelError, setExcelError] = useState("");
   const [excelReading, setExcelReading] = useState(false);
   const [excelFilter, setExcelFilter] = useState<"all" | "errors" | "valid" | "new">("all");
-  const [intelligent, setIntelligent] = useState(false);
   const [physicalConfirmed, setPhysicalConfirmed] = useState(false);
   const [missingChecks, setMissingChecks] = useState<Record<string, string>>({});
   const [receptionAllowed, setReceptionAllowed] = useState(false);
@@ -146,31 +145,36 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     return null;
   };
 
-  const refreshExcelStock = async (rows: OrderExcelRow[], smart = intelligent) => {
+  const refreshExcelStock = async (rows: OrderExcelRow[]) => {
     setExcelProgress("Actualizando inventario…");
     setMissingChecks({});
     setReceptionAllowed(false);
     setPhysicalConfirmed(false);
     if (refrescar) await refrescar();
-    if (smart) {
-      const { supabase } = await import("@/integrations/supabase/client");
-      const { data, error } = await supabase.rpc("nexora_supplier_reception_access");
-      if (error || data !== true) { setReceptionAllowed(false); return; }
-      setReceptionAllowed(true);
-    }
     const missing = rows.filter(row => {
       const preview = previewQuickOrderUnit(latestDbRef.current, row.serial);
       return !preview || preview.unit.status !== "en_bodega";
     });
+    // Every unresolved row is checked, regardless of its position in the file.
+    // Users without reception permission can still import available stock.
+    let canReceive = false;
+    if (missing.length) {
+      try {
+        const { supabase } = await import("@/integrations/supabase/client");
+        const { data, error } = await supabase.rpc("nexora_supplier_reception_access");
+        canReceive = !error && data === true;
+      } catch { /* fail closed for new receipts, not for existing stock */ }
+    }
+    setReceptionAllowed(canReceive);
     const checks: Record<string,string> = {};
-    const batch = smart ? missing : missing.slice(0,40);
+    const batch = missing;
     for (let i=0;i<batch.length;i+=6) {
       setExcelProgress("Verificando IMEI " + Math.min(i+6,batch.length) + " de " + batch.length);
       await Promise.all(batch.slice(i,i+6).map(async row => {
         try {
           const actual=await pullSerialSnapshot(row.serial);
           if(actual) { checks[row.serial]="El IMEI existe; verifica su ubicación y estado."; return; }
-          if(!smart) return;
+          if(!canReceive) { checks[row.serial]="La recepción requiere autorización de sede principal."; return; }
           const historical=await getArchivedImeiTrace(row.serial);
           checks[row.serial]=historical ? "El IMEI tiene historial archivado. No se puede recibir automáticamente." : "ok";
         } catch { checks[row.serial]="No se pudo verificar el IMEI en el servidor."; }
@@ -182,18 +186,13 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     }
     setMissingChecks(checks);
   };
-  const retryExcelStock = async (smart = intelligent) => {
+  const retryExcelStock = async () => {
     if (excelReadRef.current || confirmingRef.current) return;
     excelReadRef.current = true;
     setExcelReading(true);
-    try { await refreshExcelStock(excelRows, smart); setExcelError(""); }
+    try { await refreshExcelStock(excelRows); setExcelError(""); }
     catch { setExcelError("No se pudo actualizar el inventario. Intenta nuevamente."); }
     finally { excelReadRef.current = false; setExcelReading(false); setExcelProgress(""); }
-  };
-  const changeExcelMode = (smart:boolean) => {
-    if(excelReadRef.current || confirmingRef.current) return;
-    setIntelligent(smart);setPhysicalConfirmed(false);setMissingChecks({});setReceptionAllowed(false);
-    if(excelRows.length) void retryExcelStock(smart);
   };
   const readExcel = async (file: File) => {
     if (confirmingRef.current || excelReadRef.current) return;
@@ -229,12 +228,13 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     const source=latestDbRef.current;
     const preview = previewQuickOrderUnit(source, row.serial);
     const problem = customer ? validateAvailable(row.serial) : "Selecciona el cliente del pedido.";
-    if(!preview && intelligent) {
+    if(!preview) {
       const condition=row.condition || conditionFromReference(row.reference);
       const candidates=source.products.filter(product=>product.isActive && product.categoria==="celular" && !esProductoRepuesto(source,product) && row.reference.trim() && matchesOrderReference(row.reference,product.name,product.sku,condition||"nuevo"));
       const newProduct=candidates.length===1?candidates[0]:undefined;
       const fail=(error:string):Evaluation=>({row,preview,error,newProduct});
       if(!customer) return fail("Selecciona el cliente del pedido.");
+      if(excelReading) return fail("Verificando inventario e historial…");
       if(!receptionAllowed) return fail("La recepción requiere autorización de sede principal.");
       if(missingChecks[row.serial]!=="ok") return fail(missingChecks[row.serial] || "Pendiente de verificar ausencia e historial.");
       try {
@@ -242,7 +242,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
         return {row,preview,error:"",newProduct:item.product,newReady:true,entry:{serial:item.serial,color:item.color}};
       } catch(error) {return fail(error instanceof DomainError ? error.key : "No se pudo validar la recepción.");}
     }
-    if (problem || !preview) return { row, preview, error: problem || "Serial desconocido." };
+    if (problem) return { row, preview, error: problem };
     if (!/^\d{15}$/.test(row.serial) || !matchesOrderReference(row.reference, preview.product.name, preview.product.sku, preview.unit.condition) || (row.condition && row.condition!==preview.unit.condition)) {
       return { row, preview, error: "Referencia o condición distinta. Revisa el modelo físico o corrige la fila." };
     }
@@ -272,7 +272,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     toast.success(entries.length + " seriales añadidos al borrador. Revisa y confirma el pedido.");
   };
   const confirmIntelligentExcel=async()=>{
-    if(confirmingRef.current || excelReadRef.current || serialsRef.current.length || pendingRef.current || batchRef.current || !physicalConfirmed || !intelligent || !receptionAllowed || excelError) return;
+    if(confirmingRef.current || excelReadRef.current || serialsRef.current.length || pendingRef.current || batchRef.current || !physicalConfirmed || !receptionAllowed || excelError) return;
     const evaluation=excelRows.map(evaluateExcelRow);
     if(evaluation.some(item=>item.error || !item.entry)) {toast.error("Revisa todos los equipos antes de confirmar.");return;}
     const newSerials=evaluation.filter(item=>item.newReady).map(item=>item.row.serial);
@@ -542,9 +542,8 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
         </div>
         {(showExcel || excelMode) && <>
           <div className="nx-excel-steps"><span data-active={!excelName}>01 · Preparar archivo</span><span data-active={Boolean(excelName)}>02 · Validar equipos</span><span data-active={serials.length > 0 && !excelName}>03 · Confirmar pedido</span></div>
-          <div className="nx-excel-intake" aria-label="Modo de importación">
-            <button type="button" className="nx-excel-tile text-left" aria-pressed={!intelligent} disabled={excelReading || confirming} onClick={()=>changeExcelMode(false)}><FileSpreadsheet size={22}/><h3>Tradicional {!intelligent && <span className="text-primary text-xs">· Seleccionado</span>}</h3><p>Usa únicamente IMEI existentes y disponibles.</p></button>
-            <button type="button" className="nx-excel-tile text-left" aria-pressed={intelligent} disabled={excelReading || confirming} onClick={()=>changeExcelMode(true)}><Package size={22}/><h3>Inteligente {intelligent && <span className="text-primary text-xs">· Seleccionado</span>}</h3><p>Recibe equipos nuevos y prepara el pedido en una sola operación.</p></button>
+          <div className="nx-excel-file" aria-label="Recepción automática activada">
+            <div className="flex items-center gap-3"><Package size={20} aria-hidden="true"/><div><strong>Recepción automática activada</strong><p className="text-xs text-muted-foreground">Los IMEI nuevos se reciben en bodega y se asignan al pedido al confirmar. Los existentes se usan si están disponibles.</p></div></div>
           </div>
           <div className="nx-excel-intake">
             <div className="nx-excel-tile"><Download size={22}/><h3>Plantilla inteligente</h3><p>Cinco pestañas, desplegables, resumen y colores automáticos. Pega solo valores para conservar las validaciones.</p><Button type="button" variant="outline" onClick={() => { try { downloadOrderExcelTemplate(db.products.filter(product => product.isActive && !esProductoRepuesto(db,product)).map(product => ({name:product.name,sku:product.sku,colors:(product.colorVariants ?? []).map(v => v.color),swatches:(product.colorVariants ?? []).map(v => ({color:v.color,hex:v.swatchHex}))})).sort((a,b) => a.name.localeCompare(b.name,"es"))); } catch { toast.error("No se pudo descargar la plantilla."); } }}><Download size={16}/> Descargar plantilla</Button></div>
@@ -560,7 +559,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
             <div className="nx-excel-table">
               <table><thead><tr><th>Fila / IMEI</th><th>Referencia Excel</th><th>Inventario / recepción</th><th>Condición</th><th>Color</th><th>Validación</th></tr></thead><tbody>
                 {filteredExcel.map(({row,preview,error,newProduct,newReady})=>{
-                  const editingNew=intelligent && !preview;
+                  const editingNew=!preview;
                   const colors=preview?.colors || newProduct?.colorVariants?.map(v=>v.color) || [];
                   return <tr key={row.serial}><td><span className="text-muted-foreground text-xs">{row.row}</span><strong className="block font-mono">{row.serial}</strong></td>
                     <td>{editingNew?<><p className="text-xs text-muted-foreground">{row.reference || "Sin referencia"}</p><OptionSelect value={newProduct?.sku || ""} options={eligibleCatalog.map(p=>({value:p.sku,label:p.name+" · "+p.sku}))} onChange={reference=>updateExcelRow(row.serial,{reference,color:undefined})} placeholder="Referencia oficial" disabled={excelReading || confirming}/></>:row.reference || "Automática"}</td>
