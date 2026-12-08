@@ -122,7 +122,7 @@ const SerialExportMenu = ({ unit, timeline }: {
           <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="nx-emerald-dialog nx-serial-select-menu">
         <DropdownMenuItem onSelect={() => exportarCsv(unit.serial, unit.receivedAt, timeline)}>
           Historial del equipo
         </DropdownMenuItem>
@@ -555,7 +555,7 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
                 </div>
                 {can("inventory.manage") && ["en_bodega","defectuoso"].includes(unit.status) ? (
                   <div className="w-full max-w-[240px]">
-                    <OptionSelect value={unit.color || undefined}
+                    <OptionSelect className="nx-emerald-dialog nx-serial-select-menu" value={unit.color || undefined}
                       placeholder="Asignar color"
                       options={(product?.colorVariants ?? []).map((v) => ({value:v.color,label:v.color}))}
                       onChange={(color) => void runAction((db2, actor) =>
@@ -807,7 +807,7 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
           />
 
           <Dialog open={dialog === "novedad"} onOpenChange={(open) => !open && setDialog(null)}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="nx-emerald-dialog sm:max-w-md">
               <DialogHeader>
                 <DialogTitle>{t("serialHistory.reportIssue")}</DialogTitle>
                 <DialogDescription>{t("serialHistory.reportIssueHint")}</DialogDescription>
@@ -844,7 +844,7 @@ const HistorialSerial = ({ embedded = false }: { embedded?: boolean }) => {
           </Dialog>
 
           <Dialog open={dialog === "corregir"} onOpenChange={(open) => !open && setDialog(null)}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="nx-emerald-dialog sm:max-w-md">
               <DialogHeader>
                 <DialogTitle>{t("serialHistory.correctSerial")}</DialogTitle>
                 <DialogDescription>{t("serialHistory.correctSerialHint")}</DialogDescription>

@@ -18,6 +18,7 @@ import { findUnitBySerial, getActiveOrderByUnit, getUnitRows, type UnitRow } fro
 import { ordenarProductos } from "@/lib/product-order";
 import { UnitDetailSheet } from "./UnitDetailSheet";
 import "./unidades-compact.css";
+import { inventoryProductPhoto, imageForVariant, normalizeColorName } from "@/lib/product-color-photos";
 
 const STATUSES = [
   "en_bodega",
@@ -112,7 +113,7 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
           <ProductThumbnail
-            src={row.product?.imageUrl}
+            src={imageForVariant(inventoryProductPhoto(row.product?.imageUrl, row.product?.colorVariants), row.unit.color ? row.product?.colorVariants?.find(variant => normalizeColorName(variant.color) === normalizeColorName(row.unit.color!)) : undefined)}
             alt={row.product?.name ?? "Referencia"}
             size="md"
             className="rounded-lg border-0 bg-transparent p-0"
@@ -126,10 +127,10 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
             {row.product?.sku ? <p className="text-xs text-muted-foreground">{row.product.sku}</p> : null}
           </div>
         </div>
-        {estadoComercial(row)}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="nx-unit-mobile-meta flex flex-wrap items-center gap-2">
         <ConditionBadge condition={row.unit.condition} />
+        {estadoComercial(row)}
         <span className="text-xs text-muted-foreground">
           {formatDate(row.unit.receivedAt)}{row.unit.location ? ` · ${row.unit.location}` : ""}
         </span>
@@ -138,7 +139,7 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
   );
 
   return (
-    <div className="nx-trace-units space-y-5 stagger">
+    <div className="nx-trace-units nx-units-emerald space-y-5 stagger">
       {!embedded ? <PageHeader title={t("unit.title")} description={t("unit.subtitle")} /> : null}
 
       <section className="nx-units-tools" aria-label="Búsqueda y filtros de seriales">
@@ -167,6 +168,7 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
           <div className="min-w-0">
             <p className="nx-units-label">{t("unit.condition")}</p>
             <OptionSelect
+              className="nx-emerald-dialog nx-serial-select-menu"
               value={condition}
               onChange={setCondition}
               emptyLabel={t("unit.allConditions")}
@@ -179,6 +181,7 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
           <div className="min-w-0">
             <p className="nx-units-label">{t("product.title")}</p>
             <OptionSelect
+              className="nx-emerald-dialog nx-serial-select-menu"
               value={productId}
               onChange={setProductId}
               emptyLabel={t("product.allProducts")}
@@ -255,7 +258,7 @@ const Unidades = ({ embedded = false }: { embedded?: boolean }) => {
             cell: (row) => (
               <div className="flex min-w-0 items-center gap-2">
                 <ProductThumbnail
-                  src={row.product?.imageUrl}
+                  src={imageForVariant(inventoryProductPhoto(row.product?.imageUrl, row.product?.colorVariants), row.unit.color ? row.product?.colorVariants?.find(variant => normalizeColorName(variant.color) === normalizeColorName(row.unit.color!)) : undefined)}
                   alt={row.product?.name ?? "Referencia"}
                   size="md"
                   className="rounded-lg border-0 bg-transparent p-0"

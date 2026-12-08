@@ -72,3 +72,17 @@ describe("Seriales · listado compacto", () => {
     expect(db.units.map(u => u.status)).toEqual(["en_bodega", "vendido", "en_bodega"]);
   });
 });
+
+describe("Seriales Emerald", () => {
+  it("conserva una ficha, los filtros y el historial con estilos propios de ambos temas", () => {
+    const list = readFileSync("src/pages/unidades/index.tsx","utf8");
+    const detail = readFileSync("src/pages/unidades/UnitDetailSheet.tsx","utf8");
+    const styles = readFileSync("src/pages/unidades/serial-emerald.css","utf8");
+    expect(list.match(/<UnitDetailSheet /g)).toHaveLength(1);
+    expect(list.match(/<SerialScanInput /g)).toHaveLength(1);
+    expect(detail).toContain("nx-emerald-dialog nx-unit-emerald-sheet");
+    expect(detail).toContain('aria-label="Historial del serial"');
+    expect(styles).toContain("--ser-accent:#176b40");
+    expect(styles).toContain("--ser-accent:#79d99a");
+  });
+});

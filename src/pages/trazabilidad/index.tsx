@@ -47,7 +47,7 @@ const TrazabilidadSeriales = () => {
   };
 
   return (
-    <div className={`nx-serial-trace-premium nx-trace-lab space-y-5 stagger${activeTab === "historial" ? " nx-trace-history-view" : activeTab === "seriales" ? " nx-trace-units-view" : activeTab === "previos" ? " nx-trace-previos-view" : " nx-trace-release-view"}`}>
+    <div className={`nx-serial-trace-premium nx-trace-lab nx-serial-emerald space-y-5 stagger${activeTab === "historial" ? " nx-trace-history-view" : activeTab === "seriales" ? " nx-trace-units-view" : activeTab === "previos" ? " nx-trace-previos-view" : " nx-trace-release-view"}`}>
         <header className="nx-history-heading">
           <span className="nx-history-heading-icon">{activeTab === "historial" ? <History aria-hidden="true" /> : activeTab === "previos" ? <Archive aria-hidden="true" /> : activeTab === "liberar" ? <Unlock aria-hidden="true" /> : <ScanLine aria-hidden="true" />}</span>
           <div className="min-w-0">

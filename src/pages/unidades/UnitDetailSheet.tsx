@@ -25,9 +25,11 @@ import { liberarUnit, reingresarUnit, updateUnit } from "@/lib/actions/units";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { getUnitTimeline, getUnitOrigen, unitLocation } from "@/lib/selectors";
 import { describeImeiOrderAssociation } from "@/lib/nexora-imei-order-state";
+import { inventoryProductPhoto, imageForVariant, normalizeColorName } from "@/lib/product-color-photos";
+import "./serial-emerald.css";
 
 const InfoRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="flex items-center justify-between gap-3 border-b py-2 last:border-0">
+  <div className="nx-unit-fact flex items-center justify-between gap-3 border-b py-2 last:border-0">
     <span className="text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
     <span className="text-right text-sm">{children}</span>
   </div>
@@ -72,15 +74,15 @@ export const UnitDetailSheet = ({
 
   return (
     <Sheet open={Boolean(unit)} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="nx-trace-unit-sheet w-full overflow-y-auto pr-0 sm:max-w-2xl">
-        <SheetHeader className="pr-6">
+      <SheetContent side="right" className="nx-trace-unit-sheet nx-emerald-dialog nx-unit-emerald-sheet w-full overflow-y-auto pr-0 sm:max-w-2xl">
+        <SheetHeader className="nx-unit-sheet-header">
           <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
             <History className="h-4 w-4" aria-hidden="true" /> Hoja de vida del equipo
           </div>
           <SheetTitle className="font-tabular break-all text-2xl font-bold tracking-tight">{unit?.serial ?? ""}</SheetTitle>
-          <div className="flex min-w-0 items-center gap-4">
+          <div className="nx-unit-sheet-identity flex min-w-0 items-center gap-4">
             <ProductThumbnail
-              src={product?.imageUrl}
+              src={imageForVariant(inventoryProductPhoto(product?.imageUrl, product?.colorVariants), unit?.color ? product?.colorVariants?.find(variant => normalizeColorName(variant.color) === normalizeColorName(unit.color!)) : undefined)}
               alt={product?.name ?? "Referencia"}
               size="2xl"
               className="rounded-xl p-0"
@@ -97,8 +99,8 @@ export const UnitDetailSheet = ({
         </SheetHeader>
 
         {unit ? (
-          <div className="mt-5 space-y-5 pr-6">
-            <div>
+          <div className="nx-unit-sheet-body">
+            <div className="nx-unit-sheet-facts">
               <InfoRow label={t("unit.condition")}>
                 <ConditionBadge condition={unit.condition} />
               </InfoRow>
@@ -137,7 +139,7 @@ export const UnitDetailSheet = ({
               </InfoRow>
             </div>
 
-            <section aria-label="Historial del serial" className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <section aria-label="Historial del serial" className="nx-unit-sheet-timeline overflow-hidden rounded-2xl border bg-card shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-primary/[0.04] px-4 py-4">
                 <div className="flex items-center gap-2">
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -155,7 +157,7 @@ export const UnitDetailSheet = ({
               {timeline.length > 0 ? (
                 <ol className="space-y-0 px-5 py-4" aria-label="Línea de tiempo del IMEI">
                   {timeline.map((item) => (
-                    <li key={item.id} className="relative border-l border-primary/20 pb-5 pl-5 last:border-transparent last:pb-0">
+                    <li key={item.id} data-kind={item.tipo} className="nx-unit-sheet-event relative border-l border-primary/20 pb-5 pl-5 last:border-transparent last:pb-0">
                       <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-background bg-primary ring-2 ring-primary/15" aria-hidden="true" />
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold capitalize text-primary">
@@ -190,7 +192,7 @@ export const UnitDetailSheet = ({
               )}
             </section>
 
-            <div className="space-y-3 rounded-lg border p-4">
+            <div className="nx-unit-sheet-edit space-y-3 rounded-lg border p-4">
               <div className="space-y-2">
                 <Label htmlFor="location">{t("unit.location")}</Label>
                 <Input
@@ -212,7 +214,7 @@ export const UnitDetailSheet = ({
               <Button
                 type="button"
                 variant="outline"
-                className="w-full"
+                className="nx-unit-sheet-save w-full"
                 onClick={() =>
                   void runAction(
                     (db2, actor) =>
@@ -226,7 +228,7 @@ export const UnitDetailSheet = ({
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="nx-unit-sheet-actions flex flex-wrap items-center justify-end gap-2">
               <Button size="sm" variant="ghost" asChild>
                 <Link to={`/seriales?serial=${encodeURIComponent(unit.serial)}`}>
                   <History />
@@ -236,8 +238,8 @@ export const UnitDetailSheet = ({
               {!enPedidoActivo ? <UnitStatusMenu unit={unit} /> : null}
             </div>
 
-            {isAdmin ? (
-              <div className="rounded-lg border p-4">
+            {isAdmin && (unit.status === "liberado" || liberable) ? (
+              <div className="nx-unit-sheet-admin rounded-lg border p-4">
                 <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {t("unit.adminActions")}
                 </p>
