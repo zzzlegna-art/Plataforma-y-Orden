@@ -150,3 +150,18 @@ describe("Login · referencia visual móvil",()=>{
     expect(mobile).toContain("font-size:16px");
   });
 });
+
+describe("Login · acabados Luxe de escritorio",()=>{
+ it("conserva un formulario, pedestal y cuatro módulos sin órbita duplicada",()=>{
+   dibujar(vi.fn().mockResolvedValue({ok:false}));
+   expect(document.querySelector(".nx-login-luxe")).toBeTruthy();
+   expect(document.querySelectorAll(".nx-login-pedestal")).toHaveLength(1);
+   expect(document.querySelectorAll(".nx-login-module-icon")).toHaveLength(4);
+   expect(document.querySelectorAll(".nx-login-form")).toHaveLength(1);
+   expect(document.querySelector(".nx-login-network-orbit")).toBeNull();
+   const styles=readFileSync("src/pages/login/login-premium.css","utf8");
+   expect(styles).toContain("nx-luxe-levitate 4.8s cubic-bezier(.37,0,.63,1) infinite alternate");
+   expect(styles).toContain("translate3d(0,-22px,0)");
+   expect(styles).toContain("prefers-reduced-motion:reduce");
+ });
+});

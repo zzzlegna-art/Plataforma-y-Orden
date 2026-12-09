@@ -73,15 +73,21 @@ const Login = () => {
   };
 
   return (
-    <div className="nx-login-premium nx-login-scroll nx-login-emerald">
+    <div className="nx-login-premium nx-login-scroll nx-login-emerald nx-login-luxe">
       <svg className="nx-login-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
-          <linearGradient id="nx-login-wave" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="var(--nx-wave-deep)"/><stop offset=".72" stopColor="var(--nx-wave-mid)"/><stop offset="1" stopColor="var(--nx-wave-light)"/></linearGradient>
+          <linearGradient id="nx-login-wave" x1="0" y1="0" x2="1" y2=".9"><stop stopColor="var(--nx-wave-deep)"/><stop offset=".52" stopColor="var(--nx-wave-mid)"/><stop offset="1" stopColor="var(--nx-wave-light)"/></linearGradient>
+          <linearGradient id="nx-login-wave-silk" x1="0" y1=".2" x2="1" y2="1"><stop stopColor="var(--nx-wave-mid)" stopOpacity=".85"/><stop offset=".56" stopColor="var(--nx-luxe-glint)" stopOpacity=".54"/><stop offset="1" stopColor="var(--nx-wave-light)" stopOpacity=".06"/></linearGradient>
+          <linearGradient id="nx-login-wave-rim" x1="0" y1=".2" x2="1" y2=".6"><stop stopColor="var(--nx-wave-edge)" stopOpacity=".2"/><stop offset=".48" stopColor="var(--nx-luxe-glint)"/><stop offset="1" stopColor="var(--nx-wave-edge)" stopOpacity=".12"/></linearGradient>
         </defs>
-        <path d="M0 0H580C310 12 185 146 0 198Z" fill="url(#nx-login-wave)" opacity=".24"/>
-        <path d="M0 0H430C243 25 114 129 0 155Z" fill="url(#nx-login-wave)" stroke="var(--nx-wave-edge)" strokeWidth="1.4"/>
-        <path d="M850 900C1190 852 1390 825 1600 730V900Z" fill="url(#nx-login-wave)" opacity=".32"/>
-        <path d="M1080 900C1280 868 1440 840 1600 795V900Z" fill="url(#nx-login-wave)" stroke="var(--nx-wave-edge)" strokeWidth="1.4"/>
+        <path d="M0 0H665C445 28 294 149 0 198Z" fill="url(#nx-login-wave-silk)" opacity=".65"/>
+        <path d="M0 0H535C326 35 169 124 0 164Z" fill="url(#nx-login-wave)"/>
+        <path d="M0 164C169 124 326 35 535 0" stroke="url(#nx-login-wave-rim)" strokeWidth="2" fill="none"/>
+        <path d="M0 119C147 91 226 32 340 0" stroke="url(#nx-login-wave-rim)" strokeWidth="1" fill="none" opacity=".7"/>
+        <path d="M560 900C917 797 1120 930 1600 680V900Z" fill="url(#nx-login-wave-silk)" opacity=".65"/>
+        <path d="M935 900C1195 859 1411 802 1600 753V900Z" fill="url(#nx-login-wave)"/>
+        <path d="M935 900C1195 859 1411 802 1600 753" stroke="url(#nx-login-wave-rim)" strokeWidth="2" fill="none"/>
+        <path d="M1250 900C1370 872 1500 845 1600 820" stroke="url(#nx-login-wave-rim)" strokeWidth="1" fill="none" opacity=".65"/>
       </svg>
       <svg className="nx-login-waves-mobile" viewBox="0 0 400 850" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id="nx-mobile-wave" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="var(--nx-wave-deep)"/><stop offset=".7" stopColor="var(--nx-wave-mid)"/><stop offset="1" stopColor="var(--nx-wave-light)"/></linearGradient></defs>
@@ -107,20 +113,29 @@ const Login = () => {
           </div>
           <div className="nx-login-network" aria-label="Módulos conectados en Nexora">
             <div className="nx-login-network-center">
+              <span className="nx-login-ambient-halo" aria-hidden="true" />
+              <span className="nx-login-floor-glow" aria-hidden="true" />
               <div className="nx-login-network-core"><BrandLogo variant="symbol" className="nx-login-core-logo" alt="Nexora"/></div>
-              <svg className="nx-login-pedestal" viewBox="0 0 240 100" fill="none" aria-hidden="true">
+              <span className="nx-login-levitation-light" aria-hidden="true" />
+              <svg className="nx-login-pedestal" viewBox="0 0 280 100" fill="none" aria-hidden="true">
                 <defs>
-                  <linearGradient id="nx-pedestal-top" x1="0" y1="0" x2=".7" y2="1"><stop stopColor="var(--nx-base-deep)"/><stop offset="1" stopColor="var(--nx-base-top)"/></linearGradient>
-                  <linearGradient id="nx-pedestal-face" x1="0" y1="0" x2="1" y2="0"><stop stopColor="var(--nx-base-deep)"/><stop offset=".5" stopColor="var(--nx-base-top)"/><stop offset="1" stopColor="var(--nx-base-deep)"/></linearGradient>
+                  <linearGradient id="nx-pedestal-metal" x1="0" y1="0" x2="1" y2="0"><stop stopColor="var(--nx-metal-shadow)"/><stop offset=".18" stopColor="var(--nx-metal-light)"/><stop offset=".42" stopColor="var(--nx-metal-mid)"/><stop offset=".67" stopColor="var(--nx-metal-light)"/><stop offset="1" stopColor="var(--nx-metal-shadow)"/></linearGradient>
+                  <linearGradient id="nx-pedestal-face" x1="0" y1="0" x2="1" y2="0"><stop stopColor="var(--nx-base-deep)"/><stop offset=".24" stopColor="var(--nx-base-top)"/><stop offset=".53" stopColor="var(--nx-base-deep)"/><stop offset=".76" stopColor="var(--nx-base-top)"/><stop offset="1" stopColor="var(--nx-base-deep)"/></linearGradient>
+                  <linearGradient id="nx-pedestal-top" x1="0" y1="0" x2=".7" y2="1"><stop stopColor="var(--nx-metal-light)"/><stop offset=".45" stopColor="var(--nx-base-top)"/><stop offset="1" stopColor="var(--nx-base-deep)"/></linearGradient>
+                  <radialGradient id="nx-pedestal-light"><stop stopColor="var(--nx-luxe-glint)"/><stop offset=".38" stopColor="var(--nx-base-edge)" stopOpacity=".7"/><stop offset="1" stopColor="var(--nx-base-top)" stopOpacity="0"/></radialGradient>
                 </defs>
-                <path d="M12 37 109 9Q120 5 131 9L228 37V66Q228 73 218 77L131 97Q120 100 109 97L22 77Q12 73 12 66Z" fill="url(#nx-pedestal-face)" stroke="var(--nx-node-border)"/>
-                <path d="M12 37Q12 33 22 30L109 8Q120 4 131 8L218 30Q228 33 228 37T218 44L131 67Q120 70 109 67L22 44Q12 41 12 37Z" fill="url(#nx-pedestal-top)" stroke="var(--nx-wave-edge)" strokeWidth="1.5"/>
-                <path d="M12 46Q12 50 22 53L109 76Q120 79 131 76L218 53Q228 50 228 46" stroke="var(--nx-base-edge)" strokeWidth="5" strokeLinejoin="round" className="nx-login-pedestal-edge"/>
+                <ellipse cx="140" cy="88" rx="122" ry="10" fill="var(--nx-base-deep)" opacity=".24"/>
+                <path d="M9 60v17c0 13 59 21 131 21s131-8 131-21V60Z" fill="url(#nx-pedestal-metal)" stroke="var(--nx-metal-shadow)" strokeWidth=".7"/>
+                <ellipse cx="140" cy="60" rx="131" ry="24" fill="url(#nx-pedestal-metal)" stroke="var(--nx-luxe-glint)" strokeWidth="1.1"/>
+                <path d="M35 34v24c0 12 47 20 105 20s105-8 105-20V34Z" fill="url(#nx-pedestal-face)" stroke="var(--nx-base-deep)" strokeWidth=".7"/>
+                <path d="M35 58c0 12 47 20 105 20s105-8 105-20" stroke="var(--nx-base-edge)" strokeWidth="2.8" className="nx-login-pedestal-edge"/>
+                <ellipse cx="140" cy="34" rx="105" ry="23" fill="url(#nx-pedestal-top)" stroke="var(--nx-luxe-glint)" strokeWidth="1.1"/>
+                <ellipse cx="140" cy="32" rx="83" ry="15" fill="url(#nx-pedestal-light)" stroke="var(--nx-base-edge)" strokeWidth=".8"/>
               </svg>
             </div>
             {MODULES.map(module=>(
               <div key={module.key} className={`nx-login-module nx-login-module-${module.key}`}>
-                <module.icon aria-hidden="true" />
+                <span className="nx-login-module-icon"><module.icon aria-hidden="true" /></span>
                 <div className="nx-login-module-copy"><strong>{module.title}</strong><span>{module.detail}</span></div>
               </div>
             ))}
