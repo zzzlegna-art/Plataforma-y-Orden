@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import "./platform-guide-emerald.css";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
@@ -78,6 +79,7 @@ export const PlatformGuide = ({ variant = "hero" }: { variant?: "hero" | "sideba
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const [group, setGroup] = useState<GroupKey>("all");
   const gruposFiltrados = useMemo(() => {
@@ -110,48 +112,53 @@ export const PlatformGuide = ({ variant = "hero" }: { variant?: "hero" | "sideba
       </Button>
 
       <Dialog open={open} onOpenChange={cambiarApertura}>
-        <DialogContent className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[760px] max-sm:max-h-[92dvh] max-sm:pb-0">
-          <DialogHeader className="shrink-0 border-b border-border px-5 pb-4 pt-5 text-left sm:px-7 sm:pt-6">
-            <div className="flex items-center gap-3 pr-10">
-              <BookOpen aria-hidden="true" className="h-6 w-6 shrink-0 text-primary" />
+        <DialogContent className="nx-guide-emerald nx-emerald-dialog flex flex-col gap-0 overflow-hidden p-0 sm:max-w-[940px]" onOpenAutoFocus={(event) => {
+          // Evita abrir el teclado al consultar la guía desde un teléfono.
+          if (window.matchMedia?.("(max-width: 639px)").matches && titleRef.current) {
+            event.preventDefault();
+            titleRef.current.focus();
+          }
+        }}>
+          <DialogHeader className="nx-guide-header shrink-0 text-left">
+            <div className="nx-guide-heading flex items-center gap-3 pr-10">
+              <span className="nx-guide-heading-icon" aria-hidden="true"><BookOpen /></span>
               <div className="min-w-0">
-                <DialogTitle className="text-xl font-semibold tracking-tight">{t("guide.title")}</DialogTitle>
-                <DialogDescription className="mt-1 text-xs leading-relaxed sm:text-sm">{t("guide.subtitle")}</DialogDescription>
+                <DialogTitle ref={titleRef} tabIndex={-1} className="nx-guide-title text-xl font-semibold tracking-tight">{t("guide.title")}</DialogTitle>
+                <DialogDescription className="nx-guide-subtitle mt-1 text-xs leading-relaxed sm:text-sm">{t("guide.subtitle")}</DialogDescription>
               </div>
             </div>
-            <div className="relative mt-4">
+            <div className="nx-guide-search relative">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input type="search" value={query} onChange={event => {setQuery(event.target.value);setGroup("all");}}
                 onKeyDown={event => { if(event.key === "Enter") event.preventDefault(); }}
                 aria-label={t("guide.searchLabel")} placeholder={t("guide.searchPlaceholder")}
-                className="h-11 rounded-xl bg-background pl-9 pr-10 text-base sm:text-sm [&::-webkit-search-cancel-button]:hidden" />
+                className="nx-guide-input h-11 rounded-xl bg-background pl-9 pr-10 text-base sm:text-sm [&::-webkit-search-cancel-button]:hidden" />
               {query && <Button type="button" variant="ghost" size="icon" aria-label={t("guide.clearSearch")} className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2" onClick={() => setQuery("")}><X aria-hidden="true" className="h-4 w-4" /></Button>}
             </div>
-            <nav aria-label={t("guide.filterLabel")} className="mt-2 flex flex-wrap gap-1.5">
+            <nav aria-label={t("guide.filterLabel")} className="nx-guide-filters">
               {(["all", ...GRUPOS.map(item=>item.key)] as GroupKey[]).map(key => (
                 <button key={key} type="button" aria-pressed={group === key}
                   onClick={()=>setGroup(key)}
-                  className={cn("rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    group === key ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground")}>
+                  className="nx-guide-filter">
                   {key === "all" ? t("guide.all") : t(`guide.groups.${key}`)}
                 </button>
               ))}
             </nav>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-7">
+          <div className="nx-guide-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {gruposFiltrados.length ? (
-              <div className="space-y-5">
+              <div className="nx-guide-groups">
                 {gruposFiltrados.map(grupo=>(
-                  <section key={grupo.key} aria-labelledby={`guide-group-${grupo.key}`}>
-                    <h3 id={`guide-group-${grupo.key}`} className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground">{t(`guide.groups.${grupo.key}`)}</h3>
-                    <ul className="grid grid-cols-1 divide-y divide-border/65 sm:grid-cols-2 sm:divide-y-0 sm:gap-x-7">
+                  <section className="nx-guide-group" key={grupo.key} aria-labelledby={`guide-group-${grupo.key}`}>
+                    <h3 id={`guide-group-${grupo.key}`} className="nx-guide-group-title">{t(`guide.groups.${grupo.key}`)}</h3>
+                    <ul className="nx-guide-grid">
                       {grupo.items.map(item=>(
-                        <li key={item.key} className="flex min-w-0 items-start gap-3 py-3 sm:border-b sm:border-border/65">
-                          <item.icon aria-hidden="true" className="mt-0.5 h-[19px] w-[19px] shrink-0 text-primary" />
+                        <li key={item.key} className="nx-guide-item">
+                          <span className="nx-guide-item-icon" aria-hidden="true"><item.icon /></span>
                           <div className="min-w-0">
-                            <h4 className="text-sm font-semibold leading-5">{t(`guide.${item.key}.title`)}</h4>
-                            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{t(`guide.${item.key}.text`)}</p>
+                            <h4 className="nx-guide-item-title">{t(`guide.${item.key}.title`)}</h4>
+                            <p className="nx-guide-item-description">{t(`guide.${item.key}.text`)}</p>
                           </div>
                         </li>
                       ))}
@@ -160,7 +167,7 @@ export const PlatformGuide = ({ variant = "hero" }: { variant?: "hero" | "sideba
                 ))}
               </div>
             ) : (
-              <div className="px-4 py-12 text-center">
+              <div className="nx-guide-empty px-4 py-12 text-center">
                 <Search aria-hidden="true" className="mx-auto mb-3 h-6 w-6 text-muted-foreground" />
                 <p className="text-sm font-semibold">{t("guide.noResults")}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{t("guide.noResultsHint")}</p>
@@ -169,12 +176,12 @@ export const PlatformGuide = ({ variant = "hero" }: { variant?: "hero" | "sideba
             )}
           </div>
 
-          <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-7">
-            <div className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+          <footer className="nx-guide-footer">
+            <div className="nx-guide-footer-info flex min-w-0 flex-1 items-center gap-2 text-xs">
               <Wifi aria-hidden="true" className="h-4 w-4 shrink-0" />
               <span aria-live="polite">{t("guide.count", { count: resultados })} · {t("guide.sync.text")}</span>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={()=>cambiarApertura(false)}>{t("guide.close")}</Button>
+            <Button type="button" variant="default" size="sm" className="nx-guide-close" onClick={()=>cambiarApertura(false)}>{t("guide.close")}</Button>
           </footer>
         </DialogContent>
       </Dialog>
