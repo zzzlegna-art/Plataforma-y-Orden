@@ -1,9 +1,14 @@
 import "./warranty-premium.css";
 import "./warranty-service-lab.css";
+import "./warranty-emerald.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ChevronDown,
+  ScanLine,
+  Bookmark,
+  Layers3,
+  ArrowDownToLine,
   TriangleAlert,
   FileSpreadsheet,
   FileText,
@@ -115,6 +120,8 @@ import { SelectorDocumentoGarantia } from "./warranty-documents";
 import { subirSiHayArchivo } from "./subir-documento-garantia";
 
 type Tab = TabGarantias;
+const WORKFLOW_ICONS = { recibir: ArrowDownToLine, recibidos: PackageCheck, servicio: Wrench, reenvio: Send, historial: History, buscar: PackageSearch } as const;
+const INTAKE_ICONS = { imei: ScanLine, previa: Bookmark, falla: Layers3 } as const;
 
 /** Lotes desplegados: se recuerdan al ir al detalle de una garantía y volver. */
 const CLAVE_LOTES_ABIERTOS = "garantias:lotes-abiertos";
@@ -1714,24 +1721,24 @@ const Garantias = () => {
   };
 
   return (
-    <div className="nx-management nx-warranties nx-warranties-premium nx-warranties-service nx-warranties-refined space-y-4 stagger">
+    <div className="nx-management nx-warranties nx-warranties-premium nx-warranties-service nx-warranties-refined nx-warranties-emerald space-y-4 stagger">
       <header className="nx-service-hero">
-        <PageHeader
-          className="nx-service-hero-content flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-          title={t("warranty.title")}
-          description={t("warranty.subtitle")}
-        />
+        <div className="nx-warranty-heading">
+          <span className="nx-warranty-heading-icon" aria-hidden="true"><ShieldCheck /></span>
+          <PageHeader
+            className="nx-service-hero-content"
+            title={t("warranty.title")}
+            description={t("warranty.subtitle")}
+          />
+        </div>
+        <Button className="nx-warranty-stat-trigger" type="button" variant="default" size="sm" aria-expanded={mostrarEstadisticas} aria-controls="nx-warranty-statistics" onClick={() => setMostrarEstadisticas((actual) => !actual)}>
+          <BarChart3 aria-hidden="true" />
+          {mostrarEstadisticas ? "Ocultar estadísticas" : "Ver estadísticas"}
+        </Button>
       </header>
 
-      <section className="nx-warranty-stats nx-service-insights space-y-3 rounded-xl border bg-card p-4 shadow-sm" data-expanded={mostrarEstadisticas}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-sm font-semibold"><BarChart3 className="h-4 w-4 text-primary" /> Estadísticas de garantías</h2>
-          </div>
-          <Button type="button" variant={mostrarEstadisticas ? "default" : "outline"} size="sm" aria-expanded={mostrarEstadisticas} onClick={() => setMostrarEstadisticas((actual) => !actual)}>
-            {mostrarEstadisticas ? "Ocultar estadísticas" : "Ver estadísticas"}
-          </Button>
-        </div>
+      <section id="nx-warranty-statistics" className="nx-warranty-stats nx-service-insights space-y-3 rounded-xl border bg-card p-4 shadow-sm" data-expanded={mostrarEstadisticas} hidden={!mostrarEstadisticas}>
+        <h2 className="flex items-center gap-2 text-sm font-semibold">Estadísticas de garantías</h2>
         {mostrarEstadisticas ? (
           <div className="space-y-4">
             <div className="nx-service-insight-filters grid gap-3 sm:grid-cols-3">
@@ -1797,8 +1804,9 @@ const Garantias = () => {
       </section>
 
       <nav className="nx-warranty-tabs nx-service-workflow flex flex-wrap gap-2 rounded-lg border bg-card p-3 shadow-sm" aria-label="Etapas de la gestión de garantías">
-        {TABS.map((option) => (
-          <Button
+        {TABS.map((option) => {
+          const TabIcon = WORKFLOW_ICONS[option];
+          return <Button
             key={option}
             data-active={tab === option}
             aria-pressed={tab === option}
@@ -1810,17 +1818,18 @@ const Garantias = () => {
               setAviso(null);
             }}
           >
-            {t(`warranty.tab.${option}`)}
+            <TabIcon className="nx-warranty-tab-icon" aria-hidden="true" />
+            <span className="nx-warranty-tab-label">{t(`warranty.tab.${option}`)}</span>
             {badgeDeTab(option) > 0 ? (
               <span
                 key={badgeDeTab(option)}
-                className="ml-1 animate-pop-in rounded-full bg-background/20 px-1.5 text-xs motion-reduce:animate-none"
+                className="nx-warranty-tab-count ml-1 animate-pop-in rounded-full bg-background/20 px-1.5 text-xs motion-reduce:animate-none"
               >
                 {badgeDeTab(option)}
               </span>
             ) : null}
-          </Button>
-        ))}
+          </Button>;
+        })}
         {totalEstancadas > 0 && (tab === "recibidos" || tab === "servicio" || tab === "reenvio") ? (
           <Button
             variant={soloEstancadas ? "default" : "outline"}
@@ -1842,12 +1851,13 @@ const Garantias = () => {
       {tab === "recibir" ? (
         <section className="nx-warranty-intake nx-service-intake nx-intake-refined animate-fade-in space-y-3 rounded-lg border bg-card p-4" data-mode={modo}>
           <div className="nx-service-intake-title">
-            <span className="nx-service-intake-glyph" aria-hidden="true"><ShieldCheck size={22} /></span>
+            <span className="nx-service-intake-glyph" aria-hidden="true"><ArrowDownToLine size={22} /></span>
             <h2>Registrar ingreso de garantía</h2>
           </div>
           <div className="nx-service-intake-modes flex flex-wrap gap-2">
-            {(["imei", "previa", "falla"] as const).map((option) => (
-              <Button
+            {(["imei", "previa", "falla"] as const).map((option) => {
+              const ModeIcon = INTAKE_ICONS[option];
+              return <Button
                 key={option}
                 data-active={modo === option}
                 aria-pressed={modo === option}
@@ -1865,9 +1875,10 @@ const Garantias = () => {
                   setArchivoLote(null);
                 }}
               >
+                <ModeIcon aria-hidden="true" />
                 {t(`warranty.mode.${option}`)}
-              </Button>
-            ))}
+              </Button>;
+            })}
           </div>
           {modo === "falla" ? (
             <p className="text-xs text-muted-foreground">{t("warranty.inventoryFaultHint")}</p>
@@ -1907,11 +1918,12 @@ const Garantias = () => {
               {imeiMode === "uno" ? (
                 <div className="space-y-3">
                   <SerialScanInput
+                    className="nx-warranty-intake-scanner"
                     onScan={buscarUnidadParaGarantia}
                     hint={t(`warranty.scanHint.${modo}`)}
                   />
                   {modo === "imei" ? (
-                    <Button type="button" variant="outline" size="sm" aria-pressed={Boolean(sinSerialUno)}
+                    <Button className="nx-warranty-no-serial" type="button" variant="outline" size="sm" aria-pressed={Boolean(sinSerialUno)}
                       onClick={() => {
                         setUnidadEncontrada(null);
                         setAviso(null);
@@ -1989,11 +2001,12 @@ const Garantias = () => {
               ) : (
                 <div className="space-y-3">
                   <SerialScanInput
+                    className="nx-warranty-intake-scanner"
                     onScan={agregarLote}
                     hint={t("warranty.scanContinuous")}
                   />
                   {modo === "imei" ? (
-                    <Button type="button" variant="outline" size="sm" aria-pressed={Boolean(sinSerialLote)}
+                    <Button className="nx-warranty-no-serial" type="button" variant="outline" size="sm" aria-pressed={Boolean(sinSerialLote)}
                       onClick={() => setSinSerialLote(sinSerialLote ? null : { cliente: "", referencia: "", motivo: "" })}>
                       <Plus className="h-4 w-4" /> Apagado / sin serial
                     </Button>

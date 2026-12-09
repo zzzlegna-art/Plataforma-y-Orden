@@ -284,3 +284,24 @@ describe("Garantías · pestaña y lotes al ir al detalle y volver", () => {
     expect(lote("260901-001")).toBeTruthy();
   });
 });
+
+describe("Garantías Emerald · navegación y recepción", () => {
+  it("mantiene seis pestañas, estadísticas y las opciones de recepción", async () => {
+    const user = userEvent.setup();
+    render(<Almacen />);
+    const nav = screen.getByRole("navigation", { name: "Etapas de la gestión de garantías" });
+    expect(within(nav).getAllByRole("button")).toHaveLength(6);
+    const stats = screen.getByRole("button", { name: "Ver estadísticas" });
+    expect(stats.getAttribute("aria-expanded")).toBe("false");
+    await user.click(stats);
+    expect(screen.getByRole("heading", { name: "Estadísticas de garantías" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Ocultar estadísticas" }));
+    expect(screen.getByRole("button", { name: "Apagado / sin serial" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: i18n.t("warranty.oneByOne") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: i18n.t("warranty.byLot") })).toBeTruthy();
+    const styles = readFileSync("src/pages/garantias/warranty-emerald.css", "utf8");
+    expect(styles).toContain("#176b40");
+    expect(styles).toContain("#79d99a");
+    expect(styles).toContain("overflow-x:auto");
+  });
+});

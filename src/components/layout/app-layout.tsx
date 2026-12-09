@@ -45,7 +45,7 @@ export const AppLayout = () => {
   );
 
   return (
-    <div className={`flex min-h-[100svh] h-[100dvh] min-w-0 overflow-hidden bg-background${pathname === "/panel" || pathname === "/recepcion" || pathname === "/recepcion/nueva" || pathname.startsWith("/recepcion/nueva/") || pathname === "/inventario" || pathname.startsWith("/inventario/") || pathname === "/seriales" || pathname.startsWith("/seriales/") || (pathname === "/pedidos" || pathname === "/pedidos/rapido" || pathname === "/pedidos/nuevo" || pathname === "/clientes") ? " nx-emerald-shell" : ""}`}>
+    <div className={`flex min-h-[100svh] h-[100dvh] min-w-0 overflow-hidden bg-background${pathname === "/panel" || pathname === "/recepcion" || pathname === "/recepcion/nueva" || pathname.startsWith("/recepcion/nueva/") || pathname === "/inventario" || pathname.startsWith("/inventario/") || pathname === "/seriales" || pathname.startsWith("/seriales/") || (pathname === "/pedidos" || pathname === "/pedidos/rapido" || pathname === "/pedidos/nuevo" || pathname === "/clientes" || pathname === "/garantias") ? " nx-emerald-shell" : ""}`}>
       <aside className="nx-emerald-sidebar-frame sticky top-0 hidden h-[100dvh] w-[252px] shrink-0 border-r lg:flex lg:flex-col">
         <SidebarNav />
       </aside>
