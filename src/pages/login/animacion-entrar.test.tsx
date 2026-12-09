@@ -72,10 +72,9 @@ describe("Login · identidad premium y desplazamiento vertical", () => {
     expect(styles).toMatch(/height:\s*100dvh/);
     expect(styles).toMatch(/overflow-y:\s*auto\s*!important/);
     expect(styles).toMatch(/@media\s*\(max-height:\s*680px\)/);
-    expect(styles).toContain(".dark .nx-login-story");
-    expect(styles).toContain(".dark .nx-login-premium");
-    expect(styles).toContain("--nx-hero-ink:#071d42");
-    expect(styles).toContain("--nx-hero-ink:#edf6ff");
+    expect(styles).toContain("html.dark .nx-login-premium.nx-login-emerald");
+    expect(styles).toContain("--nx-hero-ink:#14251d");
+    expect(styles).toContain("--nx-hero-ink:#edf6ef");
     expect(styles).toMatch(/@media\s*\(min-width:821px\)/);
   });
 });
@@ -110,15 +109,16 @@ describe("Login · referencia visual de escritorio",()=>{
     dibujar(vi.fn().mockResolvedValue({ok:false}));
     expect(screen.getByRole("heading",{name:"Todo conectado."})).toBeTruthy();
     expect(screen.queryByText("Todo en orden.")).toBeNull();
-    expect(document.querySelector('.nx-login-wordmark img')?.getAttribute("src")).toBe("/branding/nexora-wordmark-light.png");
-    expect(document.querySelector('.nx-login-core-logo img')?.getAttribute("src")).toBe("/branding/nexora-symbol.png");
-    expect(document.querySelectorAll(".nx-login-toolbar > .nx-login-wordmark")).toHaveLength(1);
-    expect(document.querySelector(".nx-login-toolbar > .nx-login-mobile-brand")).toBeNull();
+    expect(document.querySelector('.nx-login-core-logo img')?.getAttribute("src")).toContain("/branding/nexora-symbol.png");
+    expect(document.querySelector(".nx-login-pedestal")).toBeTruthy();
+    expect(document.querySelector(".nx-login-network-orbit")).toBeNull();
+    expect(document.querySelector(".nx-login-toolbar > .nx-login-wordmark")).toBeNull();
     const css=readFileSync("src/pages/login/login-premium.css","utf8");
-    expect(css).toContain(".nx-login-toolbar > .nx-login-wordmark {display:block;width:clamp(160px,14.7vw,228px);flex:none;}");
-    expect(css).toContain(".dark .nx-login-wordmark > .nx-login-wordmark-light {display:none;}");
-    expect(css).toContain("max-width:448px;justify-self:center");
-    expect(css).toContain(".nx-login-access-inner {max-width:360px;}");
+    expect(css).toContain(".nx-login-mobile-brand {display:none;}");
+    expect(css).toContain(".nx-login-footnote {display:none;}");
+    expect(css).toContain("nx-login-float");
+    expect(css).toContain("#176b40");
+    expect(css).toContain("#79d99a");
   });
   it("permite mostrar y ocultar contraseña sin enviar el formulario",async()=>{
     const login=vi.fn().mockResolvedValue({ok:false});
@@ -137,16 +137,16 @@ describe("Login · referencia visual de escritorio",()=>{
 describe("Login · referencia visual móvil",()=>{
   it("reutiliza un solo logotipo, una sola ilustración y un único formulario",()=>{
     dibujar(vi.fn().mockResolvedValue({ok:false}));
-    expect(document.querySelectorAll(".nx-login-toolbar > .nx-login-wordmark")).toHaveLength(1);
+    expect(document.querySelectorAll(".nx-login-toolbar > .nx-login-mobile-brand")).toHaveLength(1);
     expect(document.querySelectorAll(".nx-login-network")).toHaveLength(1);
     expect(document.querySelectorAll(".nx-login-form")).toHaveLength(1);
     expect(document.querySelector(".nx-login-waves-mobile")).toBeTruthy();
     const styles=readFileSync("src/pages/login/login-premium.css","utf8");
     const mobile=styles.slice(styles.indexOf("/* Mobile reference:"));
     expect(mobile).toContain("@media (max-width:820px)");
-    expect(mobile).toContain(".nx-login-story,.dark .nx-login-story {display:flex");
-    expect(mobile).toContain(".nx-login-password-toggle {display:grid");
-    expect(mobile).toContain(".dark .nx-login-premium");
-    expect(mobile).toContain("font-size:16px;padding-left:39px");
+    expect(mobile).toContain(".nx-login-network-center {display:none;}");
+    expect(mobile).toContain("repeat(4,minmax(0,1fr))");
+    expect(mobile).toContain(".nx-login-mobile-brand {display:flex");
+    expect(mobile).toContain("font-size:16px");
   });
 });

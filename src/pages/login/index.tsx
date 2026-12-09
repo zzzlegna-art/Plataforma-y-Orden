@@ -16,10 +16,10 @@ import { cn } from "@/lib/utils";
 import "./login-premium.css";
 
 const MODULES = [
-  { icon: ScanBarcode, key: "recepcion", title: "Recepción" },
-  { icon: Boxes, key: "inventario", title: "Inventario" },
-  { icon: ClipboardList, key: "pedidos", title: "Pedidos" },
-  { icon: ShieldCheck, key: "garantias", title: "Garantías" },
+  { icon: ScanBarcode, key: "recepcion", title: "Recepción", detail: "Ingreso y control" },
+  { icon: Boxes, key: "inventario", title: "Inventario", detail: "Existencias en tiempo real" },
+  { icon: ClipboardList, key: "pedidos", title: "Pedidos", detail: "Gestión y seguimiento" },
+  { icon: ShieldCheck, key: "garantias", title: "Garantías", detail: "Control y servicio técnico" },
 ];
 
 /** Inicio de sesión. Las cuentas las crea el administrador. */
@@ -73,55 +73,55 @@ const Login = () => {
   };
 
   return (
-    <div className="nx-login-premium nx-login-scroll">
+    <div className="nx-login-premium nx-login-scroll nx-login-emerald">
       <svg className="nx-login-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
-          <linearGradient id="nx-login-wave-top" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="var(--nx-wave-pale)"/><stop offset=".63" stopColor="var(--nx-wave-blue)"/><stop offset="1" stopColor="var(--nx-wave-cyan)"/></linearGradient>
-          <linearGradient id="nx-login-wave-bottom" x1=".1" y1="1" x2=".9" y2="0"><stop stopColor="var(--nx-wave-blue)"/><stop offset=".65" stopColor="var(--nx-wave-cyan)"/><stop offset="1" stopColor="var(--nx-wave-pale)"/></linearGradient>
+          <linearGradient id="nx-login-wave" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="var(--nx-wave-deep)"/><stop offset=".72" stopColor="var(--nx-wave-mid)"/><stop offset="1" stopColor="var(--nx-wave-light)"/></linearGradient>
         </defs>
-        <path d="M960 0H1600V260C1415 215 1320 140 1220 0Z" fill="url(#nx-login-wave-top)" opacity=".58"/>
-        <path d="M1090 0H1600V237C1430 183 1360 102 1300 0Z" fill="url(#nx-login-wave-top)" stroke="var(--nx-wave-edge)" strokeWidth="1.3"/>
-        <path d="M0 685C170 802 270 837 410 900H0Z" fill="url(#nx-login-wave-bottom)" opacity=".55"/>
-        <path d="M0 808C128 763 235 817 326 900H0Z" fill="url(#nx-login-wave-bottom)" stroke="var(--nx-wave-edge)" strokeWidth="1.5"/>
+        <path d="M0 0H580C310 12 185 146 0 198Z" fill="url(#nx-login-wave)" opacity=".24"/>
+        <path d="M0 0H430C243 25 114 129 0 155Z" fill="url(#nx-login-wave)" stroke="var(--nx-wave-edge)" strokeWidth="1.4"/>
+        <path d="M850 900C1190 852 1390 825 1600 730V900Z" fill="url(#nx-login-wave)" opacity=".32"/>
+        <path d="M1080 900C1280 868 1440 840 1600 795V900Z" fill="url(#nx-login-wave)" stroke="var(--nx-wave-edge)" strokeWidth="1.4"/>
       </svg>
       <svg className="nx-login-waves-mobile" viewBox="0 0 400 850" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="nx-mobile-wave-top" x1="0" y1="0" x2="1" y2=".9"><stop stopColor="var(--nx-wave-pale)"/><stop offset=".65" stopColor="var(--nx-wave-blue)"/><stop offset="1" stopColor="var(--nx-wave-cyan)"/></linearGradient>
-          <linearGradient id="nx-mobile-wave-bottom" x1="0" y1="1" x2="1" y2="0"><stop stopColor="var(--nx-wave-blue)"/><stop offset=".6" stopColor="var(--nx-wave-cyan)"/><stop offset="1" stopColor="var(--nx-wave-pale)"/></linearGradient>
-        </defs>
-        <path d="M150 0H400V192C330 123 221 105 150 0Z" fill="url(#nx-mobile-wave-top)" opacity=".52"/>
-        <path d="M185 0H400V155C304 124 246 88 185 0Z" fill="url(#nx-mobile-wave-top)" stroke="var(--nx-wave-edge)" strokeWidth=".8"/>
-        <path d="M0 737C77 783 153 808 242 850H0Z" fill="url(#nx-mobile-wave-bottom)" opacity=".48"/>
-        <path d="M0 793C77 776 131 810 185 850H0Z" fill="url(#nx-mobile-wave-bottom)" stroke="var(--nx-wave-edge)" strokeWidth=".8"/>
+        <defs><linearGradient id="nx-mobile-wave" x1="0" y1="0" x2=".8" y2="1"><stop stopColor="var(--nx-wave-deep)"/><stop offset=".7" stopColor="var(--nx-wave-mid)"/><stop offset="1" stopColor="var(--nx-wave-light)"/></linearGradient></defs>
+        <path d="M270 0H400V148C339 110 306 59 270 0Z" fill="url(#nx-mobile-wave)" opacity=".5"/>
+        <path d="M0 748C140 785 226 873 400 742V850H0Z" fill="url(#nx-mobile-wave)" opacity=".35"/>
+        <path d="M0 793C151 835 246 833 400 778V850H0Z" fill="url(#nx-mobile-wave)" stroke="var(--nx-wave-edge)" strokeWidth="1"/>
       </svg>
       <header className="nx-login-toolbar">
-        <span className="nx-login-wordmark" role="img" aria-label="Nexora">
-          <img src="/branding/nexora-wordmark-light.png?v=emerald-20261209" alt="" width="415" height="92" className="nx-login-wordmark-light" draggable={false}/>
-          <img src="/branding/nexora-wordmark-dark.png?v=emerald-20261209" alt="" width="415" height="92" className="nx-login-wordmark-dark" draggable={false}/>
-        </span>
+        <div className="nx-login-mobile-brand">
+          <BrandLogo variant="horizontal" className="nx-login-mobile-logo" />
+          <span>SMART OPERATIONS</span>
+        </div>
+        <span className="nx-login-secure"><ShieldCheck aria-hidden="true" />Plataforma segura</span>
         <ThemeToggle />
       </header>
 
       <main className="nx-login-stage">
         <section className="nx-login-story" aria-label="Nexora, plataforma de operaciones">
           <div className="nx-login-story-top">
-            <span className="nx-login-workspace-label">GESTIÓN OPERATIVA</span>
+            <span className="nx-login-workspace-label">GESTIÓN OPERATIVA INTEGRAL</span>
             <h2 className="nx-login-headline">Todo <span>conectado.</span></h2>
-            <p className="nx-login-story-description">El inventario, los pedidos y las garantías de tu empresa en un solo lugar.</p>
+            <p className="nx-login-story-description">Gestiona el inventario, los pedidos, las garantías y la operación de tu empresa en un solo lugar.</p>
           </div>
           <div className="nx-login-network" aria-label="Módulos conectados en Nexora">
-            <svg className="nx-login-network-lines" viewBox="0 0 600 300" aria-hidden="true">
-              <defs><linearGradient id="nx-login-ring" x1="0" y1="0" x2="1" y2="1"><stop stopColor="var(--nx-orbit-blue)"/><stop offset=".5" stopColor="var(--nx-orbit-cyan)"/><stop offset="1" stopColor="var(--nx-orbit-blue)"/></linearGradient></defs>
-              <circle cx="300" cy="150" r="136" className="nx-login-network-orbit" stroke="url(#nx-login-ring)"/>
-              {[[300,14],[436,150],[300,286],[164,150]].map(([cx,cy])=><circle key={cx+":"+cy} className="nx-login-network-dot" cx={cx} cy={cy} r="4.5"/>)}
-            </svg>
-            <div className="nx-login-network-center" aria-hidden="true">
-              <div className="nx-login-network-core"><BrandLogo variant="symbol" className="nx-login-core-logo" alt=""/></div>
+            <div className="nx-login-network-center">
+              <div className="nx-login-network-core"><BrandLogo variant="symbol" className="nx-login-core-logo" alt="Nexora"/></div>
+              <svg className="nx-login-pedestal" viewBox="0 0 240 100" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="nx-pedestal-top" x1="0" y1="0" x2=".7" y2="1"><stop stopColor="var(--nx-base-deep)"/><stop offset="1" stopColor="var(--nx-base-top)"/></linearGradient>
+                  <linearGradient id="nx-pedestal-face" x1="0" y1="0" x2="1" y2="0"><stop stopColor="var(--nx-base-deep)"/><stop offset=".5" stopColor="var(--nx-base-top)"/><stop offset="1" stopColor="var(--nx-base-deep)"/></linearGradient>
+                </defs>
+                <path d="M12 37 109 9Q120 5 131 9L228 37V66Q228 73 218 77L131 97Q120 100 109 97L22 77Q12 73 12 66Z" fill="url(#nx-pedestal-face)" stroke="var(--nx-node-border)"/>
+                <path d="M12 37Q12 33 22 30L109 8Q120 4 131 8L218 30Q228 33 228 37T218 44L131 67Q120 70 109 67L22 44Q12 41 12 37Z" fill="url(#nx-pedestal-top)" stroke="var(--nx-wave-edge)" strokeWidth="1.5"/>
+                <path d="M12 46Q12 50 22 53L109 76Q120 79 131 76L218 53Q228 50 228 46" stroke="var(--nx-base-edge)" strokeWidth="5" strokeLinejoin="round" className="nx-login-pedestal-edge"/>
+              </svg>
             </div>
             {MODULES.map(module=>(
               <div key={module.key} className={`nx-login-module nx-login-module-${module.key}`}>
                 <module.icon aria-hidden="true" />
-                <span>{module.title}</span>
+                <div className="nx-login-module-copy"><strong>{module.title}</strong><span>{module.detail}</span></div>
               </div>
             ))}
           </div>
@@ -130,7 +130,7 @@ const Login = () => {
         <section className="nx-login-access" aria-labelledby="login-title">
           <div className="nx-login-access-inner">
             <div className="nx-login-access-intro">
-              <span className="nx-login-access-label"><ShieldCheck aria-hidden="true" /> Acceso privado</span>
+              <span className="nx-login-access-label"><Lock aria-hidden="true" /> Acceso privado</span>
               <h1 id="login-title" className="nx-login-access-title">{t("auth.title")}</h1>
               <p>Ingresa con tu cuenta de trabajo.</p>
             </div>
@@ -151,7 +151,7 @@ const Login = () => {
                       required
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
-                      placeholder="tu@empresa.com"
+                      placeholder="Correo electrónico"
                       disabled={loading}
                       className={cn(
                         "nx-login-field pl-9",
@@ -172,7 +172,7 @@ const Login = () => {
                       required
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      placeholder="••••••••"
+                      placeholder="Contraseña"
                       disabled={loading}
                       className={cn(
                         "nx-login-field nx-login-password pl-9",
