@@ -33,6 +33,7 @@ import {
   pushDb,
   suscribirCambios,
   type CambioRemoto,
+  type InventoryLoadProgress,
 } from "@/lib/backend";
 import { cloneDb, DomainError, emptyDb } from "@/lib/db";
 import type { Actor, Db } from "@/lib/types";
@@ -192,6 +193,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   // Sesión abriéndose: mientras se verifica el perfil y se descarga el inventario.
   const [abriendo, setAbriendo] = useState(false);
   const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("connection");
+  const [inventoryProgress, setInventoryProgress] = useState<InventoryLoadProgress>();
   const [startupPending, setStartupPending] = useState(false);
   const startupAttemptRef = useRef<number | null>(null);
   // Guardados en curso en el servidor (para el aviso global "Guardando…").
@@ -293,6 +295,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
       startupAttemptRef.current = null;
       setStartupPending(false);
+      setInventoryProgress(undefined);
       setLoadingPhase("connection");
       setAbriendo(true);
       try {
@@ -317,7 +320,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
         try {
           setLoadingPhase("inventory");
-          const cargada = await pullDb();
+          const cargada = await pullDb(progress => {
+            if (intentoSesionRef.current === intento) setInventoryProgress(progress);
+          });
           if (intentoSesionRef.current !== intento) return;
           setLoadingPhase("modules");
           aplicarDb(cargada);
@@ -853,7 +858,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const startupValue = useMemo(() => ({ pending: startupPending, settle: startupSettled }), [startupPending, startupSettled]);
 
   if (user && !db) {
-    return <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} />;
+    return <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} inventoryProgress={inventoryProgress} />;
   }
 
   // La pantalla de carga se dibuja encima (sin desmontar la app) al abrir y al
@@ -865,7 +870,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       <StartupContext.Provider value={startupValue}>
       {children}
       {cargando ? (
-        <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} />
+        <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} inventoryProgress={inventoryProgress} />
       ) : null}
       <BusyIndicator active={guardando > 0} />
       </StartupContext.Provider>

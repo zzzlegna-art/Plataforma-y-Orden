@@ -611,7 +611,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   }),
 ];
 
-const leerColeccion = async (s: Spec<unknown>): Promise<unknown[]> => {
+const leerColeccion = async (s: Spec<unknown>, onPage?: (count: number) => void): Promise<unknown[]> => {
   const tamano = 1000;
   const tope = s.tope ?? Number.MAX_SAFE_INTEGER;
   const filas: Fila[] = [];
@@ -630,6 +630,7 @@ const leerColeccion = async (s: Spec<unknown>): Promise<unknown[]> => {
     }
     const pagina = (data ?? []) as Fila[];
     filas.push(...pagina);
+    onPage?.(pagina.length);
     if (pagina.length < tamano) break;
   }
   return filas;
@@ -687,20 +688,43 @@ export const pullSerialSnapshot = async (serial: string): Promise<SerialSnapshot
     assignments, lines, orders };
 };
 
-/** Carga completa del inventario desde el servidor. */
-export const pullDb = async (): Promise<Db> => {
+/** Progreso observado de la descarga, no estima el número total de filas ni el tiempo. */
+export type InventoryLoadProgress = {
+  completed: number;
+  total: number;
+  receivedRows: number;
+  readingSettings: boolean;
+};
+
+/** Carga completa del inventario desde el servidor. El observador es opcional. */
+export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => void): Promise<Db> => {
   const db = emptyDb();
   const destino = db as unknown as Record<string, unknown>;
-
-  await Promise.all(
-    ESPECIFICACIONES.map(async (s) => {
-      const filas = await leerColeccion(s);
-      destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
-    }),
-  );
-
-  db.settings = await leerAjustes();
-  return db;
+  let completed = 0;
+  let receivedRows = 0;
+  let readingSettings = false;
+  let active = true;
+  const report = () => {
+    if (active) onProgress?.({ completed, total: ESPECIFICACIONES.length, receivedRows, readingSettings });
+  };
+  report();
+  try {
+    await Promise.all(
+      ESPECIFICACIONES.map(async (s) => {
+        const filas = await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined);
+        destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
+        completed += 1;
+        report();
+      }),
+    );
+    readingSettings = true;
+    report();
+    db.settings = await leerAjustes();
+    return db;
+  } finally {
+    // Si una consulta falla, las demás pueden seguir resolviéndose; no publicar más progreso.
+    active = false;
+  }
 };
 
 /**

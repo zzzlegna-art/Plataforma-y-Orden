@@ -27,3 +27,23 @@ describe("Pantalla de carga Emerald", () => {
     unmount();
   });
 });
+
+describe("Progreso observado de inventario", () => {
+  it("muestra grupos y registros reales y actualiza el mismo círculo", () => {
+    const progress = { completed: 3, total: 17, receivedRows: 1234, readingSettings: false };
+    const { container, rerender } = render(<LoadingScreen message="Cargando inventario…" phase="inventory" inventoryProgress={progress} />);
+    expect(screen.getByText("3 de 17 grupos preparados")).toBeTruthy();
+    expect(screen.getByText(/registros recibidos/)).toBeTruthy();
+    expect(screen.getByText("En curso")).toBeTruthy();
+    expect(screen.getByText("Completado")).toBeTruthy();
+    const arc = container.querySelector<SVGCircleElement>(".nx-loading-motion__arc")!;
+    expect(arc.style.strokeDasharray).toContain(String(100 * 3 / 17));
+    rerender(<LoadingScreen message="Cargando inventario…" phase="inventory" inventoryProgress={{ ...progress, completed: 17, readingSettings: true }} />);
+    expect(screen.getByText("17 de 17 grupos preparados")).toBeTruthy();
+    expect(screen.getByText("Consultando configuración del sistema…")).toBeTruthy();
+    expect(arc.style.strokeDasharray).toBe("100 0");
+    rerender(<LoadingScreen message="Cargando inventario…" phase="modules" inventoryProgress={progress} />);
+    expect(screen.queryByText(/grupos preparados/)).toBeNull();
+    expect(screen.getByText("Preparando módulos…")).toBeTruthy();
+  });
+});

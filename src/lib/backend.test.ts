@@ -916,3 +916,32 @@ describe("recepción inteligente y pedido Excel en una sola transacción", () =>
     expect(mocks.registro).toEqual([]);
   });
 });
+
+describe("pullDb · progreso real de descarga", () => {
+  it("publica grupos completados y filas recibidas solo al resolver consultas", async () => {
+    let release!: (value: { data: unknown[]; error: null }) => void;
+    const delayed = new Promise<{ data: unknown[]; error: null }>(resolve => { release = resolve; });
+    mocks.from.mockImplementation((tabla: string) => {
+      const query = {
+        select: () => query,
+        order: () => query,
+        eq: () => query,
+        range: () => tabla === "bodega_units" ? delayed : Promise.resolve({ data: [], error: null }),
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return query;
+    });
+    const progress = vi.fn();
+    const loading = pullDb(progress);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(progress.mock.calls[0][0]).toMatchObject({ completed: 0, receivedRows: 0, readingSettings: false });
+    expect(progress.mock.calls.every(([p]) => p.completed < p.total)).toBe(true);
+    release({ data: [], error: null });
+    await loading;
+    const final = progress.mock.calls.at(-1)![0];
+    expect(final.completed).toBe(final.total);
+    expect(final.readingSettings).toBe(true);
+    expect(final.receivedRows).toBe(0);
+  });
+});
