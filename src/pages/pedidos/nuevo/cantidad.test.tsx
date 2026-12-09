@@ -96,6 +96,9 @@ describe("Nuevo pedido · cantidad escribible", () => {
 
     expect(screen.getAllByRole("img", { name: "Apple iPhone 14 128 GB" })).toHaveLength(2);
     expect(campoCantidad().value).toBe("1");
+    expect(document.querySelector(".nx-order-builder-emerald")).toBeTruthy();
+    expect(document.querySelector(".nx-builder-mobile-cart")).toBeTruthy();
+    expect(document.querySelector(".nx-order-builder-emerald")?.getAttribute("data-mobile-cart")).toBe("true");
   });
 
   it("se puede escribir la cantidad directamente, sin usar los botones", async () => {
@@ -166,5 +169,16 @@ describe("Nuevo pedido · cantidad escribible", () => {
 
     await user.click(restar); // 5 -> 4
     expect(campoCantidad().value).toBe("4");
+  });
+});
+
+describe("Nuevo pedido · paleta Emerald",()=>{
+  it("mantiene el catálogo y resumen independientes en escritorio y el acceso móvil sin superposición",()=>{
+    const css=readFileSync("src/pages/pedidos/nuevo/nuevo-pedido-emerald.css","utf8");
+    expect(css).toContain("#176b40");
+    expect(css).toContain("#79d99a");
+    expect(css).toContain("linear-gradient(115deg,#258044,#115e3a)");
+    expect(css).toContain("[data-mobile-cart=true] {padding-bottom:78px;}");
+    expect(css).toContain("grid-template-columns:minmax(0,1.7fr) minmax(19rem,1fr)");
   });
 });

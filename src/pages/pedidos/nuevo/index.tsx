@@ -19,6 +19,7 @@ import { SEARCH_INPUT_PROPS } from "@/lib/search-input";
 import { cn } from "@/lib/utils";
 import "./nuevo-pedido-premium.css";
 import "./nuevo-pedido-visual-v2.css";
+import "./nuevo-pedido-emerald.css";
 
 type ProductMiniThumbProps = {
   imageUrl?: string;
@@ -280,8 +281,8 @@ const NuevoPedido = () => {
 
   return (
     <>
-      <div className="nx-order-builder nx-order-builder-compact flex min-h-0 flex-col gap-3 stagger lg:h-[calc(100dvh-11.5rem)] lg:min-h-[34rem]">
-        <Button variant="ghost" size="sm" asChild className="-ml-2 w-fit">
+      <div className="nx-order-builder nx-order-builder-compact nx-order-builder-emerald flex min-h-0 flex-col gap-3 stagger lg:h-[calc(100dvh-11.5rem)] lg:min-h-[34rem]" data-mobile-cart={lineas.length > 0 && vistaMovil === "catalogo"}>
+        <Button variant="ghost" size="sm" asChild className="nx-builder-back w-fit">
           <Link to="/pedidos">
             <ArrowLeft />
             {t("order.backToList")}
@@ -353,6 +354,7 @@ const NuevoPedido = () => {
               </div>
             </div>
             <OptionSelect
+              className="nx-emerald-dialog"
               value={customerId}
               onChange={setCustomerId}
               options={mayoristas.map((c) => ({
@@ -366,9 +368,9 @@ const NuevoPedido = () => {
 
         </section>
 
-        <div className="grid grid-cols-2 gap-2 lg:hidden">
-          <Button type="button" size="sm" variant={vistaMovil === "catalogo" ? "default" : "outline"} onClick={() => setVistaMovil("catalogo")}><Package /> Catálogo</Button>
-          <Button type="button" size="sm" variant={vistaMovil === "pedido" ? "default" : "outline"} onClick={() => setVistaMovil("pedido")}><ShoppingCart /> Pedido ({totalReferencias})</Button>
+        <div className="nx-builder-mobile-switch grid grid-cols-2 gap-2 lg:hidden" role="group" aria-label="Vista del pedido">
+          <Button type="button" size="sm" aria-pressed={vistaMovil === "catalogo"} variant={vistaMovil === "catalogo" ? "default" : "outline"} onClick={() => setVistaMovil("catalogo")}><Package /> Catálogo</Button>
+          <Button type="button" size="sm" aria-pressed={vistaMovil === "pedido"} variant={vistaMovil === "pedido" ? "default" : "outline"} onClick={() => setVistaMovil("pedido")}><ShoppingCart /> Pedido ({totalReferencias})</Button>
         </div>
 
         <section className="nx-order-workspace grid min-h-0 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(19rem,.85fr)] lg:grid-rows-1 lg:overflow-hidden">
@@ -380,7 +382,7 @@ const NuevoPedido = () => {
               </span>
             </div>
           <div className="nx-order-catalog-categories mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-3">
-            <div className="flex flex-wrap gap-2">
+            <div className="nx-builder-category-tabs flex flex-wrap gap-2">
               {categorias.map((cat) => (
                 <Button
                   key={cat.value}
@@ -536,8 +538,8 @@ const NuevoPedido = () => {
             className={cn("nx-order-summary flex h-[calc(100dvh-20rem)] min-h-[18rem] flex-col rounded-xl border bg-card p-3 shadow-sm lg:h-full lg:overflow-hidden", vistaMovil === "pedido" ? "flex" : "hidden", "lg:flex")}
           >
             <div className="nx-order-summary-head mb-3 flex shrink-0 items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">
-              {t("order.currentOrder")}{" "}
+              <h3 className="nx-builder-cart-title text-sm font-semibold">
+              <ShoppingCart aria-hidden="true" />{t("order.currentOrder")}{" "}
               <span className="font-normal text-muted-foreground">({t("order.referencesCount", { count: totalReferencias })})</span>
               </h3>
               <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs lg:hidden" onClick={() => setVistaMovil("catalogo")}><ArrowLeft /> Catálogo</Button>
@@ -574,7 +576,7 @@ const NuevoPedido = () => {
                           <div className="mt-2 space-y-2">
                             <Label className="text-xs">Color (opcional por ahora)</Label>
                             <p className="text-xs text-muted-foreground">También puedes elegirlo al serializar.</p>
-                            <OptionSelect value={linea.color || undefined}
+                            <OptionSelect className="nx-emerald-dialog" value={linea.color || undefined}
                               onChange={(value) => cambiarColor(linea, value)}
                               options={(product?.colorVariants ?? []).map((v) => ({
                                 value: v.color, label: v.color,
@@ -650,10 +652,10 @@ const NuevoPedido = () => {
 
       {/* Celular: barra fija con el total para ir al pedido sin buscarlo al final de la lista. */}
       {lineas.length > 0 && vistaMovil === "catalogo" ? (
-        <div className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
+        <div className="nx-builder-mobile-cart fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 lg:hidden">
           <Button
             type="button"
-            className="w-full justify-between shadow-elegant"
+            className="nx-builder-cart-open w-full justify-between shadow-elegant"
             onClick={() => setVistaMovil("pedido")}
           >
             <span className="flex items-center gap-2">
