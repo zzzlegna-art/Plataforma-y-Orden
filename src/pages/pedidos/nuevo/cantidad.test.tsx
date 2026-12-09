@@ -169,6 +169,12 @@ describe("Nuevo pedido · cantidad escribible", () => {
 
     await user.click(restar); // 5 -> 4
     expect(campoCantidad().value).toBe("4");
+    expect(document.querySelector(".nx-builder-cart-count")?.textContent).toContain("4 unidades");
+    const clear = screen.getByRole("button", {name:"Vaciar pedido"});
+    await user.click(clear);
+    await user.click(screen.getByRole("button",{name:"Vaciar referencias"}));
+    expect(screen.queryByLabelText("Cantidad")).toBeNull();
+    expect((screen.getByRole("button",{name:"Confirmar pedido"}) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

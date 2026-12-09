@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { ArrowLeft, Plus, Check, ShoppingCart, Trash2, Package, ScanLine } from "lucide-react";
+import { ArrowLeft, Plus, Check, ShoppingCart, Trash2, Package, ScanLine, Smartphone, Tablet, Watch, Headphones, Settings, Search, Layers3, UserRound, Speaker } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { OptionSelect } from "@/components/shared/option-select";
 import { ConditionBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,8 @@ import { cn } from "@/lib/utils";
 import "./nuevo-pedido-premium.css";
 import "./nuevo-pedido-visual-v2.css";
 import "./nuevo-pedido-emerald.css";
+
+const categoryIcons: Record<string, typeof Package> = { celular: Smartphone, tablet: Tablet, reloj: Watch, audifono: Headphones, repuesto: Settings, parlante: Speaker };
 
 type ProductMiniThumbProps = {
   imageUrl?: string;
@@ -255,6 +258,12 @@ const NuevoPedido = () => {
   };
 
   const totalReferencias = lineas.reduce((sum, l) => sum + l.quantity, 0);
+  const referenciasDistintas = new Set(lineas.map(l => l.productId)).size;
+  const vaciarPedido = () => {
+    if (creandoRef.current) return;
+    setLineas([]);
+    setCantidadEnEdicion({});
+  };
 
   const confirmar = async () => {
     // El ref se bloquea al instante, antes del siguiente render de React.
@@ -321,8 +330,8 @@ const NuevoPedido = () => {
         </nav>
 
         <section className="nx-order-customer shrink-0 space-y-2">
-          <div className="grid items-start gap-3 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
-            <div className="space-y-2">
+          <div className="nx-builder-customer-row grid items-start gap-3 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
+            <div className="nx-builder-customer-filters space-y-2">
               <Label>{t("order.customer")}</Label>
               <div className="flex flex-wrap gap-2">
                 {([undefined, "celulares", "repuestos", "ambos"] as const).map((opcion) => (
@@ -353,7 +362,9 @@ const NuevoPedido = () => {
                 ))}
               </div>
             </div>
+            <div className="nx-builder-customer-select"><UserRound aria-hidden="true" />
             <OptionSelect
+              triggerClassName="nx-builder-customer-trigger"
               className="nx-emerald-dialog"
               value={customerId}
               onChange={setCustomerId}
@@ -364,6 +375,7 @@ const NuevoPedido = () => {
               placeholder={t("order.selectCustomer")}
               emptyLabel={t("order.selectCustomer")}
             />
+            </div>
           </div>
 
         </section>
@@ -383,8 +395,9 @@ const NuevoPedido = () => {
             </div>
           <div className="nx-order-catalog-categories mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-3">
             <div className="nx-builder-category-tabs flex flex-wrap gap-2">
-              {categorias.map((cat) => (
-                <Button
+              {categorias.map((cat) => {
+                const CategoryIcon = categoryIcons[cat.value] ?? Package;
+                return <Button
                   key={cat.value}
                   variant="ghost"
                   aria-pressed={categoria === cat.value}
@@ -395,9 +408,9 @@ const NuevoPedido = () => {
                     setFamilia("");
                   }}
                 >
-                  {cat.label}
-                </Button>
-              ))}
+                  <CategoryIcon aria-hidden="true" />{cat.label}
+                </Button>;
+              })}
             </div>
 
             {condicionVisible() ? (
@@ -419,6 +432,7 @@ const NuevoPedido = () => {
           </div>
 
           <div className="nx-order-catalog-search mt-4 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="nx-builder-search-field"><Search aria-hidden="true" />
             <Input
               {...SEARCH_INPUT_PROPS}
               value={busqueda}
@@ -434,6 +448,7 @@ const NuevoPedido = () => {
                 }
               }}
             />
+            </div>
             <Button
               type="button"
               size="sm"
@@ -492,7 +507,7 @@ const NuevoPedido = () => {
             ) : (
               <ul className="nx-order-product-grid grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] content-start gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
                 {lista.map(({ product, disponibles }) => {
-                  const enPedido = cantidadEnPedido(product);
+                  const enPedido = lineas.filter(l=>l.productId===product.id && l.condition===condicionDe(product)).reduce((sum,l)=>sum+l.quantity,0);
                   return (
                     <li
                       key={product.id}
@@ -506,12 +521,10 @@ const NuevoPedido = () => {
                       <div className="min-w-0 flex-1">
                         <p className="line-clamp-2 break-normal text-sm font-semibold leading-snug" title={product.name}>{product.name}</p>
                          <p className="font-tabular truncate text-xs text-muted-foreground">{product.sku}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {t("order.availableInBodega", { count: disponibles })}
-                        </p>
+                        <div className="nx-builder-product-meta">{condicionVisible() && <span className="nx-builder-condition-text"><span aria-hidden="true" />{t(`condition.${condicionDe(product)}`)}</span>}<p className="nx-builder-stock"><Layers3 aria-hidden="true" />{t("order.availableInBodega", { count: disponibles })}</p></div>
                         {enPedido > 0 ? (
-                          <span className="font-tabular mt-0.5 inline-flex text-[11px] font-semibold text-primary">
-                            {t("order.inOrder", { count: enPedido })}
+                          <span className="nx-builder-in-order font-tabular mt-0.5 inline-flex text-[11px] font-semibold text-primary">
+                            <Check aria-hidden="true" />{t("order.inOrder", { count: enPedido })}
                           </span>
                         ) : null}
                       </div>
@@ -539,9 +552,9 @@ const NuevoPedido = () => {
           >
             <div className="nx-order-summary-head mb-3 flex shrink-0 items-center justify-between gap-2">
               <h3 className="nx-builder-cart-title text-sm font-semibold">
-              <ShoppingCart aria-hidden="true" />{t("order.currentOrder")}{" "}
-              <span className="font-normal text-muted-foreground">({t("order.referencesCount", { count: totalReferencias })})</span>
+              <ShoppingCart aria-hidden="true" />{t("order.currentOrder")}
               </h3>
+              <span className="nx-builder-cart-count"><Layers3 aria-hidden="true" />{t("order.referencesCount", { count: totalReferencias })} · {referenciasDistintas} {referenciasDistintas === 1 ? "referencia" : "referencias"}</span>
               <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs lg:hidden" onClick={() => setVistaMovil("catalogo")}><ArrowLeft /> Catálogo</Button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -556,7 +569,7 @@ const NuevoPedido = () => {
                     const disponibles = disponiblesDe(linea.productId, linea.condition, linea.color);
                     return (
                       <li key={claveLinea(linea)} className="nx-order-summary-item">
-                        <div className="flex items-start gap-3">
+                        <div className="nx-builder-line-main flex items-start gap-3">
                           <ProductMiniThumb
                             imageUrl={product?.imageUrl}
                             name={product?.name ?? "Producto"}
@@ -567,21 +580,20 @@ const NuevoPedido = () => {
                             <div className="mt-1">
                               <ConditionBadge condition={linea.condition} />
                             </div>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {t("order.stockOf", { available: disponibles })}
+                            <p className="nx-builder-stock mt-1 text-xs text-muted-foreground">
+                              <Layers3 aria-hidden="true" />{t("order.stockOf", { available: disponibles })}
                             </p>
                           </div>
                         </div>
                         {(product?.colorVariants?.length ?? 0) > 0 ? (
-                          <div className="mt-2 space-y-2">
-                            <Label className="text-xs">Color (opcional por ahora)</Label>
-                            <p className="text-xs text-muted-foreground">También puedes elegirlo al serializar.</p>
+                          <div className="nx-builder-line-colors">
+                            <Label className="text-xs" title="También puedes elegirlo al serializar.">Color (opcional)</Label>
                             <OptionSelect className="nx-emerald-dialog" value={linea.color || undefined}
                               onChange={(value) => cambiarColor(linea, value)}
                               options={(product?.colorVariants ?? []).map((v) => ({
                                 value: v.color, label: v.color,
                               }))}
-                              placeholder="Seleccionar color" />
+                              placeholder="Seleccionar color" triggerClassName="nx-builder-color-select" />
                             <Button size="sm" variant="ghost" type="button" onClick={() => agregarOtroColor(linea)}>
                               <Plus className="h-3.5 w-3.5" /> Otro color de esta referencia
                             </Button>
@@ -636,9 +648,11 @@ const NuevoPedido = () => {
               )}
             </div>
 
+            <div className="nx-builder-actions">
+              <ConfirmDialog contentClassName="nx-emerald-dialog" destructive title="Vaciar pedido" description="Se quitarán todas las referencias de este pedido sin confirmar. El cliente seleccionado se conservará y no se modificará el inventario." confirmLabel="Vaciar referencias" onConfirm={vaciarPedido} trigger={<Button type="button" variant="outline" disabled={creando || lineas.length===0} className="nx-builder-clear"><Trash2 aria-hidden="true" /> Vaciar pedido</Button>} />
             <Button
               type="button"
-              className="nx-order-submit mt-3 w-full shrink-0"
+              className="nx-order-submit w-full shrink-0"
               loading={creando}
               disabled={!customerId || lineas.length === 0 || !clienteCompatible()}
               onClick={() => void confirmar()}
@@ -646,6 +660,7 @@ const NuevoPedido = () => {
               <Check />
               {t("order.confirmOrder")}
             </Button>
+            </div>
           </div>
         </section>
       </div>

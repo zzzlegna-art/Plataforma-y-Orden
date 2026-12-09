@@ -80,8 +80,8 @@ describe("Nuevo pedido · un tipo de producto creado por el usuario", () => {
 
     await user.click(screen.getByRole("button", { name: "Parlantes" }));
     // Al ser "como celular", sí debe mostrar el filtro de condición.
-    expect(screen.getByText("Nuevo")).toBeTruthy();
-    expect(screen.getByText("Seminuevo")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Nuevo" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Seminuevo" })).toBeTruthy();
 
     // Elegir el cliente de repuestos: como "Parlantes" pertenece al grupo repuestos, debe ser
     // compatible (antes de este cambio, cualquier tipo que no fuera literalmente "repuesto" se
