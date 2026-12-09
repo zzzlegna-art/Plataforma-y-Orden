@@ -73,7 +73,7 @@ const Login = () => {
   };
 
   return (
-    <div className="nx-login-premium nx-login-scroll nx-login-emerald nx-login-luxe">
+    <div className="nx-login-premium nx-login-scroll nx-login-emerald nx-login-studio">
       <svg className="nx-login-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <defs>
           <linearGradient id="nx-login-wave" x1="0" y1="0" x2="1" y2=".9"><stop stopColor="var(--nx-wave-deep)"/><stop offset=".52" stopColor="var(--nx-wave-mid)"/><stop offset="1" stopColor="var(--nx-wave-light)"/></linearGradient>
@@ -106,33 +106,17 @@ const Login = () => {
 
       <main className="nx-login-stage">
         <section className="nx-login-story" aria-label="Nexora, plataforma de operaciones">
+          <div className="nx-login-desktop-brand">
+            <BrandLogo variant="horizontal" className="nx-login-desktop-logo" />
+            <span className="nx-login-brand-tagline">SMART OPERATIONS</span>
+          </div>
           <div className="nx-login-story-top">
             <span className="nx-login-workspace-label">GESTIÓN OPERATIVA INTEGRAL</span>
-            <h2 className="nx-login-headline">Todo <span>conectado.</span></h2>
+            <h2 className="nx-login-headline nx-login-mobile-headline">Todo <span>conectado.</span></h2>
+            <h2 className="nx-login-headline nx-login-desktop-headline">Gestión operativa <span>todo en un solo lugar</span></h2>
             <p className="nx-login-story-description">Gestiona el inventario, los pedidos, las garantías y la operación de tu empresa en un solo lugar.</p>
           </div>
           <div className="nx-login-network" aria-label="Módulos conectados en Nexora">
-            <div className="nx-login-network-center">
-              <span className="nx-login-ambient-halo" aria-hidden="true" />
-              <span className="nx-login-floor-glow" aria-hidden="true" />
-              <div className="nx-login-network-core"><BrandLogo variant="symbol" className="nx-login-core-logo" alt="Nexora"/></div>
-              <span className="nx-login-levitation-light" aria-hidden="true" />
-              <svg className="nx-login-pedestal" viewBox="0 0 280 100" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="nx-pedestal-metal" x1="0" y1="0" x2="1" y2="0"><stop stopColor="var(--nx-metal-shadow)"/><stop offset=".18" stopColor="var(--nx-metal-light)"/><stop offset=".42" stopColor="var(--nx-metal-mid)"/><stop offset=".67" stopColor="var(--nx-metal-light)"/><stop offset="1" stopColor="var(--nx-metal-shadow)"/></linearGradient>
-                  <linearGradient id="nx-pedestal-face" x1="0" y1="0" x2="1" y2="0"><stop stopColor="var(--nx-base-deep)"/><stop offset=".24" stopColor="var(--nx-base-top)"/><stop offset=".53" stopColor="var(--nx-base-deep)"/><stop offset=".76" stopColor="var(--nx-base-top)"/><stop offset="1" stopColor="var(--nx-base-deep)"/></linearGradient>
-                  <linearGradient id="nx-pedestal-top" x1="0" y1="0" x2=".7" y2="1"><stop stopColor="var(--nx-metal-light)"/><stop offset=".45" stopColor="var(--nx-base-top)"/><stop offset="1" stopColor="var(--nx-base-deep)"/></linearGradient>
-                  <radialGradient id="nx-pedestal-light"><stop stopColor="var(--nx-luxe-glint)"/><stop offset=".38" stopColor="var(--nx-base-edge)" stopOpacity=".7"/><stop offset="1" stopColor="var(--nx-base-top)" stopOpacity="0"/></radialGradient>
-                </defs>
-                <ellipse cx="140" cy="88" rx="122" ry="10" fill="var(--nx-base-deep)" opacity=".24"/>
-                <path d="M9 60v17c0 13 59 21 131 21s131-8 131-21V60Z" fill="url(#nx-pedestal-metal)" stroke="var(--nx-metal-shadow)" strokeWidth=".7"/>
-                <ellipse cx="140" cy="60" rx="131" ry="24" fill="url(#nx-pedestal-metal)" stroke="var(--nx-luxe-glint)" strokeWidth="1.1"/>
-                <path d="M35 34v24c0 12 47 20 105 20s105-8 105-20V34Z" fill="url(#nx-pedestal-face)" stroke="var(--nx-base-deep)" strokeWidth=".7"/>
-                <path d="M35 58c0 12 47 20 105 20s105-8 105-20" stroke="var(--nx-base-edge)" strokeWidth="2.8" className="nx-login-pedestal-edge"/>
-                <ellipse cx="140" cy="34" rx="105" ry="23" fill="url(#nx-pedestal-top)" stroke="var(--nx-luxe-glint)" strokeWidth="1.1"/>
-                <ellipse cx="140" cy="32" rx="83" ry="15" fill="url(#nx-pedestal-light)" stroke="var(--nx-base-edge)" strokeWidth=".8"/>
-              </svg>
-            </div>
             {MODULES.map(module=>(
               <div key={module.key} className={`nx-login-module nx-login-module-${module.key}`}>
                 <span className="nx-login-module-icon"><module.icon aria-hidden="true" /></span>
@@ -145,7 +129,7 @@ const Login = () => {
         <section className="nx-login-access" aria-labelledby="login-title">
           <div className="nx-login-access-inner">
             <div className="nx-login-access-intro">
-              <span className="nx-login-access-label"><Lock aria-hidden="true" /> Acceso privado</span>
+              <span className="nx-login-access-label"><Lock aria-hidden="true" /><span>Acceso privado</span></span>
               <h1 id="login-title" className="nx-login-access-title">{t("auth.title")}</h1>
               <p>Ingresa con tu cuenta de trabajo.</p>
             </div>

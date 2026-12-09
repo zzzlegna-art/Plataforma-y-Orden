@@ -109,14 +109,14 @@ describe("Login · referencia visual de escritorio",()=>{
     dibujar(vi.fn().mockResolvedValue({ok:false}));
     expect(screen.getByRole("heading",{name:"Todo conectado."})).toBeTruthy();
     expect(screen.queryByText("Todo en orden.")).toBeNull();
-    expect(document.querySelector('.nx-login-core-logo img')?.getAttribute("src")).toContain("/branding/nexora-symbol.png");
-    expect(document.querySelector(".nx-login-pedestal")).toBeTruthy();
+    expect(document.querySelector('.nx-login-desktop-logo img')?.getAttribute("src")).toContain("/branding/nexora-horizontal-light.png");
+    expect(document.querySelector(".nx-login-pedestal")).toBeNull();
     expect(document.querySelector(".nx-login-network-orbit")).toBeNull();
-    expect(document.querySelector(".nx-login-toolbar > .nx-login-wordmark")).toBeNull();
+    expect(document.querySelector(".nx-login-network-core")).toBeNull();
+    expect(document.querySelector(".nx-login-desktop-headline")?.textContent).toBe("Gestión operativa todo en un solo lugar");
     const css=readFileSync("src/pages/login/login-premium.css","utf8");
     expect(css).toContain(".nx-login-mobile-brand {display:none;}");
     expect(css).toContain(".nx-login-footnote {display:none;}");
-    expect(css).toContain("nx-login-float");
     expect(css).toContain("#176b40");
     expect(css).toContain("#79d99a");
   });
@@ -144,24 +144,24 @@ describe("Login · referencia visual móvil",()=>{
     const styles=readFileSync("src/pages/login/login-premium.css","utf8");
     const mobile=styles.slice(styles.indexOf("/* Mobile reference:"));
     expect(mobile).toContain("@media (max-width:820px)");
-    expect(mobile).toContain(".nx-login-network-center {display:none;}");
+    expect(mobile).toContain(".nx-login-desktop-brand,.nx-login-desktop-headline {display:none;}");
     expect(mobile).toContain("repeat(4,minmax(0,1fr))");
     expect(mobile).toContain(".nx-login-mobile-brand {display:flex");
     expect(mobile).toContain("font-size:16px");
   });
 });
 
-describe("Login · acabados Luxe de escritorio",()=>{
- it("conserva un formulario, pedestal y cuatro módulos sin órbita duplicada",()=>{
+describe("Login · Studio Emerald",()=>{
+ it("elimina la decoración anterior y conserva un formulario y cuatro módulos",()=>{
    dibujar(vi.fn().mockResolvedValue({ok:false}));
-   expect(document.querySelector(".nx-login-luxe")).toBeTruthy();
-   expect(document.querySelectorAll(".nx-login-pedestal")).toHaveLength(1);
+   expect(document.querySelector(".nx-login-studio")).toBeTruthy();
+   expect(document.querySelectorAll(".nx-login-pedestal")).toHaveLength(0);
    expect(document.querySelectorAll(".nx-login-module-icon")).toHaveLength(4);
    expect(document.querySelectorAll(".nx-login-form")).toHaveLength(1);
-   expect(document.querySelector(".nx-login-network-orbit")).toBeNull();
    const styles=readFileSync("src/pages/login/login-premium.css","utf8");
-   expect(styles).toContain("nx-luxe-levitate 4.8s cubic-bezier(.37,0,.63,1) infinite alternate");
-   expect(styles).toContain("translate3d(0,-22px,0)");
-   expect(styles).toContain("prefers-reduced-motion:reduce");
+   expect(styles).toContain(".nx-login-studio .nx-login-network {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))");
+   expect(styles).not.toContain("nx-luxe-levitate");
+   expect(styles).toContain("color-scheme:dark;");
+   expect(styles).toContain("-webkit-box-shadow:0 0 0 1000px var(--nx-field-bg) inset !important");
  });
 });
