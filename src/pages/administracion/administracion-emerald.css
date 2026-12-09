@@ -1,0 +1,102 @@
+/* NEXORA Administración Emerald — shared workspace, no redundant header rails. */
+.nx-management.nx-admin.nx-admin-executive.nx-admin-emerald {
+ --ae-panel:#fff;--ae-canvas:#f5f7f6;--ae-line:#dce5df;--ae-ink:#14251d;--ae-muted:#53675b;--ae-green:#176b40;--ae-soft:#edf5ef;
+ --ae-gradient:linear-gradient(115deg,#258044,#115e3a);
+ --ac-line:var(--ae-line);--ac-text:var(--ae-ink);--ac-muted:var(--ae-muted);--ac-surface:var(--ae-panel);
+ gap:0;min-width:0;width:100%;max-width:1740px;color:var(--ae-ink);padding-bottom:24px;
+}
+html.dark .nx-management.nx-admin.nx-admin-executive.nx-admin-emerald {
+ --ae-panel:#10281f;--ae-canvas:#0a1913;--ae-line:#284638;--ae-ink:#edf6ef;--ae-muted:#a9bfb1;--ae-green:#79d99a;--ae-soft:#19382a;
+}
+.nx-admin-executive.nx-admin-emerald .nx-admin-masthead {
+ border:1px solid #176b40;border-radius:16px 16px 0 0;box-shadow:none;
+ background:radial-gradient(ellipse at 94% 110%,#79d99a35,transparent 48%),linear-gradient(115deg,#0b3524,#115e3a 78%,#258044);
+}
+.nx-admin-executive.nx-admin-emerald .nx-admin-masthead::before {
+ top:-80%;right:-5%;width:54%;height:240%;border:1px solid #79d99a55;border-radius:50%;transform:rotate(-25deg);background:linear-gradient(145deg,#79d99a1a,transparent 62%);box-shadow:0 0 0 28px #79d99a0a;
+}
+.nx-admin-emerald .nx-admin-masthead::after {content:"";position:absolute;right:0;bottom:0;width:43%;height:100%;border-radius:100% 0 0 0;border-top:1px solid #79d99a66;background:linear-gradient(145deg,#79d99a19,transparent);pointer-events:none;z-index:-1;}
+.nx-admin-executive.nx-admin-emerald .nx-admin-page-title {min-height:148px;padding:clamp(22px,3vw,40px);align-items:center;justify-content:flex-start;}
+.nx-admin-executive.nx-admin-emerald .nx-admin-page-title h1 {font-size:clamp(1.75rem,3vw,2.5rem);font-weight:750;color:#f5fff8;line-height:1.2;white-space:normal;}
+.nx-admin-executive.nx-admin-emerald .nx-admin-page-title p {color:#d5e8dc;font-size:.9rem;line-height:1.5;margin-top:6px;}
+.nx-admin-emerald .nx-admin-page-copy::after {content:"";display:block;width:48px;height:4px;border-radius:4px;background:#79d99a;margin-top:16px;}
+.nx-admin-executive.nx-admin-emerald .nx-admin-workspace {grid-template-columns:minmax(176px,225px) minmax(0,1fr);align-items:stretch;gap:0;border:1px solid var(--ae-line);border-top:0;border-radius:0 0 16px 16px;background:var(--ae-panel);overflow:clip;}
+.nx-admin-executive.nx-admin-emerald .nx-admin-rail {position:static;border:0;border-right:1px solid var(--ae-line);background:var(--ae-canvas);border-radius:0;box-shadow:none;padding:22px 12px;}
+.nx-admin-emerald .nx-admin-rail-label {padding:7px 9px 17px;color:var(--ae-muted);font-size:.68rem;font-weight:720;text-transform:uppercase;letter-spacing:.08em;}
+.nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-nav {display:flex;flex-direction:column;gap:5px;align-items:stretch;border:0;padding:0;background:transparent;box-shadow:none;}
+.nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-nav [role=tab] {min-height:45px;padding:10px 12px;gap:12px;color:var(--ae-muted);background:transparent;border:1px solid transparent;box-shadow:none;font-size:.82rem;font-weight:630;}
+.nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-nav [role=tab][data-state=active] {color:var(--ae-green);background:var(--ae-soft);border-color:var(--ae-line);box-shadow:inset 3px 0 var(--ae-green);font-weight:720;}
+.nx-admin-emerald .nx-admin-nav [role=tab] svg {color:var(--ae-green);width:19px;height:19px;}
+.nx-admin-executive.nx-admin-emerald .nx-admin-workarea {min-width:0;min-height:400px;padding:clamp(19px,2.4vw,34px);border:0;border-radius:0;background:var(--ae-panel);box-shadow:none;}
+.nx-admin-emerald .nx-admin-workarea-head {padding:0 0 14px;margin-bottom:18px;border-bottom:1px solid var(--ae-line);}
+.nx-admin-emerald :is(.nx-admin-workarea-head,.nx-admin-users-heading) h2 {font-size:clamp(1.23rem,2vw,1.65rem);line-height:1.25;font-weight:740;color:var(--ae-ink);letter-spacing:-.035em;}
+.nx-admin-emerald :is(.nx-admin-workarea-head,.nx-admin-users-heading) p {font-size:.83rem;color:var(--ae-muted);line-height:1.45;margin-top:5px;}
+.nx-admin-emerald .nx-admin-users {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;}
+.nx-admin-emerald .nx-admin-users.space-y-4 > * + * {margin-top:0;margin-bottom:0;}
+.nx-admin-emerald .nx-admin-users-heading {grid-column:1;grid-row:1;display:flex;gap:13px;align-items:center;min-width:0;}
+.nx-admin-emerald .nx-admin-section-icon {width:48px;height:48px;flex:none;display:grid;place-items:center;color:var(--ae-green);background:var(--ae-soft);border-radius:12px;}
+.nx-admin-emerald .nx-admin-section-icon svg {width:26px;height:26px;stroke-width:1.8;}
+.nx-admin-emerald .nx-admin-create-slot {grid-column:2;grid-row:1;}
+.nx-admin-emerald .nx-admin-new-user {min-height:44px;padding:10px 18px;border-radius:11px;background:var(--ae-gradient);color:#fff;box-shadow:none;font-weight:680;}
+.nx-admin-emerald .nx-admin-new-user:hover {filter:brightness(1.08);}
+.nx-admin-emerald .nx-admin-users-note {grid-column:1/-1;grid-row:2;display:flex;align-items:flex-start;gap:11px;padding:13px 15px;border-radius:10px;color:var(--ae-muted);background:var(--ae-soft);font-size:.82rem;line-height:1.5;}
+.nx-admin-emerald .nx-admin-users-note svg {flex:none;width:20px;height:20px;color:var(--ae-green);}
+.nx-admin-executive.nx-admin-emerald .nx-admin-users-table {grid-column:1/-1;grid-row:3;border:1px solid var(--ae-line);border-radius:12px;background:var(--ae-panel);box-shadow:none;min-width:0;}
+.nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-users-table thead th {height:43px;background:var(--ae-soft);color:var(--ae-muted);font-weight:690;letter-spacing:.035em;font-size:.67rem;padding:9px 12px;white-space:nowrap;}
+.nx-admin-executive.nx-admin-emerald .nx-admin-users-table tbody tr {height:65px;background:transparent;border-color:var(--ae-line);}
+.nx-admin-executive.nx-admin-emerald .nx-admin-users-table tbody td {padding:10px 12px;border-color:var(--ae-line);}
+.nx-admin-emerald .nx-admin-user-avatar {width:38px;height:38px;border:0;background:var(--ae-soft);color:var(--ae-green);font-size:.83rem;border-radius:10px;}
+.nx-admin-emerald .nx-admin-user-person {gap:10px;}
+.nx-admin-emerald .nx-admin-user-person p:first-child {font-weight:660;}
+.nx-admin-emerald .nx-admin-user-person p {overflow-wrap:anywhere;white-space:normal;}
+.nx-admin-emerald .nx-admin-user-actions {flex-wrap:nowrap;gap:6px;}
+.nx-admin-emerald .nx-admin-user-actions .nx-admin-user-action {width:36px;height:36px;min-width:36px;min-height:36px;padding:0;background:transparent;border:1px solid var(--ae-line);color:var(--ae-ink);box-shadow:none;border-radius:9px;}
+.nx-admin-emerald .nx-admin-user-action svg {width:17px;height:17px;flex:none;}
+.nx-admin-emerald .nx-admin-user-actions .nx-admin-action-label {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.nx-admin-emerald .nx-admin-user-action[data-danger=true] {color:hsl(var(--destructive));}
+.nx-admin-emerald :is(button,a,summary):focus-visible {outline:2px solid var(--ae-green);outline-offset:2px;}
+.nx-admin-account-dialog.nx-emerald-dialog {background:hsl(var(--card));box-shadow:0 20px 60px -30px #0008;border-radius:14px;}
+.nx-admin-emerald .nx-admin-user-mobile {display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:7px 10px;align-items:start;}
+.nx-admin-emerald .nx-admin-user-mobile-info {min-width:0;overflow-wrap:anywhere;}
+.nx-admin-emerald .nx-admin-user-mobile-info > p:first-child {font-size:.86rem;line-height:1.3;}
+.nx-admin-emerald .nx-admin-user-mobile-info > p:nth-child(2) {font-size:.7rem;margin-top:3px;overflow-wrap:anywhere;}
+.nx-admin-emerald .nx-admin-user-mobile-meta {display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px;}
+.nx-admin-emerald .nx-admin-user-mobile-meta > span:first-child {background:transparent;border:0;padding:0;}
+.nx-admin-emerald .nx-admin-user-mobile-status {display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
+.nx-admin-emerald .nx-admin-mobile-actions {grid-column:1/-1;min-width:0;}
+.nx-admin-emerald .nx-admin-mobile-actions summary {display:flex;align-items:center;justify-content:center;width:44px;height:44px;list-style:none;margin-left:auto;border-radius:9px;color:var(--ae-muted);cursor:pointer;}
+.nx-admin-emerald .nx-admin-mobile-actions summary::-webkit-details-marker {display:none;}
+.nx-admin-emerald .nx-admin-mobile-actions summary svg {width:20px;height:20px;}
+.nx-admin-emerald .nx-admin-mobile-action-list {display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 3px;border-top:1px solid var(--ae-line);}
+.nx-admin-emerald .nx-admin-mobile-action-list button {min-height:44px;max-width:100%;white-space:normal;text-align:left;}
+@media(max-width:1040px) {
+ .nx-admin-executive.nx-admin-emerald .nx-admin-workspace {grid-template-columns:minmax(0,1fr);}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-rail {border:0;border-bottom:1px solid var(--ae-line);padding:12px;}
+ .nx-admin-emerald .nx-admin-rail-label {display:none;}
+ .nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-nav {flex-direction:row;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;flex-wrap:nowrap;gap:7px;padding:1px 1px 7px;}
+ .nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-nav [role=tab] {width:auto;flex:0 0 auto;min-height:44px;}
+}
+@media(max-width:767px) {
+ .nx-admin-executive.nx-admin-emerald .nx-admin-masthead {border-radius:12px 12px 0 0;}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-page-title {min-height:116px;padding:18px;}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-page-title h1 {font-size:1.65rem;}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-page-title p {font-size:.8rem;}
+ .nx-admin-emerald .nx-admin-page-copy::after {margin-top:12px;width:35px;}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-workspace {border-radius:0 0 12px 12px;}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-rail {padding:9px;}
+ .nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-nav [role=tab] {flex:0 0 78px;width:78px;min-height:69px;flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:7px 3px;font-size:.68rem;white-space:normal;text-align:center;line-height:1.2;}
+ .nx-management.nx-admin.nx-admin-executive.nx-admin-emerald .nx-admin-nav [role=tab][data-state=active] {box-shadow:inset 0 -2px var(--ae-green);}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-workarea {min-height:0;padding:15px 11px;}
+ .nx-admin-emerald .nx-admin-users {grid-template-columns:minmax(0,1fr);gap:13px;}
+ .nx-admin-emerald .nx-admin-users-heading {grid-column:1;grid-row:1;gap:8px;}
+ .nx-admin-emerald .nx-admin-section-icon {display:none;}
+ .nx-admin-emerald .nx-admin-users-heading h2 {font-size:1.2rem;}
+ .nx-admin-emerald .nx-admin-users-heading p {font-size:.76rem;}
+ .nx-admin-emerald .nx-admin-users-note {grid-row:2;padding:10px;gap:8px;font-size:.75rem;}
+ .nx-admin-executive.nx-admin-emerald .nx-admin-users-table {grid-row:3;}
+ .nx-admin-emerald .nx-admin-users-table > .divide-y > div {padding:11px 8px;}
+ .nx-admin-emerald .nx-admin-create-slot {grid-column:1;grid-row:4;}
+ .nx-admin-emerald .nx-admin-new-user {width:100%;min-height:48px;}
+ .nx-admin-emerald .nx-admin-mobile-actions:not([open]) {margin-top:-4px;}
+}
+@media(prefers-reduced-motion:reduce) {.nx-admin-emerald button,.nx-admin-emerald summary {animation:none!important;transition:none!important;transform:none!important;}}

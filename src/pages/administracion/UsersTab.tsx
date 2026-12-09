@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { KeyRound, Pencil, Plus, UserCog, UserPlus } from "lucide-react";
+import { Ban, CheckCircle2, Info, KeyRound, MoreVertical, Pencil, Plus, UserCog, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { DataTable } from "@/components/shared/data-table";
@@ -95,12 +95,12 @@ const CreateUserDialog = () => {
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) setOpen(next); }}>
       <DialogTrigger asChild>
-        <Button>
+        <Button className="nx-admin-new-user">
           <Plus />
           {t("user.new")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="nx-admin-account-dialog sm:max-w-md">
+      <DialogContent className="nx-admin-account-dialog nx-emerald-dialog sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("user.createTitle")}</DialogTitle>
           <DialogDescription>{t("user.createDescription")}</DialogDescription>
@@ -193,12 +193,12 @@ const ResetPasswordDialog = ({ user }: { user: User }) => {
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) setOpen(next); }}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="ghost" className="whitespace-nowrap">
-          <KeyRound />
-          {t("user.resetPassword")}
+        <Button size="sm" variant="outline" className="nx-admin-user-action" title={t("user.resetPassword")} aria-label={t("user.resetPassword")}>
+          <KeyRound aria-hidden="true" />
+          <span className="nx-admin-action-label">{t("user.resetPassword")}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="nx-admin-account-dialog sm:max-w-sm">
+      <DialogContent className="nx-admin-account-dialog nx-emerald-dialog sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("user.resetPasswordTitle")}</DialogTitle>
           <DialogDescription>{user.email}</DialogDescription>
@@ -259,12 +259,12 @@ const EditUserDialog = ({ user, onSave }: { user: User; onSave: (role: Role) => 
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Pencil />
-          {t("common.edit")}
+        <Button size="sm" variant="outline" className="nx-admin-user-action" title={t("common.edit")} aria-label={t("common.edit")}>
+          <Pencil aria-hidden="true" />
+          <span className="nx-admin-action-label">{t("common.edit")}</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="nx-admin-account-dialog sm:max-w-sm">
+      <DialogContent className="nx-admin-account-dialog nx-emerald-dialog sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("user.editTitle")}</DialogTitle>
           <DialogDescription>{user.email}</DialogDescription>
@@ -322,15 +322,17 @@ export const UsersTab = () => {
 
   return (
     <div className="nx-admin-users space-y-4">
-      <div className="nx-admin-users-top flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="max-w-xl text-sm text-muted-foreground">{t("user.tabDescription")}</p>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <div className="flex items-start gap-2 rounded-lg border bg-card p-3 text-xs text-muted-foreground sm:max-w-xs">
-            <UserPlus className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <p>{t("user.inviteHint")}</p>
-          </div>
-          <CreateUserDialog />
+      <div className="nx-admin-users-heading">
+        <span className="nx-admin-section-icon" aria-hidden="true"><UsersRound /></span>
+        <div className="min-w-0">
+          <h2>Equipo y usuarios</h2>
+          <p>Directorio de cuentas y asignación de perfiles.</p>
         </div>
+      </div>
+      <div className="nx-admin-create-slot"><CreateUserDialog /></div>
+      <div className="nx-admin-users-note">
+        <Info aria-hidden="true" />
+        <p>{t("user.tabDescription")}</p>
       </div>
 
       <DataTable
@@ -341,36 +343,38 @@ export const UsersTab = () => {
         emptyDescription={t("user.emptyDescription")}
         emptyIcon={UserCog}
         renderCard={(user) => (
-          <div className="space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="truncate font-medium">{user.fullName}</p>
-                <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-              </div>
-              <ActiveBadge isActive={user.isActive} />
+          <div className="nx-admin-user-mobile">
+            <span className="nx-admin-user-avatar" aria-hidden="true">{user.fullName.trim().slice(0,1).toUpperCase()}</span>
+            <div className="nx-admin-user-mobile-info">
+              <p className="font-medium">{user.fullName}</p>
+              <p className="text-xs text-muted-foreground">{user.email}</p>
+              <div className="nx-admin-user-mobile-meta">{roleBadge(user)}<span className="text-xs text-muted-foreground">{t("user.createdAt")}: {formatDate(user.createdAt)}</span></div>
             </div>
-            <div className="flex items-center gap-2">
-              {roleBadge(user)}
-              {user.id === currentUser?.id ? (
-                <span className="text-xs text-muted-foreground">{t("user.itsYou")}</span>
-              ) : null}
+            <div className="nx-admin-user-mobile-status">
+              <ActiveBadge isActive={user.isActive} />
+              {user.id === currentUser?.id ? <span className="text-xs text-muted-foreground">{t("user.itsYou")}</span> : null}
             </div>
             {user.id === currentUser?.id ? null : (
-              <div className="flex flex-wrap gap-2">
-                <EditUserDialog user={user} onSave={(role) => changeRole(user, role)} />
-                <ResetPasswordDialog user={user} />
-                <ConfirmDialog
-                  trigger={
-                    <Button size="sm" variant="ghost">
-                      {user.isActive ? t("common.deactivate") : t("common.activate")}
-                    </Button>
-                  }
-                  title={user.isActive ? t("user.deactivateTitle") : t("user.activateTitle")}
-                  description={t("user.toggleDescription")}
-                  destructive={user.isActive}
-                  onConfirm={() => toggleActive(user)}
-                />
-              </div>
+              <details className="nx-admin-mobile-actions">
+                <summary aria-label={t("common.actions")} title={t("common.actions")}><MoreVertical aria-hidden="true" /></summary>
+                <div className="nx-admin-mobile-action-list">
+                  <EditUserDialog user={user} onSave={(role) => changeRole(user, role)} />
+                  <ResetPasswordDialog user={user} />
+                  <ConfirmDialog
+                    contentClassName="nx-emerald-dialog"
+                    trigger={
+                      <Button size="sm" variant="outline" className="nx-admin-user-action nx-admin-user-state" data-danger={user.isActive}>
+                        {user.isActive ? <Ban aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
+                        <span className="nx-admin-action-label">{user.isActive ? t("common.deactivate") : t("common.activate")}</span>
+                      </Button>
+                    }
+                    title={user.isActive ? t("user.deactivateTitle") : t("user.activateTitle")}
+                    description={t("user.toggleDescription")}
+                    destructive={user.isActive}
+                    onConfirm={() => toggleActive(user)}
+                  />
+                </div>
+              </details>
             )}
           </div>
         )}
@@ -415,13 +419,15 @@ export const UsersTab = () => {
               user.id === currentUser?.id ? (
                 <span className="text-xs text-muted-foreground">{t("user.itsYou")}</span>
               ) : (
-                <div className="flex flex-wrap justify-end gap-1">
+                <div className="nx-admin-user-actions flex flex-wrap justify-end gap-1">
                   <EditUserDialog user={user} onSave={(role) => changeRole(user, role)} />
                   <ResetPasswordDialog user={user} />
                   <ConfirmDialog
+                    contentClassName="nx-emerald-dialog"
                     trigger={
-                      <Button size="sm" variant="ghost" className="whitespace-nowrap">
-                        {user.isActive ? t("common.deactivate") : t("common.activate")}
+                      <Button size="sm" variant="outline" className="nx-admin-user-action nx-admin-user-state" data-danger={user.isActive} aria-label={user.isActive ? t("common.deactivate") : t("common.activate")} title={user.isActive ? t("common.deactivate") : t("common.activate")}>
+                        {user.isActive ? <Ban aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
+                        <span className="nx-admin-action-label">{user.isActive ? t("common.deactivate") : t("common.activate")}</span>
                       </Button>
                     }
                     title={user.isActive ? t("user.deactivateTitle") : t("user.activateTitle")}

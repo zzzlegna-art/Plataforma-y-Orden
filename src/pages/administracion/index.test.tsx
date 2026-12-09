@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -79,3 +80,18 @@ describe("Matriz multisede informativa", () => {
   });
 });
 
+
+describe("Administración Emerald", () => {
+  it("conserva las seis secciones administrativas y elimina el encabezado repetido", () => {
+    isAdmin = true;
+    const { container } = render(<MemoryRouter initialEntries={["/administracion"]}><Administracion /></MemoryRouter>);
+    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    expect(container.querySelector(".nx-admin-emerald")).toBeTruthy();
+    expect(container.querySelector(".nx-admin-masthead-rail")).toBeNull();
+    expect(container.querySelector(".nx-admin-masthead-footer")).toBeNull();
+    const css = readFileSync("src/pages/administracion/administracion-emerald.css", "utf8");
+    expect(css).toContain("#176b40");
+    expect(css).toContain("#79d99a");
+    expect(css).toContain("overflow-x:auto");
+  });
+});
