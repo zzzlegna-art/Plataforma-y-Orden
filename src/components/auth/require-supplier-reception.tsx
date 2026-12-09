@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { StartupSettled } from "@/store/startup-context";
 
 import { usePermissions } from "@/hooks/use-permissions";
 
@@ -38,6 +39,7 @@ export const RequireSupplierReception = ({ children }: { children: ReactNode }) 
 
   if (!allowed) {
     return <section className="mx-auto max-w-xl space-y-4 p-6">
+      <StartupSettled outcome="blocked" />
       <h1 className="text-xl font-semibold">Recepción exclusiva de la sede principal</h1>
       <p className="text-sm text-muted-foreground">
         Las compras de proveedores solo se reciben en Bodega 6A mediante un

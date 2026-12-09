@@ -37,6 +37,7 @@ import {
 import { cloneDb, DomainError, emptyDb } from "@/lib/db";
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
+import { StartupContext } from "./startup-context";
 
 /** Inventario vacío mientras no hay sesión: las rutas privadas no se muestran. */
 const DB_VACIA = emptyDb();
@@ -183,7 +184,7 @@ const serialesModificados = (antes: Db, despues: Db): string[] => {
   return [...seriales];
 };
 
-export const AppProvider = ({ children }: { children: React.ReactNode }) => {
+export const AppProvider = ({ children, trackWorkspace = false }: { children: React.ReactNode; trackWorkspace?: boolean }) => {
   const [db, setDb] = useState<Db | null>(null);
   const [user, setUser] = useState<Actor | null>(null);
   const [ready, setReady] = useState(false);
@@ -191,6 +192,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   // Sesión abriéndose: mientras se verifica el perfil y se descarga el inventario.
   const [abriendo, setAbriendo] = useState(false);
   const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("connection");
+  const [startupPending, setStartupPending] = useState(false);
+  const startupAttemptRef = useRef<number | null>(null);
   // Guardados en curso en el servidor (para el aviso global "Guardando…").
   const [guardando, setGuardando] = useState(0);
   const dbRef = useRef<Db | null>(null);
@@ -280,12 +283,16 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       const intento = ++intentoSesionRef.current;
 
       if (!id) {
+        startupAttemptRef.current = null;
+        setStartupPending(false);
         setAbriendo(false);
         aplicarUsuario(null);
         aplicarDb(null);
         return;
       }
 
+      startupAttemptRef.current = null;
+      setStartupPending(false);
       setLoadingPhase("connection");
       setAbriendo(true);
       try {
@@ -329,8 +336,13 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
         if (intentoSesionRef.current !== intento) return;
+        // El primer módulo debe estar montado antes de finalizar el inicio.
+        if (trackWorkspace) {
+          startupAttemptRef.current = intento;
+          setStartupPending(true);
+        }
         aplicarUsuario(actor);
-        setLoadingPhase("finish");
+        if (!trackWorkspace) setLoadingPhase("finish");
       } catch (error) {
         // Si el perfil no se pudo consultar por un fallo temporal, deja la sesión
         // reintentable. No confundas un error de red con una cuenta inactiva.
@@ -343,7 +355,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         if (intentoSesionRef.current === intento) setAbriendo(false);
       }
     },
-    [aplicarDb, aplicarUsuario, t],
+    [aplicarDb, aplicarUsuario, t, trackWorkspace],
   );
 
   useEffect(() => {
@@ -670,6 +682,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = useCallback(async () => {
     // Una carga de sesión pendiente ya no debe poder volver a autenticar la interfaz.
     intentoSesionRef.current += 1;
+    startupAttemptRef.current = null;
+    setStartupPending(false);
     sesionRef.current = null;
     pendientesRef.current = [];
     setAbriendo(false);
@@ -816,21 +830,45 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     [db, ready, user, run, aplicarCambios, refrescar, refrescarSerial, login, logout],
   );
 
+  // Solo se acepta la confirmación de la sesión que abrió el espacio actual.
+  const startupSettled = useCallback((outcome: "mounted" | "blocked") => {
+    if (startupAttemptRef.current !== intentoSesionRef.current) return;
+    if (outcome === "blocked") {
+      startupAttemptRef.current = null;
+      setStartupPending(false);
+      return;
+    }
+    setLoadingPhase("finish");
+  }, []);
+
+  // Finalizar después de confirmar el montaje y aplicar la sesión a React.
+  // No hay un tiempo mínimo ni un intervalo que avance las etapas.
+  useEffect(() => {
+    if (!startupPending || loadingPhase !== "finish" || abriendo || !ready || !user || !db) return;
+    if (startupAttemptRef.current !== intentoSesionRef.current) return;
+    startupAttemptRef.current = null;
+    setStartupPending(false);
+  }, [startupPending, loadingPhase, abriendo, ready, user, db]);
+
+  const startupValue = useMemo(() => ({ pending: startupPending, settle: startupSettled }), [startupPending, startupSettled]);
+
   if (user && !db) {
     return <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} />;
   }
 
   // La pantalla de carga se dibuja encima (sin desmontar la app) al abrir y al
   // iniciar sesión: así el formulario de acceso conserva sus mensajes de error.
-  const cargando = !ready || abriendo;
+  const cargando = !ready || abriendo || startupPending;
 
   return (
     <AppContext.Provider value={value}>
+      <StartupContext.Provider value={startupValue}>
       {children}
       {cargando ? (
         <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} />
       ) : null}
       <BusyIndicator active={guardando > 0} />
+      </StartupContext.Provider>
     </AppContext.Provider>
   );
 };

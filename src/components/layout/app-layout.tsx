@@ -1,5 +1,6 @@
 import { Suspense, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
+import { StartupSettled } from "@/store/startup-context";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ export const AppLayout = () => {
   );
   if (workspace.status === "full") return (
     <main className="flex min-h-screen items-center justify-center bg-background p-6">
+      <StartupSettled outcome="blocked" />
       <section className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-7 text-center shadow-sm">
         <p className="text-sm font-bold uppercase tracking-widest text-primary">Nexora · Next 1 / 2 / 3</p>
         <h1 className="text-xl font-bold">Ya están ocupados los tres espacios</h1>

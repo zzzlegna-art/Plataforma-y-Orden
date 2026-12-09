@@ -20,7 +20,7 @@ const App = () => {
   return (
     <ThemeProvider attribute="class" defaultTheme="dark">
       <TooltipProvider>
-        <AppProvider>
+        <AppProvider trackWorkspace>
           <Sonner />
           <UpdateWatcher />
           <RouterProvider router={router} />

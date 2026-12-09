@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@/components/shared/busy-indicator", () => ({ BusyIndicator: () => null }));
-vi.mock("@/components/shared/loading-screen", () => ({ LoadingScreen: () => null }));
+vi.mock("@/components/shared/loading-screen", () => ({ LoadingScreen: ({ phase }: { phase: string }) => <div data-testid="startup-phase">{phase}</div> }));
 vi.mock("@/lib/format", () => ({ APP_CURRENCY: "COP", setAppCurrency: mocks.setAppCurrency }));
 vi.mock("@/lib/backend", () => ({
   detalleTecnico: (value: string) => value,
@@ -46,6 +46,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { emptyDb } from "@/lib/db";
 import { AppProvider } from "@/store/app-provider";
 import { AppContext } from "@/store/contexts";
+import { StartupSettled } from "@/store/startup-context";
 
 const session = { user: { id: "user-1", email: "admin@example.com" }, access_token: "token" };
 const perfil = { id: "user-1", email: "admin@example.com", full_name: "Admin", role: "admin", is_active: true };
@@ -299,5 +300,33 @@ describe("AppProvider · disponibilidad de IMEI tras una devolución o recepció
     expect(mocks.pullSerialSnapshot).toHaveBeenCalledTimes(2);
     expect(mocks.pullDb).toHaveBeenCalledTimes(1);
     expect(mocks.pushDb).not.toHaveBeenCalled();
+  });
+});
+
+describe("Inicio real de NEXORA", () => {
+  it("espera el perfil, la descarga y el montaje real del primer módulo", async () => {
+    let resolveProfile!: (value: typeof perfil) => void;
+    let resolveInventory!: (value: ReturnType<typeof emptyDb>) => void;
+    mocks.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+    mocks.getSession.mockResolvedValue({ data: { session } });
+    mocks.consultarPerfilSesion.mockImplementation(() => new Promise(resolve => { resolveProfile = resolve; }));
+    mocks.pullDb.mockImplementation(() => new Promise(resolve => { resolveInventory = resolve; }));
+    mocks.suscribirCambios.mockReturnValue(vi.fn());
+    mocks.setAuth.mockResolvedValue(undefined);
+    const RouteHarness = ({ mounted }: { mounted: boolean }) => {
+      const value = useContext(AppContext);
+      return value?.user && mounted ? <StartupSettled /> : null;
+    };
+    const { rerender } = render(<AppProvider trackWorkspace><RouteHarness mounted={false}/></AppProvider>);
+    await waitFor(() => expect(mocks.consultarPerfilSesion).toHaveBeenCalled());
+    expect(screen.getByTestId("startup-phase").textContent).toBe("connection");
+    expect(mocks.pullDb).not.toHaveBeenCalled();
+    mocks.consultarPerfilSesion.mockResolvedValue(perfil);
+    resolveProfile(perfil);
+    await waitFor(() => expect(screen.getByTestId("startup-phase").textContent).toBe("inventory"));
+    resolveInventory(emptyDb());
+    await waitFor(() => expect(screen.getByTestId("startup-phase").textContent).toBe("modules"));
+    rerender(<AppProvider trackWorkspace><RouteHarness mounted={true}/></AppProvider>);
+    await waitFor(() => expect(screen.queryByTestId("startup-phase")).toBeNull());
   });
 });

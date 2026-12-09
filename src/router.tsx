@@ -1,5 +1,6 @@
-import { lazy } from "react";
-import { Navigate } from "react-router-dom";
+import { lazy, type ComponentType } from "react";
+import { Navigate, useRouteError } from "react-router-dom";
+import { StartupSettled } from "./store/startup-context";
 
 import { RequireAuth, RequirePermission } from "./components/auth/require-auth";
 import { RequireSupplierReception } from "./components/auth/require-supplier-reception";
@@ -8,29 +9,41 @@ import Login from "./pages/login";
 import PublicLanding from "./pages/public";
 import NotFound from "./pages/NotFound";
 
+// El marcador queda dentro de Suspense: no se monta mientras el import o la página suspendan.
+const startupPage = (load: () => Promise<{ default: ComponentType }>) => lazy(async () => {
+  const { default: Page } = await load();
+  return { default: function StartupPage() { return <><Page /><StartupSettled /></>; } };
+});
+
+const StartupRouteError = () => {
+  const error = useRouteError();
+  // No declarar módulos listos si falló la carga; dejar visible una salida recuperable.
+  return <main className="flex min-h-screen items-center justify-center bg-background p-6"><StartupSettled outcome="blocked" /><section className="max-w-md space-y-4 text-center"><h1 className="text-xl font-semibold">No se pudo abrir esta sección</h1><p className="text-sm text-muted-foreground">Comprueba tu conexión y vuelve a intentar.</p><button type="button" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground" onClick={() => window.location.reload()}>Reintentar</button>{error instanceof Error && import.meta.env.DEV ? <p className="text-xs">{error.message}</p> : null}</section></main>;
+};
+
 // Only load the pages needed for the current route. Keep authentication,
 // permission checks and the shared navigation shell available immediately.
-const Administracion = lazy(() => import("./pages/administracion"));
-const Clientes = lazy(() => import("./pages/clientes"));
-const Garantias = lazy(() => import("./pages/garantias"));
-const GarantiaDetalle = lazy(() => import("./pages/garantias/detalle"));
-const Inventario = lazy(() => import("./pages/inventario"));
-const ProductoDetalle = lazy(() => import("./pages/inventario/detalle"));
-const Panel = lazy(() => import("./pages/panel"));
-const Pedidos = lazy(() => import("./pages/pedidos"));
-const NuevoPedido = lazy(() => import("./pages/pedidos/nuevo"));
-const PedidoRapido = lazy(() => import("./pages/pedidos/rapido"));
-const PedidoDetalle = lazy(() => import("./pages/pedidos/detalle"));
-const PedidoHistoricoDetalle = lazy(() => import("./pages/pedidos/historial/detalle"));
-const Recepciones = lazy(() => import("./pages/recepcion"));
-const NuevaRecepcion = lazy(() => import("./pages/recepcion/nueva"));
-const TrazabilidadSeriales = lazy(() => import("./pages/trazabilidad"));
+const Administracion = startupPage(() => import("./pages/administracion"));
+const Clientes = startupPage(() => import("./pages/clientes"));
+const Garantias = startupPage(() => import("./pages/garantias"));
+const GarantiaDetalle = startupPage(() => import("./pages/garantias/detalle"));
+const Inventario = startupPage(() => import("./pages/inventario"));
+const ProductoDetalle = startupPage(() => import("./pages/inventario/detalle"));
+const Panel = startupPage(() => import("./pages/panel"));
+const Pedidos = startupPage(() => import("./pages/pedidos"));
+const NuevoPedido = startupPage(() => import("./pages/pedidos/nuevo"));
+const PedidoRapido = startupPage(() => import("./pages/pedidos/rapido"));
+const PedidoDetalle = startupPage(() => import("./pages/pedidos/detalle"));
+const PedidoHistoricoDetalle = startupPage(() => import("./pages/pedidos/historial/detalle"));
+const Recepciones = startupPage(() => import("./pages/recepcion"));
+const NuevaRecepcion = startupPage(() => import("./pages/recepcion/nueva"));
+const TrazabilidadSeriales = startupPage(() => import("./pages/trazabilidad"));
 
 export const routers = [
   {
     path: "/",
     name: "public-home",
-    element: <PublicLanding />,
+    element: <><PublicLanding /><StartupSettled outcome="blocked" /></>,
   },
   {
     path: "/login",
@@ -41,6 +54,7 @@ export const routers = [
     // All operational routes stay behind the same authentication gate.
     // The public root above is intentionally NOT nested here.
     element: <RequireAuth />,
+    errorElement: <StartupRouteError />,
     children: [
       {
         element: <AppLayout />,
@@ -165,7 +179,7 @@ export const routers = [
   {
     path: "*",
     name: "404",
-    element: <NotFound />,
+    element: <><NotFound /><StartupSettled outcome="blocked" /></>,
   },
 ];
 
