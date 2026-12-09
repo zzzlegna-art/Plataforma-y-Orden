@@ -22,6 +22,7 @@ export const ConfirmDialog = ({
   confirmLabel,
   onConfirm,
   destructive = false,
+  contentClassName,
 }: {
   trigger: ReactNode;
   title: string;
@@ -29,6 +30,7 @@ export const ConfirmDialog = ({
   confirmLabel?: string;
   onConfirm: () => void | Promise<void>;
   destructive?: boolean;
+  contentClassName?: string;
 }) => {
   const { t } = useTranslation();
   const actionRef = useRef<HTMLButtonElement>(null);
@@ -37,6 +39,7 @@ export const ConfirmDialog = ({
     <AlertDialog>
       <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
       <AlertDialogContent
+        className={contentClassName}
         // Al abrir, el foco va a "Confirmar" para que Enter confirme. En acciones
         // destructivas se deja el foco en "Cancelar": un Enter de más no debe borrar nada.
         onOpenAutoFocus={(event) => {

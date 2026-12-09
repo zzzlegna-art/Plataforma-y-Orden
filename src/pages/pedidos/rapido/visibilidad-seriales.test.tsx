@@ -245,3 +245,25 @@ describe("Pedido desde Excel · recepción automática", () => {
     expect(source).not.toContain("missing.slice(0,40)");
   });
 });
+
+describe("Pedido rápido · Emerald",()=>{
+  it("activa la capa visual y mantiene los accesos de captura e importación", async()=>{
+    const user=userEvent.setup();
+    const {container}=render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
+    expect(container.querySelector(".nx-quick-emerald")).toBeTruthy();
+    expect(screen.getByRole("heading",{name:"Pedido rápido por seriales"})).toBeTruthy();
+    expect(screen.getByPlaceholderText("Escanea IMEI y presiona Enter")).toBeTruthy();
+    const toggle=screen.getByRole("button",{name:"Abrir importación"});
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+    expect(screen.getByLabelText("Recepción automática activada")).toBeTruthy();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  });
+  it("reutiliza la paleta y conserva el listado y el pie sin superposición",()=>{
+    const css=readFileSync("src/pages/pedidos/rapido/quick-emerald.css","utf8");
+    expect(css).toContain("#176b40");
+    expect(css).toContain("#79d99a");
+    expect(css).toContain("linear-gradient(115deg,#258044,#115e3a)");
+    expect(css).toContain("position:static");
+  });
+});

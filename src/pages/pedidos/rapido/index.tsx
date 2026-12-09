@@ -25,6 +25,7 @@ import { normalizarColor, variantePorColor } from "@/lib/color-variants";
 import { parseOrderExcel, downloadOrderExcelTemplate, MAX_ORDER_EXCEL_BYTES, matchesOrderReference, conditionFromReference, type OrderExcelRow } from "@/lib/order-excel";
 
 import "./pedido-rapido.css";
+import "./quick-emerald.css";
 
 type QuickGroup = {
   key: string;
@@ -483,7 +484,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   };
 
   return (
-    <main className={"nx-quick-order nx-quick-compact space-y-4 " + (excelMode ? "nx-excel-order" : "")}>
+    <main className={"nx-quick-order nx-quick-compact nx-quick-emerald space-y-4 " + (excelMode ? "nx-excel-order" : "")}>
       <Button asChild variant="ghost" size="sm" className="nx-quick-back">
         <Link to="/pedidos"><ArrowLeft className="h-4 w-4" /> Volver a pedidos</Link>
       </Button>
@@ -495,7 +496,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
           description={excelMode ? "Carga el archivo, selecciona el cliente, valida y confirma." : "Selecciona el cliente, escanea los equipos y confirma."}
           actions={<>
             {customerId || serials.length || draftStatus === "unavailable" ? (
-          <ConfirmDialog
+          <ConfirmDialog contentClassName="nx-emerald-dialog nx-quick-confirm-dialog"
             trigger={<Button type="button" variant="ghost" size="sm" className="text-destructive" disabled={confirming}>Descartar borrador</Button>}
             title="Descartar borrador"
             description="Se eliminarán el cliente y los IMEI capturados en este espacio Next. No se modificará el inventario."
@@ -531,14 +532,15 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
           placeholder="Selecciona un cliente"
           emptyLabel="Selecciona un cliente"
           triggerClassName="nx-quick-customer-picker"
+          className="nx-emerald-dialog"
         />
         {customer?.categoriaMayorista ? <p className="nx-quick-customer-hint">Categoría habilitada: {customer.categoriaMayorista === "ambos" ? "Tecnología y repuestos" : customer.categoriaMayorista}</p> : null}
       </section>
 
-      <section className="nx-excel-panel" aria-label="Importar pedido desde Excel">
+      <section className="nx-excel-panel" data-expanded={showExcel || excelMode} aria-label="Importar pedido desde Excel">
         <div className="nx-excel-header">
           <div className="flex items-center gap-3"><span className="nx-excel-symbol"><FileSpreadsheet size={23}/></span><div><h2>Centro de importación</h2><p>Hasta 500 equipos · sin cambios en inventario hasta confirmar</p></div></div>
-          {!excelMode && <Button type="button" size="sm" variant="outline" onClick={() => setShowExcel(!showExcel)}>{showExcel ? "Ocultar" : "Abrir importación"}</Button>}
+          {!excelMode && <Button type="button" size="sm" variant="outline" className="nx-quick-import-toggle" aria-expanded={showExcel} onClick={() => setShowExcel(!showExcel)}>{showExcel ? "Ocultar" : "Abrir importación"}</Button>}
         </div>
         {(showExcel || excelMode) && <>
           <div className="nx-excel-steps"><span data-active={!excelName}>01 · Preparar archivo</span><span data-active={Boolean(excelName)}>02 · Validar equipos</span><span data-active={serials.length > 0 && !excelName}>03 · Confirmar pedido</span></div>
@@ -562,17 +564,17 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
                   const editingNew=!preview;
                   const colors=preview?.colors || newProduct?.colorVariants?.map(v=>v.color) || [];
                   return <tr key={row.serial}><td><span className="text-muted-foreground text-xs">{row.row}</span><strong className="block font-mono">{row.serial}</strong></td>
-                    <td>{editingNew?<><p className="text-xs text-muted-foreground">{row.reference || "Sin referencia"}</p><OptionSelect value={newProduct?.sku || ""} options={eligibleCatalog.map(p=>({value:p.sku,label:p.name+" · "+p.sku}))} onChange={reference=>updateExcelRow(row.serial,{reference,color:undefined})} placeholder="Referencia oficial" disabled={excelReading || confirming}/></>:row.reference || "Automática"}</td>
+                    <td>{editingNew?<><p className="text-xs text-muted-foreground">{row.reference || "Sin referencia"}</p><OptionSelect className="nx-emerald-dialog" value={newProduct?.sku || ""} options={eligibleCatalog.map(p=>({value:p.sku,label:p.name+" · "+p.sku}))} onChange={reference=>updateExcelRow(row.serial,{reference,color:undefined})} placeholder="Referencia oficial" disabled={excelReading || confirming}/></>:row.reference || "Automática"}</td>
                     <td>{preview?.product.name || newProduct?.name || "Sin identificar"}{newReady && <span className="block text-xs text-warning">Recepción nueva</span>}</td>
-                    <td>{editingNew?<OptionSelect value={row.condition || conditionFromReference(row.reference) || ""} options={[{value:"nuevo",label:"Nuevo"},{value:"seminuevo",label:"Seminuevo"}]} onChange={condition=>updateExcelRow(row.serial,{condition:condition==="nuevo"?"nuevo":"seminuevo"})} placeholder="Condición" disabled={excelReading || confirming}/>:preview?.unit.condition || row.condition || "—"}</td>
-                    <td>{colors.length && (!preview || !preview.unit.color)?<OptionSelect value={row.color || preview?.suggestedColor || (colors.length===1?colors[0]:"")} onChange={color=>updateExcelRow(row.serial,{color})} options={colors.map(color=>({value:color,label:color}))} placeholder="Elegir" disabled={excelReading || confirming}/>:row.color || preview?.suggestedColor || "—"}</td>
+                    <td>{editingNew?<OptionSelect className="nx-emerald-dialog" value={row.condition || conditionFromReference(row.reference) || ""} options={[{value:"nuevo",label:"Nuevo"},{value:"seminuevo",label:"Seminuevo"}]} onChange={condition=>updateExcelRow(row.serial,{condition:condition==="nuevo"?"nuevo":"seminuevo"})} placeholder="Condición" disabled={excelReading || confirming}/>:preview?.unit.condition || row.condition || "—"}</td>
+                    <td>{colors.length && (!preview || !preview.unit.color)?<OptionSelect className="nx-emerald-dialog" value={row.color || preview?.suggestedColor || (colors.length===1?colors[0]:"")} onChange={color=>updateExcelRow(row.serial,{color})} options={colors.map(color=>({value:color,label:color}))} placeholder="Elegir" disabled={excelReading || confirming}/>:row.color || preview?.suggestedColor || "—"}</td>
                     <td><span className={"nx-excel-status "+(error?"text-destructive":newReady?"text-warning":"text-primary")}>{error || (newReady?"Listo para recibir":"Disponible")}</span></td></tr>;
                 })}
                 {!filteredExcel.length && <tr><td colSpan={6} className="text-center text-muted-foreground">No hay filas en este filtro.</td></tr>}
               </tbody></table>
             </div>
             {newCount>0 && <div className="rounded-xl border border-warning/40 p-4 space-y-3"><strong>Recepción + pedido · {newCount} equipos por recibir</strong><p className="text-xs text-muted-foreground">Se registrará una recepción sin proveedor asignado y se vinculará al pedido. Los equipos quedan preparados, no despachados. No se reactivan IMEI vendidos, liberados, en garantía ni con historial.</p>{serials.length>0 && <p className="text-sm text-destructive">Termina o descarta el borrador de pedido rápido antes de confirmar una recepción inteligente.</p>}<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={physicalConfirmed} disabled={confirming || excelReading} onChange={event=>setPhysicalConfirmed(event.target.checked)}/>Confirmo que los equipos están físicamente en bodega y revisé su referencia, condición y color.</label></div>}
-            <div className="nx-excel-action"><p>{excelProblems ? "Revisa las filas marcadas. No se admiten registros parciales." : newCount ? "Se realizará una recepción y un pedido en la misma operación." : "Todos los equipos están listos para pasar al resumen del pedido."}</p>{newCount>0?<ConfirmDialog trigger={<Button type="button" disabled={Boolean(excelProblems || excelError || !customer || !physicalConfirmed || serials.length || confirming || pendingSerial || colorBatch || excelReading || runAction.pending)} loading={confirming}><Check size={16}/> Confirmar recepción y pedido</Button>} title="Confirmar recepción y pedido" description={"Se recibirán "+newCount+" equipos nuevos y se preparará un pedido de "+excelRows.length+" IMEI para "+(customer?.name||"el cliente")+". No se realizará el despacho."} confirmLabel="Confirmar operación" onConfirm={confirmIntelligentExcel}/>:<Button type="button" disabled={Boolean(excelProblems || excelError || !customer || confirming || pendingSerial || colorBatch || excelReading)} onClick={importExcel}><Check size={16}/> Añadir {excelRows.length} seriales</Button>}</div>
+            <div className="nx-excel-action"><p>{excelProblems ? "Revisa las filas marcadas. No se admiten registros parciales." : newCount ? "Se realizará una recepción y un pedido en la misma operación." : "Todos los equipos están listos para pasar al resumen del pedido."}</p>{newCount>0?<ConfirmDialog contentClassName="nx-emerald-dialog nx-quick-confirm-dialog" trigger={<Button type="button" disabled={Boolean(excelProblems || excelError || !customer || !physicalConfirmed || serials.length || confirming || pendingSerial || colorBatch || excelReading || runAction.pending)} loading={confirming}><Check size={16}/> Confirmar recepción y pedido</Button>} title="Confirmar recepción y pedido" description={"Se recibirán "+newCount+" equipos nuevos y se preparará un pedido de "+excelRows.length+" IMEI para "+(customer?.name||"el cliente")+". No se realizará el despacho."} confirmLabel="Confirmar operación" onConfirm={confirmIntelligentExcel}/>:<Button type="button" disabled={Boolean(excelProblems || excelError || !customer || confirming || pendingSerial || colorBatch || excelReading)} onClick={importExcel}><Check size={16}/> Añadir {excelRows.length} seriales</Button>}</div>
           </>}
         </>}
       </section>
@@ -592,7 +594,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
               </div>
               <div className="space-y-1 text-xs font-medium">
                 <p>Color del lote</p>
-                <OptionSelect value={chosenColor} onChange={setBatchColor}
+                <OptionSelect className="nx-emerald-dialog" value={chosenColor} onChange={setBatchColor}
                   options={(pendingPreview?.colors ?? []).filter((color) => !pendingPreview?.unit.color ||
                     normalizarColor(color).toLocaleLowerCase("es") === normalizarColor(pendingPreview.unit.color).toLocaleLowerCase("es")).map((color) => ({ value: color, label: color }))}
                   placeholder="Seleccionar color" />
@@ -607,6 +609,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
           ) : (
           <div className="nx-quick-scanner">
             <SerialScanInput
+              className="nx-quick-scan-controls"
               onScan={addScan}
               validate={validateSerial}
               recoverValidation={recoverValidation}
@@ -626,7 +629,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
               <p className="text-xl font-bold tabular-nums" role="status">{colorBatch.serials.length} / {colorBatch.quantity}</p>
               <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: (100 * colorBatch.serials.length / colorBatch.quantity) + "%" }} /></div>
               <p className="text-xs text-muted-foreground">Faltan {colorBatch.quantity - colorBatch.serials.length} IMEI de este color.</p>
-              <ConfirmDialog trigger={<Button type="button" variant="outline" size="sm" className="w-full">Finalizar lote antes de tiempo</Button>}
+              <ConfirmDialog contentClassName="nx-emerald-dialog nx-quick-confirm-dialog" trigger={<Button type="button" variant="outline" size="sm" className="w-full">Finalizar lote antes de tiempo</Button>}
                 title="Finalizar lote" description="Se conservarán solamente los IMEI ya capturados. El siguiente escaneo iniciará un lote nuevo."
                 confirmLabel="Finalizar lote" onConfirm={finishBatch} />
             </div>
@@ -708,7 +711,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
                           </button>
                           {preview?.colors.length && !preview.unit.color && !entry.color ? (
                             <div className="nx-quick-color-picker">
-                              <OptionSelect
+                              <OptionSelect className="nx-emerald-dialog"
                                 value={entry.color}
                                 onChange={(color) => changeColor(entry.serial, color)}
                                 options={preview.colors.map((color) => ({ value: color, label: color }))}
@@ -736,7 +739,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
             <span role="status">{excelName ? "Importa o retira el Excel antes de confirmar." : pendingSerial ? "Define el lote del primer IMEI." : colorBatch ? "Completa o finaliza el lote activo antes de confirmar." : missingColors ? "Selecciona los " + missingColors + " colores pendientes." : "Revisa seriales: alguno ya no está disponible."}</span>
           ) : null}
         </div>
-        <ConfirmDialog
+        <ConfirmDialog contentClassName="nx-emerald-dialog nx-quick-confirm-dialog"
           trigger={<Button size="lg" disabled={!canSubmit} loading={confirming || runAction.pending}><Check /> {excelMode ? "Confirmar pedido Excel" : "Confirmar pedido rápido"}</Button>}
           title={excelMode ? "Confirmar pedido Excel" : "Confirmar pedido rápido"}
           description={"Se creará un pedido para " + (customer?.name ?? "el cliente") +
