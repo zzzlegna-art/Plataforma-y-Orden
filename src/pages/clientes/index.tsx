@@ -4,6 +4,7 @@ import type { CustomerCategoriaMayorista } from "@/lib/types";
 import { useTranslation } from "react-i18next";
 import { PencilLine, Plus, Users } from "lucide-react";
 import "./clientes-premium.css";
+import "./clientes-emerald.css";
 
 import { DataTable } from "@/components/shared/data-table";
 import { SearchField } from "@/components/shared/search-field";
@@ -86,7 +87,7 @@ const Clientes = () => {
     db.orders.filter((order) => order.customerId === customerId).length;
 
   return (
-    <div className="nx-customers-premium nx-customers-crm nx-customers-compact space-y-4">
+    <div className="nx-customers-premium nx-customers-crm nx-customers-compact nx-customers-emerald space-y-4">
       <section className="nx-crm-masthead" aria-label="Cartera comercial">
         <header className="nx-crm-page-heading nx-client-heading">
           <div className="nx-client-heading-title">
@@ -96,7 +97,7 @@ const Clientes = () => {
               <p>{t("customer.subtitle")}</p>
             </div>
           </div>
-          <CustomerFormDialog trigger={<Button size="sm" className="nx-crm-create"><Plus />{t("customer.new")}</Button>} />
+          <CustomerFormDialog trigger={<Button size="sm" className="nx-crm-create" aria-label={t("customer.new")}><Plus aria-hidden="true" /><span>{t("customer.new")}</span></Button>} />
         </header>
         <div className="nx-crm-ledger" aria-label="Resumen de clientes">
           {[
@@ -137,7 +138,7 @@ const Clientes = () => {
             aria-pressed={includeInactive}
             onClick={toggleInactive}
           >
-            {t("customer.includeInactive")}
+            {t("customer.includeInactive")}<span className="nx-crm-toggle-track" aria-hidden="true"><span /></span>
           </Button>
         </div>
 
@@ -184,45 +185,28 @@ const Clientes = () => {
           ) : undefined
         }
         renderCard={(customer) => (
-          <div className="nx-clients-mobile-card space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="break-words font-semibold">{customer.name}</p>
-                {customer.taxId ? <p className="font-tabular break-all text-xs text-muted-foreground">{customer.taxId}</p> : null}
-              </div>
-              <ActiveBadge isActive={customer.isActive} />
+          <div className="nx-clients-mobile-card">
+            <span className="nx-clients-avatar" aria-hidden="true">{customer.name.trim().split(/\s+/).slice(0, 2).map(word => word[0] ?? "").join("").toUpperCase()}</span>
+            <div className="nx-clients-mobile-info">
+              <p className="break-words font-semibold">{customer.name}</p>
+              <p className="nx-clients-mobile-category">{t(`customerCat.${customer.categoriaMayorista ?? "ambos"}`)}</p>
+              {customer.taxId ? <p className="font-tabular break-all text-xs text-muted-foreground">{customer.taxId}</p> : null}
+              {customer.contactName || customer.phone || customer.email ? (
+                <p className="break-words text-xs text-muted-foreground">{[customer.contactName, customer.phone, customer.email].filter(Boolean).join(" · ")}</p>
+              ) : null}
             </div>
-            {customer.contactName || customer.phone || customer.email ? (
-              <p className="break-words text-xs text-muted-foreground">{[customer.contactName, customer.phone, customer.email].filter(Boolean).join(" · ")}</p>
-            ) : null}
-            <CustomerCategoriaBadge categoria={customer.categoriaMayorista} />
-            <div className="flex gap-2">
-              <CustomerFormDialog
-                customer={customer}
-                trigger={
-                  <Button size="sm" variant="ghost" className="flex-1">
-                    <PencilLine />
-                    {t("common.edit")}
-                  </Button>
-                }
-              />
-              <Button
-                size="sm"
-                variant="ghost"
-                className="flex-1"
-                onClick={() =>
-                  void runAction(
-                    (db2, actor) =>
-                      setCustomerActive(db2, actor, {
-                        id: customer.id,
-                        isActive: !customer.isActive,
-                      }),
-                    { success: "customer.updated", key: `cliente-activo:${customer.id}` },
-                  )
-                }
-              >
-                {customer.isActive ? t("common.deactivate") : t("common.activate")}
-              </Button>
+            <div className="nx-clients-mobile-status">
+              <ActiveBadge isActive={customer.isActive} />
+              <span className="nx-clients-mobile-orders">{ordersOf(customer.id)} {ordersOf(customer.id) === 1 ? "pedido" : "pedidos"}</span>
+            </div>
+            <div className="nx-clients-mobile-actions">
+              <CustomerFormDialog customer={customer} trigger={<Button size="sm" variant="ghost" className="nx-clients-edit-btn" aria-label={`${t("common.edit")}: ${customer.name}`}><PencilLine aria-hidden="true" /></Button>} />
+              <Button size="sm" variant="ghost" className="nx-clients-state-btn" onClick={() =>
+                void runAction(
+                  (db2, actor) => setCustomerActive(db2, actor, { id: customer.id, isActive: !customer.isActive }),
+                  { success: "customer.updated", key: `cliente-activo:${customer.id}` },
+                )
+              }>{customer.isActive ? t("common.deactivate") : t("common.activate")}</Button>
             </div>
           </div>
         )}

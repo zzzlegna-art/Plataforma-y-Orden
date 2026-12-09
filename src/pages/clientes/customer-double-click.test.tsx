@@ -59,6 +59,8 @@ describe("Clientes · guardar una sola vez", () => {
     await user.click(screen.getByRole("button", { name: "Nuevo cliente prueba" }));
     const dialog = screen.getByRole("dialog");
     expect(dialog.classList.contains("nx-crm-dialog-compact")).toBe(true);
+    expect(dialog.classList.contains("nx-crm-dialog-emerald")).toBe(true);
+    expect(dialog.classList.contains("nx-emerald-dialog")).toBe(true);
     expect(screen.queryByText("NEXORA / FICHA COMERCIAL")).toBeNull();
     expect(screen.queryByText("Información de identificación del cliente.")).toBeNull();
     expect(screen.getByRole("group", { name: "Categoría comercial" })).toBeTruthy();

@@ -70,6 +70,7 @@ const nombresVisibles = () =>
 describe("Clientes · categoría", () => {
   it("cada cliente muestra su categoría en la tabla", () => {
     render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
+    expect(document.querySelector(".nx-customers-emerald")).toBeTruthy();
     const fila = screen.getByText("Iphone America").closest("tr")!;
     expect(within(fila).getByText("Celulares/Tablets/Relojes")).toBeTruthy();
   });

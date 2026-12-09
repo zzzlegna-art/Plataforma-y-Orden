@@ -20,6 +20,7 @@ import { createCustomer, updateCustomer } from "@/lib/actions/customers";
 import type { Customer, CustomerCategoriaMayorista } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import "./clientes-premium.css";
+import "./clientes-emerald.css";
 
 const CATEGORIAS: CustomerCategoriaMayorista[] = ["celulares", "repuestos", "ambos"];
 
@@ -94,7 +95,7 @@ export const CustomerFormDialog = ({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!savingRef.current) setOpen(next); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="nx-crm-dialog nx-crm-dialog-compact">
+      <DialogContent className="nx-crm-dialog nx-crm-dialog-compact nx-crm-dialog-emerald nx-emerald-dialog">
         <DialogHeader className="nx-crm-modal-header">
           <DialogTitle>{customer ? t("customer.editTitle") : t("customer.createTitle")}</DialogTitle>
           <DialogDescription className="sr-only">{t("customer.formDescription")}</DialogDescription>
@@ -132,7 +133,7 @@ export const CustomerFormDialog = ({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="customerPhone">{t("customer.phone")}</Label>
-                <Input id="customerPhone" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
+                <Input id="customerPhone" type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="customerAddress">{t("customer.address")}</Label>
