@@ -90,7 +90,7 @@ function tabFavicon(symbol, size) {
   return { w: size, h: size, pixels };
 }
 
-function appIcon(darkSymbol, size, maskable = false) {
+function appIcon(symbol, size, maskable = false) {
   const pixels = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
