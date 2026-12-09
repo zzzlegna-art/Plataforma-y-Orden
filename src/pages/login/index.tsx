@@ -96,8 +96,8 @@ const Login = () => {
       </svg>
       <header className="nx-login-toolbar">
         <span className="nx-login-wordmark" role="img" aria-label="Nexora">
-          <img src="/branding/nexora-wordmark-light.png" alt="" width="415" height="92" className="nx-login-wordmark-light" draggable={false}/>
-          <img src="/branding/nexora-wordmark-dark.png" alt="" width="415" height="92" className="nx-login-wordmark-dark" draggable={false}/>
+          <img src="/branding/nexora-wordmark-light.png?v=emerald-20261209" alt="" width="415" height="92" className="nx-login-wordmark-light" draggable={false}/>
+          <img src="/branding/nexora-wordmark-dark.png?v=emerald-20261209" alt="" width="415" height="92" className="nx-login-wordmark-dark" draggable={false}/>
         </span>
         <ThemeToggle />
       </header>

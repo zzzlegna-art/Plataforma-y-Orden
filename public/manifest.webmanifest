@@ -12,8 +12,8 @@
   },
   "prefer_related_applications": false,
   "orientation": "any",
-  "background_color": "#0A1933",
-  "theme_color": "#0A1933",
+  "background_color": "#0A1913",
+  "theme_color": "#0A1913",
   "icons": [
     {
       "src": "/icons/icon-192.png",

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 const asPng = (name: string) => {
@@ -19,6 +20,10 @@ describe("Nexora branding for web and installable app", () => {
     }
     expect(asPng("branding/nexora-symbol.png")).toMatchObject({ width: 384, height: 400 });
     expect(asPng("branding/nexora-symbol-dark.png")).toMatchObject({ width: 384, height: 400 });
+    const hash = (path: string) => createHash("sha256").update(readFileSync(`public/branding/${path}`)).digest("hex");
+    expect(hash("nexora-logo-light.png")).not.toBe(hash("nexora-logo-dark.png"));
+    expect(hash("nexora-symbol.png")).not.toBe(hash("nexora-symbol-dark.png"));
+    expect(readFileSync("scripts/generate-brand-assets.mjs", "utf8")).toContain("renderEmeraldBrand");
 
     expect(asPng("icons/favicon-32.png")).toMatchObject({ width: 32, height: 32 });
     expect(asPng("icons/favicon-48.png")).toMatchObject({ width: 48, height: 48 });
