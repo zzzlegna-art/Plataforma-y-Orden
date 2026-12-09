@@ -22,7 +22,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { BusyIndicator } from "@/components/shared/busy-indicator";
-import { LoadingScreen } from "@/components/shared/loading-screen";
+import { LoadingScreen, type LoadingPhase } from "@/components/shared/loading-screen";
 import { supabase } from "@/integrations/supabase/client";
 import {
   detalleTecnico,
@@ -190,6 +190,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const { t } = useTranslation();
   // Sesión abriéndose: mientras se verifica el perfil y se descarga el inventario.
   const [abriendo, setAbriendo] = useState(false);
+  const [loadingPhase, setLoadingPhase] = useState<LoadingPhase>("connection");
   // Guardados en curso en el servidor (para el aviso global "Guardando…").
   const [guardando, setGuardando] = useState(0);
   const dbRef = useRef<Db | null>(null);
@@ -285,6 +286,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         return;
       }
 
+      setLoadingPhase("connection");
       setAbriendo(true);
       try {
         const perfil = await buscarPerfil(id);
@@ -307,8 +309,10 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         };
 
         try {
+          setLoadingPhase("inventory");
           const cargada = await pullDb();
           if (intentoSesionRef.current !== intento) return;
+          setLoadingPhase("modules");
           aplicarDb(cargada);
         } catch (error) {
           if (intentoSesionRef.current !== intento) return;
@@ -326,6 +330,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
         }
         if (intentoSesionRef.current !== intento) return;
         aplicarUsuario(actor);
+        setLoadingPhase("finish");
       } catch (error) {
         // Si el perfil no se pudo consultar por un fallo temporal, deja la sesión
         // reintentable. No confundas un error de red con una cuenta inactiva.
@@ -812,7 +817,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   if (user && !db) {
-    return <LoadingScreen message={t("app.loadingInventory")} />;
+    return <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} />;
   }
 
   // La pantalla de carga se dibuja encima (sin desmontar la app) al abrir y al
@@ -823,7 +828,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     <AppContext.Provider value={value}>
       {children}
       {cargando ? (
-        <LoadingScreen message={t("app.loadingInventory")} />
+        <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} />
       ) : null}
       <BusyIndicator active={guardando > 0} />
     </AppContext.Provider>
