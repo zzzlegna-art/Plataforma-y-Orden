@@ -41,6 +41,7 @@
   "auth.logout": "Cerrar sesión",
   "auth.loggingOut": "Cerrando sesión…",
   "auth.loggingOutHint": "Hasta pronto",
+  "auth.loggingOutSecure": "Cerrando tu sesión de forma segura",
   "auth.user": "Usuario",
   "auth.brandTagline": "Inventario, pedidos y garantías",
   "auth.heroTitle": "Tu operación, bajo control.",

@@ -1,0 +1,53 @@
+/* NEXORA Emerald · Despedida. Independiente del arranque y del indicador de guardado. */
+.nx-logout-emerald {
+ --logout-bg:#f5f7f6;--logout-ink:#14251d;--logout-muted:#53675b;--logout-accent:#176b40;
+ --logout-soft:#edf5ef;--logout-line:#dce5df;--logout-wave-deep:#115e3a;--logout-wave-mid:#258044;--logout-wave-light:#79d99a;
+ --logout-glint:#bce8cb;--logout-halo:#2580441c;--logout-shadow:#176b4033;
+ position:fixed;inset:0;z-index:9999;isolation:isolate;display:grid;place-items:center;
+ overflow:auto;overscroll-behavior:contain;min-width:0;
+ padding:clamp(24px,5vw,64px);color:var(--logout-ink);
+ background:radial-gradient(ellipse at 50% 50%,#fff 0%,var(--logout-bg) 57%,#e3efe7 100%);
+}
+html.dark .nx-logout-emerald {
+ --logout-bg:#0a1913;--logout-ink:#edf6ef;--logout-muted:#a9bfb1;--logout-accent:#79d99a;
+ --logout-soft:#19382a;--logout-line:#284638;--logout-wave-deep:#0d3020;--logout-wave-mid:#115e3a;--logout-wave-light:#258044;
+ --logout-glint:#c5f4d4;--logout-halo:#25804438;--logout-shadow:#79d99a40;
+ background:radial-gradient(ellipse at 50% 46%,#10281f 0%,#0a1913 57%,#071811 100%);
+}
+.nx-logout-emerald .nx-logout-waves {position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;}
+.nx-logout-emerald .nx-logout-wave-rim {filter:drop-shadow(0 0 7px var(--logout-shadow));}
+.nx-logout-emerald .nx-logout-content {
+ width:min(100%,560px);min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;
+ gap:clamp(18px,3.5vh,36px);
+}
+.nx-logout-emerald .nx-logout-brand {width:clamp(154px,15vw,218px);height:auto;aspect-ratio:556/128;margin-bottom:clamp(6px,2vh,20px);}
+.nx-logout-emerald .nx-logout-loader {
+ width:clamp(128px,23vh,208px);aspect-ratio:1;display:grid;place-items:center;position:relative;flex:none;
+ border-radius:50%;background:radial-gradient(circle,var(--logout-halo),transparent 73%);
+}
+.nx-logout-emerald .nx-logout-ring {position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform-origin:center;animation:nx-logout-spin 1.65s linear infinite;will-change:transform;}
+.nx-logout-emerald .nx-logout-track {stroke:var(--logout-line);}
+.nx-logout-emerald .nx-logout-arc {filter:drop-shadow(0 0 5px var(--logout-shadow));}
+.nx-logout-emerald .nx-logout-symbol {width:43%;aspect-ratio:384/400;filter:drop-shadow(0 5px 8px var(--logout-shadow));}
+.nx-logout-emerald .nx-logout-copy {display:flex;flex-direction:column;gap:8px;}
+.nx-logout-emerald .nx-logout-title {font-size:clamp(1.4rem,2.6vw,2.05rem);line-height:1.2;letter-spacing:-.035em;font-weight:740;margin:0;}
+.nx-logout-emerald .nx-logout-hint {font-size:clamp(.9rem,1.6vw,1.12rem);line-height:1.45;color:var(--logout-muted);margin:0;}
+.nx-logout-emerald .nx-logout-secure {display:inline-flex;align-items:center;justify-content:center;gap:9px;max-width:100%;padding:11px 17px;border:1px solid var(--logout-line);border-radius:999px;background:var(--logout-soft);color:var(--logout-muted);font-size:.83rem;line-height:1.4;}
+.nx-logout-emerald .nx-logout-secure svg {width:19px;height:19px;flex:none;color:var(--logout-accent);}
+@keyframes nx-logout-spin {from {transform:rotate(0deg);} to {transform:rotate(360deg);}}
+@media(max-width:640px) {
+ .nx-logout-emerald {padding:max(24px,env(safe-area-inset-top)) max(19px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(19px,env(safe-area-inset-left));}
+ .nx-logout-emerald .nx-logout-content {gap:clamp(16px,3vh,30px);}
+ .nx-logout-emerald .nx-logout-brand {width:clamp(145px,46vw,190px);margin-bottom:clamp(12px,3vh,26px);}
+ .nx-logout-emerald .nx-logout-loader {width:clamp(125px,42vw,170px);}
+ .nx-logout-emerald .nx-logout-title {font-size:clamp(1.32rem,6vw,1.65rem);}
+ .nx-logout-emerald .nx-logout-secure {font-size:.75rem;padding:10px 13px;}
+}
+@media(max-height:520px) {
+ .nx-logout-emerald .nx-logout-content {gap:12px;}
+ .nx-logout-emerald .nx-logout-brand {margin-bottom:0;}
+ .nx-logout-emerald .nx-logout-loader {width:112px;}
+}
+@media(prefers-reduced-motion:reduce) {
+ .nx-logout-emerald .nx-logout-ring {animation:none;will-change:auto;}
+}
