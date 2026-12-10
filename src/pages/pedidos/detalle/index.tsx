@@ -1,8 +1,9 @@
 import "./pedido-detalle-premium.css";
 import "./pedido-detalle-v3.css";
+import "./pedido-detalle-emerald.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Check, Download, PackagePlus, ScanLine, Undo2, Wrench } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Download, Layers, PackagePlus, ScanLine, ShoppingCart, Smartphone, Undo2, Wrench } from "lucide-react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -320,7 +321,7 @@ const PedidoDetalle = () => {
   };
 
   return (
-    <div className="nx-order-detail-premium nx-order-detail-v3 nx-order-detail-compact nx-order-detail-wide w-full min-w-0 space-y-4 stagger">
+    <div className="nx-order-detail-premium nx-order-detail-v3 nx-order-detail-compact nx-order-detail-wide nx-order-detail-emerald w-full min-w-0 space-y-4 stagger">
       <Button variant="ghost" size="sm" asChild className="nx-order-back -ml-2 w-fit">
         <Link
           to="/pedidos"
@@ -341,7 +342,7 @@ const PedidoDetalle = () => {
       <section className="nx-order-masthead" aria-label="Resumen del pedido">
         <PageHeader
         className="nx-order-hero nx-page-header flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-        title={<span className="font-tabular">{order.code}</span>}
+        title={<span className="nx-order-title"><span className="nx-order-title-icon" aria-hidden="true"><ShoppingCart /></span><span className="font-tabular">{order.code}</span></span>}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <span>{customer?.name ?? t("order.noCustomer")}</span>
@@ -359,6 +360,7 @@ const PedidoDetalle = () => {
                 {t("order.addReference")}
               </Button>
               <ConfirmDialog
+                contentClassName="nx-emerald-dialog"
                 trigger={
                   <Button disabled={pending > 0 || runAction.pending} loading={runAction.pending}>
                     <Check />
@@ -372,6 +374,7 @@ const PedidoDetalle = () => {
               />
               {isAdmin ? (
                 <ConfirmDialog
+                  contentClassName="nx-emerald-dialog"
                   trigger={
                     <Button variant="outline" className="text-destructive">
                       <Undo2 />
@@ -390,6 +393,7 @@ const PedidoDetalle = () => {
             <>
               {can("orders.manage") ? (
                 <ConfirmDialog
+                  contentClassName="nx-emerald-dialog"
                   trigger={
                     <Button type="button" variant="outline" disabled={runAction.pending} loading={runAction.pending}>
                       <ScanLine />
@@ -403,6 +407,7 @@ const PedidoDetalle = () => {
                 />
               ) : null}
               <ConfirmDialog
+                contentClassName="nx-emerald-dialog"
                 trigger={
                   <Button disabled={runAction.pending} loading={runAction.pending}>
                     <Check />
@@ -416,6 +421,7 @@ const PedidoDetalle = () => {
               />
               {isAdmin ? (
                 <ConfirmDialog
+                  contentClassName="nx-emerald-dialog"
                   trigger={
                     <Button variant="outline" className="text-destructive">
                       <Undo2 />
@@ -432,6 +438,7 @@ const PedidoDetalle = () => {
             </>
           ) : edicionDespachado ? (
             <ConfirmDialog
+              contentClassName="nx-emerald-dialog"
               trigger={
                 <Button variant="outline" className="text-destructive">
                   <Undo2 />
@@ -449,7 +456,51 @@ const PedidoDetalle = () => {
         />
       </section>
 
-      <section className="nx-order-documents rounded-xl border bg-card p-4 shadow-sm">
+      <div className="nx-order-overview">
+      <div className="nx-order-summary">
+        <div className="nx-order-metric"><span className="nx-order-metric-icon" aria-hidden="true"><ScanLine/></span>
+          <p className="nx-order-metric-label text-xs font-medium text-muted-foreground">
+            {includesParts ? "Unidades asignadas" : t("order.serializedOfTitle")}
+          </p>
+          <p className="font-tabular mt-1 text-xl font-semibold">
+            {progress.total > 0 ? `${progress.assigned}/${progress.total}` : "—"}
+          </p>
+        </div>
+        <div className="nx-order-metric"><span className="nx-order-metric-icon" aria-hidden="true"><CalendarDays/></span>
+          <p className="nx-order-metric-label text-xs font-medium text-muted-foreground">
+            {t("order.deliveryDate")}
+          </p>
+          <p className="font-tabular mt-1 text-xl font-semibold">
+            {order.deliveryDate ? formatDate(order.deliveryDate) : "—"}
+          </p>
+        </div>
+        <div className="nx-order-metric"><span className="nx-order-metric-icon" aria-hidden="true"><Smartphone/></span>
+          <p className="nx-order-metric-label text-xs font-medium text-muted-foreground">{includesParts ? "Unidades pendientes" : "IMEI pendientes"}</p>
+          <p className="font-tabular mt-1 text-xl font-semibold">{progress.pending.toLocaleString("es-CO")}</p>
+        </div>
+        <div className="nx-order-overall-progress">
+          <div className="nx-order-overall-progress-heading">
+            <span>{includesParts ? "Avance de preparación" : "Avance de serialización"}</span>
+            <strong>{progress.percent}%</strong>
+          </div>
+          <div
+            className="nx-order-overall-track"
+            role="progressbar"
+            aria-label={includesParts ? "Avance de preparación del pedido" : "Avance de serialización del pedido"}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+          >
+            <div
+              className="nx-order-overall-fill"
+              style={{ width: `${progress.percent}%` }}
+            />
+          </div>
+          
+        </div>
+      </div>
+
+      <section className="nx-order-documents" aria-label="Documentos del pedido">
         <div className="nx-order-documents-content">
           <div className="nx-order-documents-description">
             <Download className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
@@ -501,47 +552,6 @@ const PedidoDetalle = () => {
           </div>
         </div>
       </section>
-      <div className="nx-order-summary grid gap-2 sm:grid-cols-3">
-        <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {includesParts ? "Unidades asignadas" : t("order.serializedOfTitle")}
-          </p>
-          <p className="font-tabular mt-1 text-xl font-semibold">
-            {progress.total > 0 ? `${progress.assigned}/${progress.total}` : "—"}
-          </p>
-        </div>
-        <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {t("order.deliveryDate")}
-          </p>
-          <p className="font-tabular mt-1 text-xl font-semibold">
-            {order.deliveryDate ? formatDate(order.deliveryDate) : "—"}
-          </p>
-        </div>
-        <div className="rounded-lg border bg-card p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{includesParts ? "Unidades pendientes" : "IMEI pendientes"}</p>
-          <p className="font-tabular mt-1 text-xl font-semibold">{progress.pending.toLocaleString("es-CO")}</p>
-        </div>
-        <div className="nx-order-overall-progress">
-          <div className="nx-order-overall-progress-heading">
-            <span>{includesParts ? "Avance de preparación" : "Avance de serialización"}</span>
-            <strong>{progress.percent}%</strong>
-          </div>
-          <div
-            className="nx-order-overall-track"
-            role="progressbar"
-            aria-label={includesParts ? "Avance de preparación del pedido" : "Avance de serialización del pedido"}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress.percent}
-          >
-            <div
-              className="nx-order-overall-fill"
-              style={{ width: `${progress.percent}%` }}
-            />
-          </div>
-          
-        </div>
       </div>
 
       {editable && pending === 0 ? <p className="nx-order-operational-note text-sm text-primary">{requestedSerial > 0 ? `IMEI verificados: ${assigned} de ${requestedSerial}. ` : ""}Revisa físicamente las unidades antes de confirmar la preparación.</p> : null}
@@ -563,7 +573,7 @@ const PedidoDetalle = () => {
       <section className="nx-order-lines">
         <div className="nx-order-lines-header">
           <div>
-            <h3 className="text-sm font-semibold">{t("order.linesTitle")}</h3>
+            <h3 className="flex items-center gap-2 text-sm font-semibold"><Layers aria-hidden="true" />{t("order.linesTitle")}</h3>
           </div>
           <span className="nx-order-lines-counter">{lineasOrdenadas.length} referencias</span>
         </div>
@@ -608,7 +618,7 @@ const PedidoDetalle = () => {
       ) : null}
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="nx-order-detail-dialog sm:max-w-md">
+        <DialogContent className="nx-order-detail-dialog nx-emerald-dialog sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("order.addReference")}</DialogTitle>
             <DialogDescription>{t("order.addReferenceHint")}</DialogDescription>
@@ -686,7 +696,7 @@ const PedidoDetalle = () => {
           if (!abierto) setAgregarLinea(null);
         }}
       >
-        <DialogContent className="nx-order-detail-dialog sm:max-w-md">
+        <DialogContent className="nx-order-detail-dialog nx-emerald-dialog sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("order.addSerialTitle")}</DialogTitle>
             <DialogDescription>{t("order.addSerialHint")}</DialogDescription>
@@ -719,7 +729,7 @@ const PedidoDetalle = () => {
           if (!abierto) setQuitarAbierto(null);
         }}
       >
-        <DialogContent className="nx-order-detail-dialog sm:max-w-md">
+        <DialogContent className="nx-order-detail-dialog nx-emerald-dialog sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("order.removeSerialTitle")}</DialogTitle>
             <DialogDescription>{t("order.removeSerialHint")}</DialogDescription>

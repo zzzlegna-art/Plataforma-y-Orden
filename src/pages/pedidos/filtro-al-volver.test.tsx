@@ -132,3 +132,19 @@ describe("Pedidos · la búsqueda se conserva al ver un pedido y volver", () => 
     expect(screen.getByText("PED-260921-002")).toBeTruthy();
   });
 });
+
+describe("Detalle de pedido Emerald", () => {
+  it("mantiene los indicadores reales y la selección PDF en un resumen abierto", () => {
+    entrada = "/pedidos/o1";
+    const { container } = render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
+    expect(container.querySelector(".nx-order-detail-emerald")).toBeTruthy();
+    expect(container.querySelectorAll(".nx-order-overview .nx-order-metric")).toHaveLength(3);
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("0");
+    expect(screen.getByRole("checkbox", { name: "Seleccionar todas" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "PDF · Relación de seriales" })).toBeTruthy();
+    const styles = readFileSync("src/pages/pedidos/detalle/pedido-detalle-emerald.css", "utf8");
+    expect(styles).toContain("#176b40");
+    expect(styles).toContain("#79d99a");
+    expect(styles).toContain("data-serials-expanded=false");
+  });
+});

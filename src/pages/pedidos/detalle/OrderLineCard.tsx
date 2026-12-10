@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Package, Trash2, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Package, Trash2, X } from "lucide-react";
 import { CopySerialButton } from "@/components/shared/copy-serial-button";
 import { OptionSelect } from "@/components/shared/option-select";
 
@@ -54,6 +54,9 @@ export const OrderLineCard = ({
 }) => {
   const { t } = useTranslation();
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const [showSerials, setShowSerials] = useState(false);
+  const serialListId = useId();
+  const serialsExpanded = editable || Boolean(edicionDespachado) || showSerials;
   const colorImageUrl = variantePorColor(line.product, line.item.color)?.imageUrl;
   const productImageUrl = colorImageUrl || line.product?.imageUrl;
   const pct = Math.min(100, Math.round((line.serializados / line.item.quantity) * 100));
@@ -132,8 +135,9 @@ export const OrderLineCard = ({
           </Button>
         </>
       ) : (
-        <span className="font-tabular text-sm">
+        <span className="nx-order-line-count font-tabular text-sm">
           {line.serializados}/{line.item.quantity}
+          {complete ? <CheckCircle2 aria-hidden="true" className="nx-order-complete-icon" /> : null}
         </span>
       )}
     </div>
@@ -144,6 +148,7 @@ export const OrderLineCard = ({
       id={`linea-${line.item.id}`}
       data-complete={complete}
       data-highlighted={destacada}
+      data-serials-expanded={serialsExpanded}
       className={cn(
         "nx-order-line-card rounded-lg border bg-card p-4 shadow-sm transition-[box-shadow,border-color] duration-300 motion-reduce:transition-none",
         destacada && "border-primary shadow-elegant ring-2 ring-primary/60",
@@ -265,10 +270,11 @@ export const OrderLineCard = ({
           <p
             key={complete ? "completa" : "pendiente"}
             className={cn(
-              "mt-1 animate-fade-in text-xs motion-reduce:animate-none",
+              "nx-order-line-status mt-1 animate-fade-in text-xs motion-reduce:animate-none",
               complete ? "font-medium text-success" : "text-muted-foreground",
             )}
           >
+            {complete ? <CheckCircle2 aria-hidden="true" className="nx-order-complete-icon" /> : null}
             {complete
               ? t(line.esRepuesto ? "order.repuestoAsignados" : "order.lineComplete")
               : t("order.linePending", { count: line.item.quantity - line.serializados })}
@@ -279,9 +285,10 @@ export const OrderLineCard = ({
       {autoRepuesto ? null : line.units.length > 0 ? (
         <>
           <div className="nx-order-serials-heading">
-            <span>{line.esRepuesto ? "SERIALES VINCULADOS" : "IMEI VINCULADOS"}</span>
+            <span className={cn("nx-order-serials-label", !editable && !edicionDespachado && "nx-order-serials-label-desktop")}>{line.esRepuesto ? "SERIALES VINCULADOS" : "IMEI VINCULADOS"} ({line.units.length})</span>
+            {!editable && !edicionDespachado ? <button type="button" className="nx-order-mobile-serial-toggle" aria-expanded={serialsExpanded} aria-controls={serialListId} onClick={() => setShowSerials(value => !value)}>{line.esRepuesto ? "Seriales vinculados" : "IMEI vinculados"} ({line.units.length})<ChevronDown aria-hidden="true" /></button> : null}
           </div>
-          <ul className="nx-order-serial-grid mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-1.5">
+          <ul id={serialListId} className="nx-order-serial-grid mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-1.5">
           {line.units.map((unit) => (
             <li
               key={unit.id}
