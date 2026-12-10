@@ -3,7 +3,8 @@
  */
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { renderEmeraldBrand } from './nexora-emerald-art.mjs';
 
 const ROOT = process.cwd();
@@ -150,18 +151,54 @@ writeFileSync(join(ROOT, 'scripts/nexora-excel-logo.b64'), excelDarkLogoPng.toSt
 writeFileSync(join(ROOT, 'scripts/nexora-pdf-logo.b64'), pdfLightLogoPng.toString('base64'));
 writePng('branding/nexora-symbol.png', resize(symbol, 384, 400));
 writePng('branding/nexora-symbol-dark.png', resize(darkSymbol, 384, 400));
-// Tabs use transparent 32/48px PNGs; installed-app icons keep their dark PWA backgrounds.
-for (const size of [32, 48]) {
-  writePng(`icons/favicon-${size}.png`, tabFavicon(symbol, size));
+// Icono de instalación aprobado el 10 de diciembre de 2026.
+ // Recurso derivado del PNG RGBA aprobado: 192px, paleta RGB de 64 colores,
+ // canal alfa independiente. Sin acceso a red ni dependencia de decodificadores nativos.
+const encodedIcon = Buffer.from(readFileSync(join(ROOT, 'scripts/nexora-app-icon-20261210.b64'), 'utf8').trim(), 'base64');
+if (createHash('sha256').update(encodedIcon).digest('hex') !== '461d82bb2d3a5c4bfe032e1ab3f02f12e1889ed19e241c3309b63a862e00a5a9') {
+  throw new Error('Nexora app icon integrity check failed');
 }
-for (const size of [180, 192, 512]) {
-  const filename = size === 180 ? 'apple-touch-icon.png' : `icon-${size}.png`;
-  writePng(`icons/${filename}`, appIcon(darkSymbol, size));
+const side = 192, count = side * side, palette = encodedIcon.subarray(0, 192);
+const planes = inflateSync(encodedIcon.subarray(192));
+if (planes.length !== count * 2) throw new Error('Nexora app icon invalid dimensions');
+const iconPixels = Buffer.alloc(count * 4);
+for (let i = 0; i < count; i++) {
+  const index = planes[i] * 3;
+  if (index >= palette.length) throw new Error('Nexora app icon invalid palette index');
+  const alpha = planes[count + i];
+  if (alpha) {
+    iconPixels[i * 4] = palette[index];
+    iconPixels[i * 4 + 1] = palette[index + 1];
+    iconPixels[i * 4 + 2] = palette[index + 2];
+  }
+  iconPixels[i * 4 + 3] = alpha;
 }
-writePng('icons/icon-maskable-512.png', appIcon(darkSymbol, 512, true));
-// Mantener URLs históricas que aún puedan estar en caché en Vercel o accesos guardados:
-// en cada build también sirven el isotipo oficial, nunca el antiguo logo naranja.
-writePng('icons/logo-bodega6a.png', appIcon(darkSymbol, 512));
+const approvedIcon = { w: side, h: side, pixels: iconPixels };
+const approvedSymbol = crop(approvedIcon, 24, 17, 144, 159);
+// Interpolar en alfa premultiplicado para no oscurecer el borde transparente.
+function resizeAppIcon(image, size) {
+  if (size === image.w && size === image.h) return image;
+  const pixels = Buffer.from(image.pixels);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const a = pixels[i + 3] / 255;
+    for (let c = 0; c < 3; c++) pixels[i + c] = Math.round(pixels[i + c] * a);
+  }
+  const scaled = resize({ ...image, pixels }, size, size);
+  for (let i = 0; i < scaled.pixels.length; i += 4) {
+    const a = scaled.pixels[i + 3] / 255;
+    if (a) for (let c = 0; c < 3; c++) scaled.pixels[i + c] = Math.min(255, Math.round(scaled.pixels[i + c] / a));
+  }
+  return scaled;
+}
+for (const size of [32, 48]) writePng(`icons/favicon-${size}.png`, tabFavicon(approvedSymbol, size));
+// Iconos purpose=any: PNG sin recuadro, para escritorio y launchers compatibles.
+for (const size of [192, 512]) writePng(`icons/icon-${size}.png`, resizeAppIcon(approvedIcon, size));
+// Android maskable y Apple Touch requieren una superficie opaca para sus máscaras.
+// Se conserva una variante verde oscuro, con el mismo símbolo y margen de seguridad.
+writePng('icons/apple-touch-icon.png', appIcon(approvedSymbol, 180));
+writePng('icons/icon-maskable-512.png', appIcon(approvedSymbol, 512, true));
+// Compatibilidad con accesos antiguos: servir la nueva imagen también en el nombre histórico.
+writePng('icons/logo-bodega6a.png', resizeAppIcon(approvedIcon, 512));
 
 // Replace the browser's legacy favicon fallback and SVG fallback as well.
 const favicon = readFileSync(join(ROOT, 'public/icons/favicon-32.png'));

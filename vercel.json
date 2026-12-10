@@ -37,6 +37,15 @@
       ]
     },
     {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/:section(login|panel|mi-sede|recepcion|traslados|inventario|unidades|seriales|liberar|seriales-previos|pedidos|clientes|proveedores|garantias|administracion)",
       "headers": [
         {

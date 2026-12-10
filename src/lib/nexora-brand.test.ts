@@ -27,9 +27,13 @@ describe("Nexora branding for web and installable app", () => {
 
     expect(asPng("icons/favicon-32.png")).toMatchObject({ width: 32, height: 32 });
     expect(asPng("icons/favicon-48.png")).toMatchObject({ width: 48, height: 48 });
-    // First corner pixel alpha must be transparent (PNG scanlines use filter 1).
-    for (const size of [32, 48]) {
-      const buffer = readFileSync(`public/icons/favicon-${size}.png`);
+    // Los iconos estándar son transparentes; los de máscara son opacos.
+    for (const [filename, alpha] of [
+      ["favicon-32.png", 0], ["favicon-48.png", 0],
+      ["icon-192.png", 0], ["icon-512.png", 0],
+      ["icon-maskable-512.png", 255], ["apple-touch-icon.png", 255],
+    ] as const) {
+      const buffer = readFileSync(`public/icons/${filename}`);
       const idatChunks: Buffer[] = [];
       for (let at = 8; at < buffer.length;) {
         const length = buffer.readUInt32BE(at);
@@ -40,7 +44,7 @@ describe("Nexora branding for web and installable app", () => {
       }
       const decoded = inflateSync(Buffer.concat(idatChunks));
       expect(decoded[0]).toBe(1);
-      expect(decoded[4]).toBe(0);
+      expect(decoded[4]).toBe(alpha);
     }
     expect(asPng("icons/apple-touch-icon.png")).toMatchObject({ width: 180, height: 180 });
     expect(asPng("icons/icon-192.png")).toMatchObject({ width: 192, height: 192 });
@@ -65,10 +69,12 @@ describe("Nexora branding for web and installable app", () => {
     const manifest = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
     expect(manifest.name).toContain("Nexora");
     expect(manifest.short_name).toBe("Nexora");
+    expect(manifest.id).toBe("/");
+    expect(manifest.start_url).toBe("/panel");
     expect(manifest.icons).toEqual(expect.arrayContaining([
-      expect.objectContaining({ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }),
-      expect.objectContaining({ src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }),
-      expect.objectContaining({ src: "/icons/icon-maskable-512.png", sizes: "512x512", purpose: "maskable" }),
+      expect.objectContaining({ src: "/icons/icon-192.png?v=emerald-icon-20261210", sizes: "192x192", type: "image/png" }),
+      expect.objectContaining({ src: "/icons/icon-512.png?v=emerald-icon-20261210", sizes: "512x512", type: "image/png" }),
+      expect.objectContaining({ src: "/icons/icon-maskable-512.png?v=emerald-icon-20261210", sizes: "512x512", purpose: "maskable" }),
     ]));
   });
 });
