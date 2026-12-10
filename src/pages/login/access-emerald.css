@@ -1,0 +1,33 @@
+/* Login on top of the same public homepage. Blur is behind, never on form. */
+.nx-access-overlay {position:fixed;inset:0;z-index:60;background:rgb(5 18 12 / .52);backdrop-filter:blur(9px);animation:nx-access-fade .18s ease-out;}
+.nx-access-modal {position:fixed;inset:0;margin:auto;z-index:61;width:min( calc(100% - 32px), 480px);height:max-content;max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;border-radius:24px;border:1px solid var(--popup-rim);background:radial-gradient(ellipse at 0 0,hsl(var(--primary)/.10),transparent 38%),var(--popup-panel);color:var(--popup-ink);padding:27px 34px 20px;box-shadow:0 28px 74px -25px #0008,inset 0 1px 0 var(--popup-rim);outline:none;animation:nx-access-fade .2s ease-out;}
+.nx-access-brand {display:grid;place-items:center;margin:0 auto 8px;}
+.nx-access-logo {width:126px;aspect-ratio:1;}
+.nx-access-title {font-size:clamp(1.65rem,3vw,2rem);font-weight:750;letter-spacing:-.035em;line-height:1.2;text-align:center;margin:0;}
+.nx-access-description {color:var(--popup-muted);font-size:.98rem;text-align:center;margin:6px 0 22px;}
+.nx-access-close {position:absolute;top:12px;right:12px;width:37px;height:37px;display:grid;place-items:center;border:1px solid var(--popup-edge);border-radius:10px;background:var(--popup-canvas);color:var(--popup-ink);}
+.nx-access-close svg {width:19px;height:19px;}
+.nx-access-form,.nx-access-fields {display:grid;gap:13px;}
+.nx-access-form .nx-access-field {height:51px;width:100%;padding-left:44px;font-size:16px;background:var(--popup-canvas);color:var(--popup-ink);border-color:var(--popup-edge);border-radius:12px;}
+.nx-access-form .nx-access-field::placeholder {color:var(--popup-muted);}
+.nx-access-form .nx-access-field:focus {border-color:var(--popup-green);}
+.nx-access-input-icon {left:14px;width:20px;height:20px;color:var(--popup-green);}
+.nx-access-form .nx-access-password {padding-right:47px;}
+.nx-access-password-toggle {position:absolute;right:5px;top:4px;width:42px;height:43px;display:grid;place-items:center;color:var(--popup-muted);border-radius:9px;}
+.nx-access-password-toggle svg {width:21px;height:21px;}
+.nx-access-help-password {font-size:.83rem;color:var(--popup-muted);text-align:right;}
+.nx-access-help-password summary {color:var(--popup-green);cursor:pointer;list-style:none;}
+.nx-access-help-password p {margin:8px 0 0;text-align:left;line-height:1.5;}
+.nx-access-form .nx-access-submit {width:100%;min-height:52px;border-radius:12px;background:linear-gradient(115deg,#258044,#115e3a);color:#fff;border:1px solid #258044;font-size:1.05rem;font-weight:700;box-shadow:0 10px 24px -15px #258044;}
+.nx-access-footer {border-top:1px solid var(--popup-edge);margin-top:20px;padding-top:12px;display:grid;gap:10px;}
+.nx-access-home {display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;font-size:.9rem;color:var(--popup-ink);}
+.nx-access-home svg {width:20px;height:20px;color:var(--popup-green);}
+.nx-access-tools {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;}
+.nx-access-tools>button {width:auto;min-height:36px;font-size:.78rem;background:transparent;color:var(--popup-muted);border-color:transparent;}
+.nx-access-tools>button svg {color:var(--popup-green);}
+.nx-access-modal :is(button,input,summary):focus-visible {outline:2px solid var(--popup-green);outline-offset:2px;}
+.nx-access-field:-webkit-autofill {-webkit-text-fill-color:var(--popup-ink)!important;box-shadow:0 0 0 1000px var(--popup-canvas) inset!important;caret-color:var(--popup-ink);}
+@keyframes nx-access-fade {from{opacity:0;}to{opacity:1;}}
+@media(max-width:640px){.nx-access-modal {inset:auto 0 0;margin:0;width:100%;max-height:calc(100dvh - 12px);padding:22px 23px max(18px,env(safe-area-inset-bottom));border-radius:24px 24px 0 0;}.nx-access-logo{width:105px;}.nx-access-description{margin-bottom:17px;}.nx-access-close{width:42px;height:42px;}.nx-access-footer{margin-top:14px;}.nx-access-overlay{backdrop-filter:blur(6px);}}
+@media(max-height:580px){.nx-access-modal{padding-block:16px;}.nx-access-logo{width:77px;}.nx-access-description{margin-bottom:12px;}.nx-access-footer{margin-top:12px;}}
+@media(prefers-reduced-motion:reduce){.nx-access-overlay,.nx-access-modal{animation:none;}}

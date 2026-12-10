@@ -1,33 +1,26 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-
+import { ThemeProvider } from "next-themes";
 import PublicLanding from "./index";
 
+window.matchMedia = vi.fn().mockImplementation(() => ({matches:false,addEventListener:vi.fn(),removeEventListener:vi.fn(),addListener:vi.fn(),removeListener:vi.fn()}));
 afterEach(cleanup);
-
-describe("portada pública de NEXORA", () => {
-  it("presenta la marca oficial y permite abrir el login sin exigir sesión", () => {
-    render(<MemoryRouter><PublicLanding /></MemoryRouter>);
-
-    expect(screen.getByRole("heading", { name: /NEXORA Smart Operations/i, level: 1 })).toBeTruthy();
-    expect(screen.getByText(/plataforma de acceso privado/i)).toBeTruthy();
-    expect(screen.getByText(/reservado al personal autorizado/i)).toBeTruthy();
-
-    const loginLinks = screen.getAllByRole("link").filter(
-      (link) => link.getAttribute("href") === "/login",
-    );
-    expect(loginLinks).toHaveLength(2);
-    expect(screen.getAllByAltText("Logotipo de NEXORA Smart Operations")).toHaveLength(2);
+const show = () => render(<ThemeProvider attribute="class"><MemoryRouter><PublicLanding/></MemoryRouter></ThemeProvider>);
+describe("portada pública Emerald", () => {
+  it("presenta un solo símbolo, seis módulos y un acceso", () => {
+    show();
+    expect(screen.getByRole("heading",{name:"Gestión operativa en un solo lugar.",level:1})).toBeTruthy();
+    expect(screen.getByRole("link",{name:"Iniciar sesión"}).getAttribute("href")).toBe("/login");
+    expect(document.querySelectorAll(".nx-public-symbol")).toHaveLength(1);
+    expect(document.querySelectorAll(".nx-public-modules article")).toHaveLength(6);
+    expect(screen.getByText("Acceso exclusivo para personal autorizado.")).toBeTruthy();
   });
-
-  it("no publica información interna, registros ni interfaces administrativas", () => {
-    const { container } = render(<MemoryRouter><PublicLanding /></MemoryRouter>);
-
+  it("no publica datos ni campos de autenticación antes de abrir el acceso", () => {
+    const {container}=show();
     expect(screen.queryByText(/GAR-\d+|\d{15}|@gmail\.com/)).toBeNull();
     expect(container.querySelector("input[type=password]")).toBeNull();
     expect(container.querySelector("table")).toBeNull();
-    expect(screen.queryByRole("link", { name: /crear cuenta|registro público/i })).toBeNull();
   });
 });

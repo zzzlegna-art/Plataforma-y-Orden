@@ -21,7 +21,7 @@ vi.mock("@/lib/pwa", () => ({
 }));
 
 import { AppContext, type AppValue } from "@/store/contexts";
-import Login from "./index";
+import PublicLanding from "../public";
 
 const value: AppValue = {
   db: {} as AppValue["db"], ready: true, role: undefined, run: vi.fn(),
@@ -34,7 +34,7 @@ const dibujar = () =>
       <ThemeProvider attribute="class" defaultTheme="light">
         <AppContext.Provider value={value}>
           <MemoryRouter>
-            <Login />
+            <PublicLanding />
           </MemoryRouter>
         </AppContext.Provider>
       </ThemeProvider>

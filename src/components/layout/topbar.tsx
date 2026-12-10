@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, LogOut, Menu, Plus, Search, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { Link, useLocation, useMatch } from "react-router-dom";
+import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
 
 import { useStore } from "@/hooks/use-store";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -62,6 +62,7 @@ export const Topbar = ({ onOpenMenu, nextSlot, nextFreeSlot, onOpenNext }: {
     ].slice(0, 18);
   }, [db, query]);
   const location = useLocation();
+  const navigate = useNavigate();
   const productMatch = useMatch("/inventario/:productId");
   const orderMatch = useMatch("/pedidos/:orderId");
   const warrantyMatch = useMatch("/garantias/:warrantyId");
@@ -73,6 +74,7 @@ export const Topbar = ({ onOpenMenu, nextSlot, nextFreeSlot, onOpenNext }: {
     try {
       await new Promise((resolve) => setTimeout(resolve, 900));
       await logout();
+      navigate("/", { replace: true });
     } catch {
       setClosing(false);
     }

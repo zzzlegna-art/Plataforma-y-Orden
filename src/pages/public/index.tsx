@@ -1,99 +1,62 @@
-import { ArrowRight, ClipboardCheck, LockKeyhole, PackageCheck, ScanBarcode, ShieldCheck } from "lucide-react";
+import { ArrowRight, Boxes, ClipboardList, House, Layers, LayoutGrid, Package, ScanBarcode, ShieldCheck, Users } from "lucide-react";
 import { Link } from "react-router-dom";
-
 import { BrandLogo } from "@/components/shared/brand-logo";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
+import "./home-emerald.css";
 
-const CAPABILITIES = [
-  {
-    icon: PackageCheck,
-    title: "Inventario y recepción",
-    detail: "Control de equipos y movimientos de mercancía.",
-  },
-  {
-    icon: ScanBarcode,
-    title: "Seriales e IMEI",
-    detail: "Trazabilidad de dispositivos dentro de la operación.",
-  },
-  {
-    icon: ClipboardCheck,
-    title: "Pedidos y garantías",
-    detail: "Seguimiento de procesos desde un solo lugar.",
-  },
+const MODULES = [
+  { icon: Package, title: "Recepción" },
+  { icon: Boxes, title: "Inventario" },
+  { icon: ScanBarcode, title: "Seriales" },
+  { icon: ClipboardList, title: "Pedidos" },
+  { icon: Users, title: "Clientes" },
+  { icon: ShieldCheck, title: "Garantías" },
 ];
 
-/**
- * Presentación pública de NEXORA. Sin estadísticas reales, usuarios,
- * información de clientes ni acceso a recursos privados.
- */
+/** Portada pública sin consultas ni registros operativos. */
 const PublicLanding = () => (
-  <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-background text-foreground">
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-      <div className="absolute -left-56 -top-44 h-[34rem] w-[34rem] rounded-full bg-cyan-500/10 blur-[95px]" />
-      <div className="absolute -bottom-56 -right-48 h-[38rem] w-[38rem] rounded-full bg-blue-500/10 blur-[110px]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,hsl(var(--primary)/.05),transparent_60%)]" />
-    </div>
-
-    <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-6 sm:px-8">
-      <Link to="/" aria-label="NEXORA Smart Operations, inicio" className="inline-flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-        <BrandLogo variant="horizontal" className="h-[50px] w-[210px] max-w-[48vw] sm:h-[61px] sm:w-[262px]" alt="Logotipo de NEXORA Smart Operations" />
-      </Link>
-      <Link
-        to="/login"
-        className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card/80 px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors hover:border-primary/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        Iniciar sesión <ArrowRight aria-hidden="true" className="h-4 w-4" />
-      </Link>
+  <div className="nx-public-emerald" id="inicio">
+    <svg className="nx-public-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="nx-home-wave" x1="0" y1="0" x2="1" y2="1"><stop stopColor="var(--home-wave-deep)"/><stop offset=".65" stopColor="var(--home-wave-mid)"/><stop offset="1" stopColor="var(--home-wave-light)"/></linearGradient>
+        <linearGradient id="nx-home-rim" x1="0" y1="1" x2="1" y2="0"><stop stopColor="var(--home-wave-light)" stopOpacity=".12"/><stop offset=".48" stopColor="var(--home-glint)"/><stop offset="1" stopColor="var(--home-wave-light)" stopOpacity=".1"/></linearGradient>
+      </defs>
+      <path d="M0 0H650C455 75 170 112 0 306Z" fill="url(#nx-home-wave)" opacity=".48"/>
+      <path d="M0 0H530C350 100 135 93 0 240Z" fill="url(#nx-home-wave)"/>
+      <path d="M0 240C135 93 350 100 530 0" fill="none" stroke="url(#nx-home-rim)" strokeWidth="2"/>
+      <path d="M635 900C1020 784 1255 695 1600 420V900Z" fill="url(#nx-home-wave)" opacity=".14"/>
+      <path d="M790 900C1110 840 1440 810 1600 690V900Z" fill="url(#nx-home-wave)" opacity=".8"/>
+      <path d="M790 900C1110 840 1440 810 1600 690" fill="none" stroke="url(#nx-home-rim)" strokeWidth="2"/>
+    </svg>
+    <header className="nx-public-nav">
+      <nav aria-label="Navegación de Inicio">
+        <a href="#inicio" className="nx-public-nav-active"><House aria-hidden="true"/>Inicio</a>
+        <a href="#caracteristicas"><Layers aria-hidden="true"/>Características</a>
+        <a href="#modulos"><LayoutGrid aria-hidden="true"/>Módulos</a>
+      </nav>
+      <ThemeToggle/>
     </header>
-
-    <main id="contenido" className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-14 pt-10 sm:px-8 sm:pb-20 sm:pt-16">
-      <section aria-labelledby="titulo-nexora" className="max-w-[780px]">
-        <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/[.07] px-4 py-2 text-[11px] font-semibold uppercase tracking-[.16em] text-primary">
-          <LockKeyhole aria-hidden="true" className="h-3.5 w-3.5" />
-          Plataforma de acceso privado
+    <main id="contenido" className="nx-public-main">
+      <section className="nx-public-hero" aria-labelledby="titulo-nexora">
+        <div className="nx-public-copy">
+          <span className="nx-public-rule" aria-hidden="true"/>
+          <h1 id="titulo-nexora">Gestión operativa <span>en un solo lugar.</span></h1>
+          <p>Organiza y controla tu operación de forma simple, segura y eficiente.</p>
+          <Link className="nx-public-cta" to="/login">Iniciar sesión <ArrowRight aria-hidden="true"/></Link>
         </div>
-        <h1 id="titulo-nexora" className="max-w-[750px] font-['Space_Grotesk'] text-4xl font-bold leading-[1.12] tracking-[-.045em] sm:text-5xl lg:text-[4rem]">
-          NEXORA <span className="text-primary">Smart Operations</span>
-        </h1>
-        <p className="mt-5 max-w-[650px] text-base leading-8 text-muted-foreground sm:text-lg">
-          Una plataforma para organizar la gestión de inventarios, seriales e IMEI,
-          recepciones de mercancía, pedidos y garantías en un solo entorno de trabajo.
-        </p>
-        <p className="mt-3 max-w-[640px] text-sm leading-7 text-muted-foreground">
-          El acceso a los módulos de operación está reservado al personal autorizado.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-3 rounded-xl bg-primary px-6 py-3.5 text-sm font-bold text-primary-foreground shadow-[0_10px_30px_-15px_hsl(var(--primary))] transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-          >
-            Entrar a NEXORA <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </Link>
-          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-            <ShieldCheck aria-hidden="true" className="h-4 w-4 text-primary" />
-            Acceso restringido
-          </span>
+        <div className="nx-public-art">
+          <BrandLogo variant="symbol" className="nx-public-symbol" alt="Nexora"/>
         </div>
       </section>
-
-      <section aria-label="Áreas de gestión de NEXORA" className="mt-16 grid gap-3 sm:mt-20 sm:grid-cols-3 sm:gap-4">
-        {CAPABILITIES.map(({ icon: Icon, title, detail }) => (
-          <article key={title} className="rounded-2xl border border-border/80 bg-card/70 p-5 shadow-sm backdrop-blur-sm">
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Icon aria-hidden="true" className="h-5 w-5" />
-            </div>
-            <h2 className="text-sm font-semibold">{title}</h2>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">{detail}</p>
-          </article>
-        ))}
+      <section id="modulos" className="nx-public-modules" aria-label="Módulos de Nexora">
+        {MODULES.map(({icon: Icon,title}) => <article key={title}><Icon aria-hidden="true"/><h2>{title}</h2></article>)}
+      </section>
+      <footer className="nx-public-security"><span aria-hidden="true"/><ShieldCheck aria-hidden="true"/><p>Acceso exclusivo para personal autorizado.</p><span aria-hidden="true"/></footer>
+      <section id="caracteristicas" className="nx-public-details" aria-label="Características">
+        <h2>Características</h2>
+        <div><p><strong>Trazabilidad</strong><span>Consulta el historial de cada equipo.</span></p><p><strong>Acceso por roles</strong><span>Funciones según el perfil autorizado.</span></p><p><strong>Exportaciones</strong><span>Reportes PDF y hojas de cálculo.</span></p></div>
       </section>
     </main>
-
-    <footer className="border-t border-border/70 bg-background/60">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-5 text-xs text-muted-foreground sm:px-8">
-        <span>NEXORA · Smart Operations</span>
-        <span>Plataforma de uso interno. Información operativa protegida.</span>
-      </div>
-    </footer>
   </div>
 );
 
