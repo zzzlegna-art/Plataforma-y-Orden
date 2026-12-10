@@ -24,13 +24,14 @@ const Login = () => {
   const location = useLocation();
   const requested = (location.state as { from?: string } | null)?.from;
   const from = requested?.startsWith("/") && !requested.startsWith("//") && !requested.includes("\\") ? requested : undefined;
-  const close = () => { if (!loading) navigate("/", { replace: true }); };
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const close = () => { if (!loading) navigate("/", { replace: true }); };
+  const closeRef = useRef<HTMLButtonElement>(null);
   // Se incrementa en cada intento fallido: al usarlo como key, React vuelve a montar el
   // bloque de campos y reinicia la animación de "sacudida", incluso si el error es el mismo
   // que el intento anterior (si no, la 2ª vez no habría cambio de estado que la reactive).
@@ -76,11 +77,11 @@ const Login = () => {
       <Dialog.Root open onOpenChange={(open) => { if (!open) close(); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="nx-access-overlay"/>
-          <Dialog.Content className="nx-popup-theme nx-access-modal" onOpenAutoFocus={(event) => event.preventDefault()}
+          <Dialog.Content className="nx-popup-theme nx-access-modal" onOpenAutoFocus={(event) => { event.preventDefault(); closeRef.current?.focus(); }}
             onEscapeKeyDown={(event) => { if (loading) event.preventDefault(); }}
             onPointerDownOutside={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => event.preventDefault()}>
-            <Dialog.Close asChild><button className="nx-access-close" type="button" aria-label="Cerrar inicio de sesión" disabled={loading}><X aria-hidden="true"/></button></Dialog.Close>
+            <Dialog.Close asChild><button ref={closeRef} className="nx-access-close" type="button" aria-label="Cerrar inicio de sesión" disabled={loading}><X aria-hidden="true"/></button></Dialog.Close>
             <div className="nx-access-brand"><BrandLogo variant="stacked" className="nx-access-logo" alt="Nexora"/></div>
             <Dialog.Title className="nx-access-title">{t("auth.title")}</Dialog.Title>
             <Dialog.Description className="nx-access-description">Ingresa con tu cuenta de trabajo.</Dialog.Description>
