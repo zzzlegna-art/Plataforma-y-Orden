@@ -87,3 +87,57 @@ export function renderEmeraldBrand(theme) {
  paint(image,name,[19,310,415,92],[883,167],theme);
  return image;
 }
+
+// Vector master: preserve the existing contours and gradients; no raster embedded in SVG.
+function svgPart(shapes,box,source,theme,prefix) {
+ const [bx,by,bw,bh]=box,[sw,sh]=source;
+ const k=Math.min(bw/sw,bh/sh),ox=bx+(bw-sw*k)/2,oy=by+(bh-sh*k)/2;
+ const defs=Object.entries(colors[theme]).map(([tone,stops])=>
+  '<linearGradient id="'+prefix+'-'+tone+'" x1="0" y1="0" x2="0" y2="1">'+
+  stops.map(([offset,rgb])=>'<stop offset="'+offset+'" stop-color="rgb('+rgb.join(',')+')"/>').join('')+'</linearGradient>').join('');
+ const polygons=shapes.map(([path,tone,...holes])=>{
+  const d=[path,...holes].map(points=>'M'+parse(points).map(p=>p.join(',')).join('L')+'Z').join(' ');
+  return '<path d="'+d+'" fill-rule="evenodd" fill="url(#'+prefix+'-'+tone+')"/>';
+ }).join('');
+ return '<defs>'+defs+'</defs><g transform="translate('+ox+' '+oy+') scale('+k+')">'+polygons+'</g>';
+}
+export function renderEmeraldVector(theme,variant) {
+ const dimensions=variant==='horizontal'?[556,128]:variant==='symbol'?[384,400]:variant==='wordmark'?[415,92]:[448,448];
+ const [w,h]=dimensions;
+ let body='';
+ if(variant==='horizontal') {
+  body=svgPart(symbol,[4,6,112,116],[255,273],theme,'sym')+svgPart(name,[143,20,403,89],[883,167],theme,'name');
+ } else if(variant==='symbol') {
+  body=svgPart(symbol,[0,0,w,h],[255,273],theme,'sym');
+ } else if(variant==='wordmark') {
+  body=svgPart(name,[0,0,w,h],[883,167],theme,'name');
+ } else {
+  body=svgPart(symbol,[112,63,236,245],[255,273],theme,'sym')+svgPart(name,[19,310,415,92],[883,167],theme,'name');
+ }
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" width="'+w+'" height="'+h+'">'+body+'</svg>';
+}
+// Installation artwork: same cube/check mark, emerald with cool highlights,
+// rendered independently at each requested pixel size instead of enlarging 192px.
+colors.app={
+ ...colors.dark,
+ roof:[[0,[65,239,163]],[.42,[19,184,143]],[.8,[18,142,137]],[1,[12,101,97]]],
+ shell:[[0,[73,250,179]],[.4,[23,186,133]],[1,[14,103,92]]],
+ check:[[0,[224,255,229]],[.38,[136,244,180]],[1,[22,164,116]]],
+ panel:[[0,[82,237,173]],[.42,[30,184,145]],[1,[13,112,115]]]
+};
+export function renderInstallIcon(size,kind='any') {
+ const image={w:size,h:size,pixels:Buffer.alloc(size*size*4)};
+ if(kind!=='any'){
+  for(let i=0;i<image.pixels.length;i+=4){
+   image.pixels[i]=10;image.pixels[i+1]=25;image.pixels[i+2]=19;image.pixels[i+3]=255;
+  }
+ }
+ const fraction=kind==='maskable'?.61:kind==='apple'?.78:.82;
+ const side=Math.round(size*fraction);
+ const offset=Math.floor((size-side)/2);
+ paint(image,symbol,[offset,offset,side,side],[255,273],'app');
+ return image;
+}
+export function renderInstallVector() {
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'+svgPart(symbol,[46,46,420,420],[255,273],'app','app')+'</svg>';
+}

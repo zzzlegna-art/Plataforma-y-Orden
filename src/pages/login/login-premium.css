@@ -51,7 +51,7 @@ html.dark .nx-login-headline span {background-image:linear-gradient(105deg,#49b9
 .nx-login-module-copy > span {font-size:clamp(.65rem,.8vw,.79rem);line-height:1.35;color:var(--nx-hero-muted);overflow-wrap:anywhere;}
 .nx-login-access {position:relative;min-width:0;width:100%;max-width:545px;justify-self:center;border:1px solid var(--nx-glass-border);border-radius:24px;background:var(--nx-glass);padding:clamp(24px,3vw,48px);box-shadow:0 25px 55px -22px var(--nx-shadow),inset 0 1px 0 var(--nx-shine);isolation:isolate;overflow:hidden;}
 .nx-login-access::before {content:"";position:absolute;top:-130px;right:-88px;width:240px;height:190px;border-radius:50%;transform:rotate(28deg);background:radial-gradient(ellipse at 50% 100%,var(--nx-shine),transparent 70%);border-bottom:1px solid var(--nx-wave-edge);z-index:-1;pointer-events:none;}
-.nx-login-access-inner {width:100%;max-width:100%;margin-inline:auto;animation:nx-login-enter .4s ease-out both;}
+.nx-login-access-inner {width:100%;max-width:100%;margin-inline:auto;animation:nx-login-enter .28s ease-out backwards;}
 .nx-login-access-intro {margin-bottom:24px;}
 .nx-login-access-label {display:inline-flex;align-items:center;gap:8px;font-size:.86rem;color:var(--nx-hero-muted);font-weight:600;margin-bottom:12px;}
 .nx-login-access-label svg {width:20px;height:20px;color:var(--nx-hero-accent);}
@@ -72,7 +72,7 @@ html.dark .nx-login-headline span {background-image:linear-gradient(105deg,#49b9
 .nx-login-password-toggle:focus-visible {outline:2px solid var(--nx-hero-accent);}
 .nx-login-password-toggle svg {width:20px;height:20px;}
 .nx-login-form .nx-login-submit {width:100%;min-height:52px;height:auto;margin-top:4px;border:1px solid #176b40;border-radius:12px;background:linear-gradient(115deg,var(--nx-gradient-a),var(--nx-gradient-b));color:#fff;font-size:1.02rem;font-weight:750;box-shadow:0 10px 24px -14px #258044,inset 0 1px 0 #ffffff30;transition:filter .2s,transform .2s;}
-.nx-login-form .nx-login-submit:hover:not(:disabled) {filter:brightness(1.08);}
+.nx-login-form .nx-login-submit:hover:not(:disabled) {background:linear-gradient(115deg,#2c8c4b,#176b40);}
 .nx-login-submit svg {width:20px;height:20px;}
 .nx-login-help {display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;margin-top:20px;padding-top:10px;border-top:1px solid var(--nx-field-border);}
 .nx-login-help > button {width:auto;min-height:44px;height:auto;gap:8px;padding:8px 10px;color:var(--nx-hero-muted);border:0;background:transparent;box-shadow:none;font-size:.85rem;justify-content:center;}
@@ -81,7 +81,7 @@ html.dark .nx-login-headline span {background-image:linear-gradient(105deg,#49b9
 .nx-login-help > button > span[aria-hidden] {display:none!important;}
 .nx-login-help > button svg {width:19px;height:19px;color:var(--nx-hero-accent);}
 .nx-login-footnote {display:none;}
-@keyframes nx-login-enter {from {opacity:0;transform:translateY(6px);} to {opacity:1;transform:translateY(0);}}
+@keyframes nx-login-enter {from {opacity:0;} to {opacity:1;}}
 @media (min-width:821px) and (max-width:1150px) {
  .nx-login-premium.nx-login-emerald {padding-inline:clamp(22px,3vw,40px);}
  .nx-login-stage {grid-template-columns:minmax(0,1.25fr) minmax(300px,1fr);gap:24px;}

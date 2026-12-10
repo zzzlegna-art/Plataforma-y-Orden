@@ -3,9 +3,8 @@
  */
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { deflateSync, inflateSync } from 'node:zlib';
-import { createHash } from 'node:crypto';
-import { renderEmeraldBrand } from './nexora-emerald-art.mjs';
+import { deflateSync } from 'node:zlib';
+import { renderEmeraldBrand, renderEmeraldVector, renderInstallIcon, renderInstallVector } from './nexora-emerald-art.mjs';
 
 const ROOT = process.cwd();
 const crcTable = Array.from({ length: 256 }, (_, n) => {
@@ -151,54 +150,19 @@ writeFileSync(join(ROOT, 'scripts/nexora-excel-logo.b64'), excelDarkLogoPng.toSt
 writeFileSync(join(ROOT, 'scripts/nexora-pdf-logo.b64'), pdfLightLogoPng.toString('base64'));
 writePng('branding/nexora-symbol.png', resize(symbol, 384, 400));
 writePng('branding/nexora-symbol-dark.png', resize(darkSymbol, 384, 400));
-// Icono de instalación aprobado el 10 de diciembre de 2026.
- // Recurso derivado del PNG RGBA aprobado: 192px, paleta RGB de 64 colores,
- // canal alfa independiente. Sin acceso a red ni dependencia de decodificadores nativos.
-const encodedIcon = Buffer.from(readFileSync(join(ROOT, 'scripts/nexora-app-icon-20261210.b64'), 'utf8').trim(), 'base64');
-if (createHash('sha256').update(encodedIcon).digest('hex') !== '461d82bb2d3a5c4bfe032e1ab3f02f12e1889ed19e241c3309b63a862e00a5a9') {
-  throw new Error('Nexora app icon integrity check failed');
+// SVG real for the web UI. Keep original PNGs for legacy integrations and PDF/Excel.
+for (const theme of ['light','dark']) {
+ for (const [variant,filename] of [['horizontal','nexora-horizontal'],['symbol','nexora-symbol'],['stacked','nexora-logo'],['wordmark','nexora-wordmark']]) {
+  const suffix=variant==='symbol'&&theme==='light'?'':'-'+theme;
+  writeFileSync(join(ROOT,'public/branding',filename+suffix+'.svg'),renderEmeraldVector(theme,variant));
+ }
 }
-const side = 192, count = side * side, palette = encodedIcon.subarray(0, 192);
-const planes = inflateSync(encodedIcon.subarray(192));
-if (planes.length !== count * 2) throw new Error('Nexora app icon invalid dimensions');
-const iconPixels = Buffer.alloc(count * 4);
-for (let i = 0; i < count; i++) {
-  const index = planes[i] * 3;
-  if (index >= palette.length) throw new Error('Nexora app icon invalid palette index');
-  const alpha = planes[count + i];
-  if (alpha) {
-    iconPixels[i * 4] = palette[index];
-    iconPixels[i * 4 + 1] = palette[index + 1];
-    iconPixels[i * 4 + 2] = palette[index + 2];
-  }
-  iconPixels[i * 4 + 3] = alpha;
-}
-const approvedIcon = { w: side, h: side, pixels: iconPixels };
-const approvedSymbol = crop(approvedIcon, 24, 17, 144, 159);
-// Interpolar en alfa premultiplicado para no oscurecer el borde transparente.
-function resizeAppIcon(image, size) {
-  if (size === image.w && size === image.h) return image;
-  const pixels = Buffer.from(image.pixels);
-  for (let i = 0; i < pixels.length; i += 4) {
-    const a = pixels[i + 3] / 255;
-    for (let c = 0; c < 3; c++) pixels[i + c] = Math.round(pixels[i + c] * a);
-  }
-  const scaled = resize({ ...image, pixels }, size, size);
-  for (let i = 0; i < scaled.pixels.length; i += 4) {
-    const a = scaled.pixels[i + 3] / 255;
-    if (a) for (let c = 0; c < 3; c++) scaled.pixels[i + c] = Math.min(255, Math.round(scaled.pixels[i + c] / a));
-  }
-  return scaled;
-}
-for (const size of [32, 48]) writePng(`icons/favicon-${size}.png`, tabFavicon(approvedSymbol, size));
-// Iconos purpose=any: PNG sin recuadro, para escritorio y launchers compatibles.
-for (const size of [192, 512]) writePng(`icons/icon-${size}.png`, resizeAppIcon(approvedIcon, size));
-// Android maskable y Apple Touch requieren una superficie opaca para sus máscaras.
-// Se conserva una variante verde oscuro, con el mismo símbolo y margen de seguridad.
-writePng('icons/apple-touch-icon.png', appIcon(approvedSymbol, 180));
-writePng('icons/icon-maskable-512.png', appIcon(approvedSymbol, 512, true));
-// Compatibilidad con accesos antiguos: servir la nueva imagen también en el nombre histórico.
-writePng('icons/logo-bodega6a.png', resizeAppIcon(approvedIcon, 512));
+// Native rasterization at every required size. No quantized 192px input.
+for(const size of [32,48]) writePng(`icons/favicon-${size}.png`,renderInstallIcon(size));
+for(const size of [192,512]) writePng(`icons/icon-${size}.png`,renderInstallIcon(size));
+writePng('icons/apple-touch-icon.png',renderInstallIcon(180,'apple'));
+writePng('icons/icon-maskable-512.png',renderInstallIcon(512,'maskable'));
+writePng('icons/logo-bodega6a.png',renderInstallIcon(512));
 
 // Replace the browser's legacy favicon fallback and SVG fallback as well.
 const favicon = readFileSync(join(ROOT, 'public/icons/favicon-32.png'));
@@ -211,7 +175,5 @@ icoHeader.writeUInt16LE(32, 12);
 icoHeader.writeUInt32LE(favicon.length, 14);
 icoHeader.writeUInt32LE(22, 18);
 writeFileSync(join(ROOT, 'public/favicon.ico'), Buffer.concat([icoHeader, favicon]));
-const icon512 = readFileSync(join(ROOT, 'public/icons/icon-512.png'));
-const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><image width="512" height="512" href="data:image/png;base64,${icon512.toString('base64')}"/></svg>`;
-writeFileSync(join(ROOT, 'public/icons/icon.svg'), svgIcon);
+writeFileSync(join(ROOT, 'public/icons/icon.svg'), renderInstallVector());
 console.log('Nexora branding: PNG logo, light/dark theme, favicon and PWA icons generated');

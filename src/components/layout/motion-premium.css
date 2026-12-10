@@ -11,18 +11,18 @@
 }
 
 @keyframes nx-motion-headline-reveal {
-  from { opacity: 0; translate: 0 9px; }
-  to { opacity: 1; translate: 0 0; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes nx-motion-copy-reveal {
-  from { opacity: 0; translate: 0 5px; }
-  to { opacity: 1; translate: 0 0; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes nx-motion-stat-reveal {
-  from { opacity: 0; translate: 0 7px; }
-  to { opacity: 1; translate: 0 0; }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes nx-motion-tab-reveal {
@@ -40,12 +40,12 @@
   /* Keyed by the existing pathname in AppLayout. Opacity only on ancestors:
      fixed checkout panels, sticky forms, overlays and scrolling remain anchored. */
   .nx-app-main .page-enter {
-    animation: nx-motion-page-reveal 340ms cubic-bezier(.22, 1, .36, 1) both;
+    animation: nx-motion-page-reveal 340ms cubic-bezier(.22, 1, .36, 1) backwards;
   }
 
   /* Headline is a leaf node: a small rise communicates that a new module opened. */
   .nx-app-main .page-enter h1 {
-    animation: nx-motion-headline-reveal 470ms cubic-bezier(.22, 1, .36, 1) both;
+    animation: nx-motion-headline-reveal 470ms cubic-bezier(.22, 1, .36, 1) backwards;
   }
 
   .nx-app-main .page-enter :is(
@@ -53,12 +53,12 @@
     .nx-dashboard-heading p,
     .nx-admin-page-copy p
   ) {
-    animation: nx-motion-copy-reveal 440ms cubic-bezier(.22, 1, .36, 1) 55ms both;
+    animation: nx-motion-copy-reveal 440ms cubic-bezier(.22, 1, .36, 1) 55ms backwards;
   }
 
   /* Premium KPI reveal; limited to cards (not table rows or full form wrappers). */
   .nx-app-main .page-enter :is(.nx-premium-stat-card, .nx-stat-card) {
-    animation: nx-motion-stat-reveal 450ms cubic-bezier(.22, 1, .36, 1) both;
+    animation: nx-motion-stat-reveal 450ms cubic-bezier(.22, 1, .36, 1) backwards;
   }
   .nx-app-main .page-enter :is(.nx-premium-stat-card, .nx-stat-card):nth-child(2) {
     animation-delay: 40ms;
@@ -75,7 +75,7 @@
 
   /* Switch tab contents without sliding a panel that might own a sticky child. */
   .nx-app-main .page-enter [role="tabpanel"][data-state="active"] {
-    animation: nx-motion-tab-reveal 260ms ease-out both;
+    animation: nx-motion-tab-reveal 260ms ease-out backwards;
   }
 
   /* Lightweight elevation for reusable surfaces throughout every module. */
@@ -89,7 +89,7 @@
   /* Active navigation responds once per selection. Only icons move. */
   .nx-sidebar-premium .nx-sidebar-link--active .nx-sidebar-link-icon svg,
   .safe-bottom.fixed.inset-x-0.bottom-0 a[aria-current="page"] > span:first-child svg {
-    animation: nx-motion-nav-select 360ms cubic-bezier(.22, 1, .36, 1) both;
+    animation: nx-motion-nav-select 360ms cubic-bezier(.22, 1, .36, 1) backwards;
   }
 
   /* Form focus affordances: never animate width/height, selection or text. */
