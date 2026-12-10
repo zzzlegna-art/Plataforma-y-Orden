@@ -6,6 +6,7 @@ import "./lib/pwa";
 import App from "./App.tsx";
 import "./index.css";
 import "./styles/nexora-premium.css";
+import "./styles/popup-emerald.css";
 
 const container = document.getElementById("root");
 

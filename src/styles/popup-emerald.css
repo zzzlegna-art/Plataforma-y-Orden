@@ -1,0 +1,74 @@
+/* NEXORA Emerald: theme follows each overlay, including portals mounted under body.
+   Layout and specialized module classes retain their own dimensions and behaviour. */
+html:not(.dark) .nx-popup-theme,html.dark .nx-popup-theme {
+ --popup-gradient:linear-gradient(115deg,#258044,#115e3a);
+ --gradient-primary:var(--popup-gradient);
+ --primary-foreground:0 0% 100%;
+ --shadow-glow:0 0 18px hsl(var(--primary)/.12);
+}
+html:not(.dark) .nx-popup-theme {
+ --background:150 11% 96%;--foreground:152 30% 11%;
+ --card:0 0% 100%;--card-foreground:152 30% 11%;--popover:0 0% 100%;--popover-foreground:152 30% 11%;
+ --primary:149 65% 25%;--primary-glow:140 55% 32%;--ring:149 65% 25%;
+ --secondary:135 29% 95%;--secondary-foreground:152 30% 11%;
+ --accent:135 29% 95%;--accent-foreground:149 65% 25%;
+ --muted:135 29% 95%;--muted-foreground:143 11% 36%;--input:145 15% 83%;--border:140 15% 88%;
+ --popup-panel:#fff;--popup-canvas:#f5f7f6;--popup-soft:#edf5ef;--popup-edge:#dce5df;--popup-ink:#14251d;--popup-muted:#53675b;--popup-green:#176b40;--popup-rim:#a8cbb4;
+ color-scheme:light;
+}
+html.dark .nx-popup-theme {
+ --background:156 43% 7%;--foreground:133 33% 94%;
+ --card:158 43% 11%;--card-foreground:133 33% 94%;--popover:158 43% 11%;--popover-foreground:133 33% 94%;
+ --primary:141 56% 66%;--primary-glow:140 55% 32%;--ring:141 56% 66%;
+ --secondary:153 38% 16%;--secondary-foreground:133 33% 94%;
+ --accent:153 38% 16%;--accent-foreground:141 56% 66%;
+ --muted:153 38% 16%;--muted-foreground:142 15% 71%;--input:153 27% 24%;--border:152 27% 22%;
+ --popup-panel:#10281f;--popup-canvas:#0a1913;--popup-soft:#19382a;--popup-edge:#284638;--popup-ink:#edf6ef;--popup-muted:#a9bfb1;--popup-green:#79d99a;--popup-rim:#477d5e;
+ color-scheme:dark;
+}
+.nx-popup-overlay {background-color:rgb(5 18 12 / .62);backdrop-filter:blur(3px);}
+.nx-popup-theme {scrollbar-color:var(--popup-rim) transparent;scrollbar-width:thin;}
+/* Low specificity to avoid changing the carefully designed guide, editor and detail sheets. */
+:where(.nx-popup-modal,.nx-popup-sheet,.nx-popup-drawer) {background-color:var(--popup-panel);border-color:var(--popup-edge);color:var(--popup-ink);}
+.nx-popup-modal:where(:not(.nx-emerald-dialog)) {box-shadow:0 22px 64px -22px rgb(0 0 0/.43),inset 0 1px 0 var(--popup-rim);}
+.nx-popup-modal :where(.nx-popup-header) {padding-right:24px;text-align:left;}
+.nx-popup-modal :where(.nx-popup-header h2) {line-height:1.3;letter-spacing:-.025em;}
+.nx-popup-modal :where(.nx-popup-close) {color:var(--popup-muted);}
+.nx-popup-modal :where(.nx-popup-close:hover) {background:var(--popup-soft);color:var(--popup-ink);}
+.nx-popup-theme :where([role=switch][data-state=checked]) {background-color:#258044;}
+.nx-popup-theme :where([role=switch] > span) {background:#fff;}
+.nx-popup-theme :where(input,textarea,select) {accent-color:var(--popup-green);}
+.nx-popup-theme :where(button,a,input,textarea,[role=combobox]):focus-visible {outline-color:var(--popup-green);}
+.nx-popup-list {background:var(--popup-panel);color:var(--popup-ink);border-color:var(--popup-edge);border-radius:12px;box-shadow:0 14px 35px -13px rgb(0 0 0/.38);max-width:calc(100vw - 16px);}
+.nx-popup-list:where([role=menu]) {max-height:min(70dvh,var(--radix-dropdown-menu-content-available-height,70dvh),var(--radix-context-menu-content-available-height,70dvh),var(--radix-menubar-content-available-height,70dvh));overflow-y:auto;overscroll-behavior:contain;}
+.nx-popup-select {max-height:min(24rem,var(--radix-select-content-available-height,65dvh),65dvh);}
+.nx-popup-list :where([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]) {border-radius:8px;min-height:35px;line-height:1.35;overflow-wrap:anywhere;}
+.nx-popup-list :where([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]):not([data-disabled]):not(.text-destructive):is([data-highlighted],[data-state=checked],[aria-selected=true]) {background:var(--popup-soft);color:var(--popup-green);}
+.nx-popup-list :where(.text-destructive)[data-highlighted] {background:hsl(var(--destructive)/.1);color:hsl(var(--destructive));}
+.nx-popup-option-label {display:inline-flex;align-items:center;gap:8px;min-width:0;}
+.nx-popup-option-label svg {width:17px;height:17px;flex:none;color:currentColor;opacity:.85;}
+.nx-popup-panel,.nx-popup-tooltip {background-color:var(--popup-panel);color:var(--popup-ink);border-color:var(--popup-edge);border-radius:12px;box-shadow:0 12px 32px -14px rgb(0 0 0/.38);}
+.nx-popup-export {background-image:radial-gradient(ellipse 65% 28% at 100% 0%,hsl(var(--primary)/.12),transparent 80%);border-color:var(--popup-rim);}
+.nx-popup-export .nx-popup-export-header {display:flex;flex-direction:row;align-items:flex-start;gap:12px;text-align:left;}
+.nx-popup-export .nx-popup-export-header > * {margin-top:0;}
+.nx-popup-export-icon {display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:12px;background:var(--popup-soft);color:var(--popup-green);border:1px solid var(--popup-edge);}
+.nx-popup-export-icon svg {width:23px;height:23px;}
+.nx-popup-export .nx-popup-export-header h2 {font-size:1.2rem;}
+.nx-popup-export .nx-popup-export-header p {line-height:1.5;font-size:.82rem;}
+.nx-popup-export .nx-popup-format,.nx-popup-export .nx-popup-stock {min-height:43px;border-radius:10px;border-color:var(--popup-edge);background-color:var(--popup-canvas);}
+.nx-popup-export .nx-popup-format:has([role=radio][data-state=checked]) {border-color:var(--popup-green);background-color:var(--popup-soft);}
+.nx-popup-format-icon {width:20px;height:20px;flex:none;color:var(--popup-green);}
+.nx-popup-export .nx-popup-footer {gap:8px;padding-top:12px;border-top:1px solid var(--popup-edge);}
+.nx-popup-export .nx-popup-footer button {min-height:42px;border-radius:11px;}
+@media(max-width:639px) {
+ .nx-popup-list :where([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio]) {min-height:44px;}
+ .nx-popup-export {padding-top:30px;}
+ .nx-popup-export::before {content:"";position:absolute;top:9px;left:calc(50% - 21px);width:42px;height:4px;border-radius:999px;background:var(--popup-rim);pointer-events:none;}
+ .nx-popup-export .nx-popup-export-header {gap:10px;}
+ .nx-popup-export .nx-popup-export-icon {width:38px;height:38px;}
+ .nx-popup-export .nx-popup-footer {display:grid;grid-template-columns:1fr 1fr;}
+ .nx-popup-export .nx-popup-footer button {width:100%;min-height:46px;white-space:normal;}
+}
+@media(prefers-reduced-motion:reduce) {
+ .nx-popup-theme,.nx-popup-overlay {animation-duration:.01ms!important;transition-duration:.01ms!important;}
+}

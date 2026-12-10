@@ -19,6 +19,8 @@ describe("modales · superficie visual compartida", () => {
     );
 
     const content = screen.getByRole("dialog");
+    expect(content.className).toContain("nx-popup-theme");
+    expect(content.className).toContain("nx-popup-modal");
     expect(content.className).toContain("bg-card");
     expect(content.className).toContain("border-border/80");
     expect(content.className).toContain("rounded-2xl");
@@ -36,6 +38,8 @@ describe("modales · superficie visual compartida", () => {
     );
 
     const content = screen.getByRole("alertdialog");
+    expect(content.className).toContain("nx-popup-theme");
+    expect(content.className).toContain("nx-popup-modal");
     expect(content.className).toContain("bg-card");
     expect(content.className).toContain("border-border/80");
     expect(content.className).toContain("rounded-2xl");

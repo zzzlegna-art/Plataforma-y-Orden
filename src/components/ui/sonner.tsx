@@ -17,7 +17,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast:
-            "group toast group-[.toaster]:rounded-xl group-[.toaster]:border group-[.toaster]:border-border/80 group-[.toaster]:bg-card/95 group-[.toaster]:text-card-foreground group-[.toaster]:shadow-xl group-[.toaster]:backdrop-blur-md",
+            "nx-popup-theme group toast group-[.toaster]:rounded-xl group-[.toaster]:border group-[.toaster]:border-border/80 group-[.toaster]:bg-card/95 group-[.toaster]:text-card-foreground group-[.toaster]:shadow-xl group-[.toaster]:backdrop-blur-md",
           // Acento de color a la izquierda según el tipo de aviso (éxito, error, alerta, info).
           success: "group-[.toaster]:border-l-4 group-[.toaster]:border-l-success",
           error: "group-[.toaster]:border-l-4 group-[.toaster]:border-l-destructive",

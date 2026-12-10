@@ -39,6 +39,7 @@ import {
   Wifi,
   Wrench,
   ZoomIn,
+  Tag,
   type LucideIcon,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -88,6 +89,8 @@ import { ProductFormDialog } from "./ProductFormDialog";
 import { ProductImportDialog } from "./ProductImportDialog";
 import "./inventory-product-zoom.css";
 import "./inventory-premium.css";
+
+const CATEGORY_POPUP_ICONS: Record<string, LucideIcon> = { celular: Smartphone, tablet: Tablet, reloj: Watch, audifono: Headphones, repuesto: Wrench };
 
 type StatTone = "primary" | "info" | "warning";
 
@@ -834,18 +837,18 @@ const Inventario = () => {
             onChange={(value) => setTipo(value as "" | ProductCategory)}
             emptyLabel={t("product.allProductTypes")}
             options={[
-              { value: "celular", label: t("productCat.celular") },
-              { value: "tablet", label: t("productCat.tablet") },
-              { value: "reloj", label: t("productCat.reloj") },
-              { value: "audifono", label: t("productCat.audifono") },
-              { value: "repuesto", label: t("productCat.repuesto") },
+              { value: "celular", label: t("productCat.celular"), icon: Smartphone },
+              { value: "tablet", label: t("productCat.tablet"), icon: Tablet },
+              { value: "reloj", label: t("productCat.reloj"), icon: Watch },
+              { value: "audifono", label: t("productCat.audifono"), icon: Headphones },
+              { value: "repuesto", label: t("productCat.repuesto"), icon: Wrench },
             ]}
           />
           <OptionSelect
             value={brandId}
             onChange={setBrandId}
             emptyLabel={t("product.allBrands")}
-            options={db.brands.map((brand) => ({ value: brand.id, label: brand.name }))}
+            options={db.brands.map((brand) => ({ value: brand.id, label: brand.name, icon: Tag }))}
           />
         </div>
 
@@ -1046,14 +1049,15 @@ const Inventario = () => {
                 key={option.value}
                 onClick={() => setExportCat(option.value)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
+                  "nx-popup-format flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors",
                   exportCat === option.value
                     ? "border-primary bg-primary/5"
                     : "hover:bg-muted/50",
                 )}
               >
                 <RadioGroupItem value={option.value} />
-                {option.label}
+                <option.icon className="nx-popup-format-icon" aria-hidden="true" />
+                <span className="min-w-0">{option.label}</span>
               </label>
             ))}
           </RadioGroup>
@@ -1111,9 +1115,9 @@ const Inventario = () => {
           >
             {(
               [
-                { value: "pdf", label: t("catalog.formatPdf") },
-                { value: "excel", label: t("catalog.formatExcel") },
-                { value: "csv", label: t("catalog.formatCsv") },
+                { value: "pdf", label: t("catalog.formatPdf"), icon: FileText },
+                { value: "excel", label: t("catalog.formatExcel"), icon: FileSpreadsheet },
+                { value: "csv", label: t("catalog.formatCsv"), icon: FileText },
               ] as const
             ).map((option) => (
               <label
@@ -1144,12 +1148,13 @@ const Inventario = () => {
             options={tiposProductoOrdenados(db).map((type) => ({
               value: type.key,
               label: etiquetaTipoProducto(t, type),
+              icon: CATEGORY_POPUP_ICONS[type.key] ?? Package,
             }))}
           />
         </div>
 
-        <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
-          <Label htmlFor="catalog-include-stock" className="cursor-pointer">
+        <div className="nx-popup-stock flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
+          <Label htmlFor="catalog-include-stock" className="flex cursor-pointer items-center gap-2"><Boxes aria-hidden="true" className="size-4 text-primary" />
             {t("catalog.includeStock")}
           </Label>
           <Switch

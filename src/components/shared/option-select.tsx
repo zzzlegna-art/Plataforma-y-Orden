@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -14,6 +15,7 @@ const NONE = "__none__";
 export interface SelectOption {
   value: string;
   label: string;
+  icon?: LucideIcon;
 }
 
 /** Select con opción vacía ("Todos"/"Sin asignar") integrada. */
@@ -51,7 +53,7 @@ export const OptionSelect = ({
         {emptyLabel ? <SelectItem value={NONE}>{emptyLabel}</SelectItem> : null}
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
-            {option.label}
+            <span className="nx-popup-option-label">{option.icon ? <option.icon aria-hidden="true" /> : null}{option.label}</span>
           </SelectItem>
         ))}
       </SelectContent>

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -34,10 +35,13 @@ export const ExportDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description ? <DialogDescription>{description}</DialogDescription> : null}
+      <DialogContent className="nx-popup-export sm:max-w-md">
+        <DialogHeader className="nx-popup-export-header">
+          <span className="nx-popup-export-icon" aria-hidden="true"><Download /></span>
+          <div className="min-w-0 space-y-1.5">
+            <DialogTitle>{title}</DialogTitle>
+            {description ? <DialogDescription>{description}</DialogDescription> : null}
+          </div>
         </DialogHeader>
         <div className="space-y-4 py-2">{children}</div>
         <DialogFooter>
@@ -51,6 +55,7 @@ export const ExportDialog = ({
               onConfirm();
             }}
           >
+            <Download aria-hidden="true" />
             {t("export.confirm")}
           </Button>
         </DialogFooter>
