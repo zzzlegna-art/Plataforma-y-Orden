@@ -585,6 +585,35 @@ describe("exportExcel con miniaturas", () => {
     }
   });
 
+
+  it("exporta la cuadrícula completa y añade bordes automáticos a las filas nuevas sin macros", async () => {
+    let downloadedBlob: Blob | undefined;
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: (blob: Blob) => { downloadedBlob = blob; return "blob:emerald-grid"; } });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => undefined });
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    vi.useFakeTimers();
+    exportExcel({ filename: "emerald.xlsx", sheets: [{
+      name: "Garantías", title: "Garantías — Nexora", subtitle: "1 registro",
+      columns: ["Código", "Serial / IMEI", "Producto", "Estado"],
+      rows: [["GAR-001", "000000000012345", "", "Recibido"]],
+    }] });
+    const archive = unzipSync(new Uint8Array(await downloadedBlob!.arrayBuffer()));
+    const sheet = strFromU8(archive["xl/worksheets/sheet1.xml"]);
+    const styles = strFromU8(archive["xl/styles.xml"]);
+    expect(sheet).toContain('sqref="A5:D1048576"');
+    expect(sheet).toContain("COUNTA($A5:$D5)&gt;0");
+    expect(sheet).toMatch(/<c\b[^>]*r="C5"[^>]*s="\d+"/);
+    expect(sheet).toContain("000000000012345");
+    expect(sheet).toContain('ySplit="4"');
+    expect(styles).toMatch(/<dxf><border><left style="thin">/);
+    for (const side of ["left", "right", "top", "bottom"]) expect(styles).toContain("<" + side + ' style="thin">');
+    expect(styles).toContain("115E3A");
+    expect(archive["xl/media/image1.png"]).toBeDefined();
+    expect(strFromU8(archive["xl/drawings/drawing1.xml"])).toContain("rIdBrand");
+    expect(Object.keys(archive).some(path => /vbaProject/.test(path))).toBe(false);
+    vi.runOnlyPendingTimers();
+  });
+
   it("congela título y encabezados en exportaciones Excel tabulares", async () => {
     let downloadedBlob: Blob | undefined;
     Object.defineProperty(URL, "createObjectURL", {

@@ -145,7 +145,8 @@ writePng('branding/nexora-wordmark-light.png', crop(logo, 19, 310, 415, 92));
 writePng('branding/nexora-wordmark-dark.png', crop(darkLogo, 19, 310, 415, 92));
 // Compartir la variante PNG transparente de alto contraste con los PDF.
 // El build genera el base64 localmente: no depende de red ni de CSS al exportar.
-writePng('branding/nexora-horizontal-dark.png', horizontalLogo(darkLogo));
+const excelDarkLogoPng = writePng('branding/nexora-horizontal-dark.png', horizontalLogo(darkLogo));
+writeFileSync(join(ROOT, 'scripts/nexora-excel-logo.b64'), excelDarkLogoPng.toString('base64'));
 writeFileSync(join(ROOT, 'scripts/nexora-pdf-logo.b64'), pdfLightLogoPng.toString('base64'));
 writePng('branding/nexora-symbol.png', resize(symbol, 384, 400));
 writePng('branding/nexora-symbol-dark.png', resize(darkSymbol, 384, 400));

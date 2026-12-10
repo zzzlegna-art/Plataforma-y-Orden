@@ -12,6 +12,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 import { formatDateTime } from "./format";
 import officialNexoraPdfLogo from "../../scripts/nexora-pdf-logo.b64?raw";
+import officialNexoraExcelLogo from "../../scripts/nexora-excel-logo.b64?raw";
 import { normalizeCatalogText } from "./catalog-text";
 export { normalizeCatalogText } from "./catalog-text";
 
@@ -27,14 +28,16 @@ const BORDER: [number, number, number] = [220, 229, 223];
 const TEXT: [number, number, number] = [20, 37, 29];
 const MUTED: [number, number, number] = [83, 103, 91];
 
-const NAVY_HEX = "0F2740";
-const CYAN_HEX = "00C4D6";
-const CYAN_PALE_HEX = "EFFAFC";
-const CYAN_SOFT_HEX = "DEF5F8";
-const BORDER_HEX = "D5E6EC";
-const TEXT_HEX = "1C2E40";
-const MUTED_HEX = "5B7184";
+const NAVY_HEX = "115E3A";
+const CYAN_HEX = "258044";
+const CYAN_PALE_HEX = "EDF5EF";
+const CYAN_SOFT_HEX = "E1EFE5";
+const BORDER_HEX = "A8BEB0";
+const TEXT_HEX = "14251D";
+const MUTED_HEX = "53675B";
 const WHITE_HEX = "FFFFFF";
+const excelEdge = { style: "thin", color: { rgb: BORDER_HEX } } as const;
+const EXCEL_CELL_BORDER = { top: excelEdge, bottom: excelEdge, left: excelEdge, right: excelEdge } as const;
 
 // --- Identidad oficial Nexora para PDF: independiente del tema y de la red ---
 const HEADER_H = 82;
@@ -839,7 +842,7 @@ export const exportPedidosHistorialExcel = ({
           font: { bold: true, sz: 9.5, color: { rgb: WHITE_HEX } },
           fill: { fgColor: { rgb: NAVY_HEX } },
           alignment: { vertical: "center", horizontal: c === 1 ? "center" : "left", wrapText: true },
-          border: { bottom: { style: "medium", color: { rgb: CYAN_HEX } } },
+          border: EXCEL_CELL_BORDER,
         };
       }
     }
@@ -853,7 +856,7 @@ export const exportPedidosHistorialExcel = ({
         font: { bold: true, sz: esGeneral ? 11 : 10, color: { rgb: esGeneral ? WHITE_HEX : HIST_CLIENTE_TEXT } },
         fill: { fgColor: { rgb: esGeneral ? NAVY_HEX : CYAN_SOFT_HEX } },
         alignment: { horizontal: c === 1 ? "center" : "left", vertical: "center" },
-        border: { top: { style: "thin", color: { rgb: HIST_CLIENTE_BORDER } } },
+        border: EXCEL_CELL_BORDER,
       } as const;
       const cell = ws[address(r, c)];
       if (cell) cell.s = style;
@@ -865,8 +868,8 @@ export const exportPedidosHistorialExcel = ({
   rows.forEach((row, r) => {
     if (specialRows.has(r) || row.length === 0) return;
     for (let c = 0; c < ncols; c += 1) {
-      const cell = ws[address(r, c)];
-      if (!cell) continue;
+      const cell = ws[address(r, c)] ?? { t: "s" as const, v: "" };
+      ws[address(r, c)] = cell;
       cell.s = {
         font: { sz: 9.5, color: { rgb: TEXT_HEX } },
         alignment: {
@@ -874,7 +877,7 @@ export const exportPedidosHistorialExcel = ({
           horizontal: c === 1 ? "center" : "left",
           wrapText: c === 2,
         },
-        border: { bottom: { style: "thin", color: { rgb: BORDER_HEX } } },
+        border: EXCEL_CELL_BORDER,
       };
     }
   });
@@ -889,6 +892,8 @@ export const exportPedidosHistorialExcel = ({
     columns: [],
     rows: [],
     freezeRows: 2,
+    borderColumns: ncols,
+    borderFromRow: rows.length + 1,
   }], filename);
 };
 
@@ -920,6 +925,9 @@ export interface ExcelSheet {
   imageSizePx?: number;
   /** Formatos numéricos de Excel por índice de columna (por ejemplo, "#,##0"). */
   numberFormats?: Record<number, string>;
+  /** Rango de bordes automáticos en hojas agrupadas sin cabecera única. */
+  borderColumns?: number;
+  borderFromRow?: number;
 }
 
 
@@ -973,6 +981,37 @@ const decodeJpegDataUrl = (dataUrl: string): Uint8Array | null => {
   return bytes;
 };
 
+/** OOXML: un único formato diferencial añade bordes al introducir datos.
+ * Se aplica a las columnas del reporte hasta la última fila de Excel, sin crear
+ * celdas vacías ni depender de macros o ajustes de autoextensión del usuario.
+ */
+const appendExcelBorderDxf = (xml: string): { xml: string; id: number } => {
+  const edge = (side: string) => '<' + side + ' style="thin"><color rgb="FF' + BORDER_HEX + '"/></' + side + '>';
+  const dxf = '<dxf><border>' + ["left", "right", "top", "bottom"].map(edge).join("") + '</border></dxf>';
+  const full = /<dxfs\b([^>]*)>([\s\S]*?)<\/dxfs>/;
+  const empty = /<dxfs\b[^>]*\/>/;
+  if (full.test(xml)) {
+    const match = xml.match(full)!;
+    const id = (match[2].match(/<dxf(?:\s|>)/g) ?? []).length;
+    return { id, xml: xml.replace(full, '<dxfs count="' + (id + 1) + '">' + match[2] + dxf + '</dxfs>') };
+  }
+  const block = '<dxfs count="1">' + dxf + '</dxfs>';
+  if (empty.test(xml)) return { id: 0, xml: xml.replace(empty, block) };
+  return { id: 0, xml: xml.replace(/<(?:tableStyles|colors|extLst)\b|<\/styleSheet>/, (tag) => block + tag) };
+};
+
+const addAutomaticExcelBorders = (xml: string, columns: number, firstRow: number, dxfId: number): string => {
+  if (columns < 1 || firstRow > 1048576) return xml;
+  const lastColumn = XLSX.utils.encode_col(columns - 1);
+  const range = "A" + firstRow + ":" + lastColumn + "1048576";
+  // Referencia relativa por fila, fija por columna. Una fila nueva con cualquier
+  // valor obtiene su cuadrícula completa, incluso cuando otras celdas están vacías.
+  const formula = "COUNTA($A" + firstRow + ":$" + lastColumn + firstRow + ")&gt;0";
+  const rule = '<conditionalFormatting sqref="' + range + '"><cfRule type="expression" dxfId="' +
+    dxfId + '" priority="1"><formula>' + formula + '</formula></cfRule></conditionalFormatting>';
+  return xml.replace(/<(?:dataValidations|hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>/, tag => rule + tag);
+};
+
 const downloadWorkbook = (
   workbook: ReturnType<typeof XLSX.utils.book_new>,
   sheets: ExcelSheet[],
@@ -989,10 +1028,15 @@ const downloadWorkbook = (
   if (!contentTypesBytes) throw new Error("No se encontró el manifiesto del libro Excel.");
 
   let contentTypesXml = strFromU8(contentTypesBytes);
+  const stylesPath = "xl/styles.xml";
+  if (!archive[stylesPath]) throw new Error("No se encontraron los estilos del libro Excel.");
+  const borderDxf = appendExcelBorderDxf(strFromU8(archive[stylesPath]));
+  archive[stylesPath] = strToU8(borderDxf.xml);
   const drawingOverrides: string[] = [];
   let nextImageNumber = 1;
   let nextDrawingNumber = 1;
   let hasImages = false;
+  let hasPng = false;
 
   sheets.forEach((sheet, sheetIndex) => {
     const worksheetPath = "xl/worksheets/sheet" + (sheetIndex + 1) + ".xml";
@@ -1006,6 +1050,8 @@ const downloadWorkbook = (
       worksheetXml = freezeWorksheetRows(worksheetXml, freezeRows);
     }
 
+    worksheetXml = addAutomaticExcelBorders(worksheetXml, sheet.borderColumns ?? sheet.columns.length, sheet.borderFromRow ?? 5, borderDxf.id);
+    const withBrand = sheet.columns.length >= 4;
     const imageColumn = sheet.imageColumn;
     const images = imageColumn === undefined
       ? []
@@ -1015,7 +1061,7 @@ const downloadWorkbook = (
           return bytes ? [{ rowIndex, bytes }] : [];
         });
 
-    if (images.length > 0 && imageColumn !== undefined) {
+    if ((images.length > 0 && imageColumn !== undefined) || withBrand) {
       hasImages = true;
       const drawingNumber = nextDrawingNumber++;
       const drawingPath = "xl/drawings/drawing" + drawingNumber + ".xml";
@@ -1055,7 +1101,21 @@ const downloadWorkbook = (
 
       const drawingRelationships: string[] = [];
       const anchors: string[] = [];
-      images.forEach((entry, imageIndex) => {
+      if (withBrand) {
+        hasPng = true;
+        const brandBytes = Uint8Array.from(atob(officialNexoraExcelLogo.trim()), char => char.charCodeAt(0));
+        const mediaNumber = nextImageNumber++;
+        archive["xl/media/image" + mediaNumber + ".png"] = brandBytes;
+        drawingRelationships.push('<Relationship Id="rIdBrand" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image' + mediaNumber + '.png"/>');
+        const worksheet = workbook.Sheets[workbook.SheetNames[sheetIndex]];
+        const available = (worksheet["!cols"]?.slice(0, 2).reduce((sum, col) => sum + ((col.wch ?? 12) * 7 + 5), 0) ?? 170) - 16;
+        const width = Math.min(168, available);
+        const height = width * 128 / 556;
+        const w = Math.round(width * EXCEL_EMU_PER_PIXEL), h = Math.round(height * EXCEL_EMU_PER_PIXEL);
+        const top = Math.round((35 * 96 / 72 - height) / 2 * EXCEL_EMU_PER_PIXEL);
+        anchors.push('<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>76200</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>' + top + '</xdr:rowOff></xdr:from><xdr:ext cx="' + w + '" cy="' + h + '"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Nexora"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdBrand"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + w + '" cy="' + h + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>');
+      }
+      if (imageColumn !== undefined) images.forEach((entry, imageIndex) => {
         const mediaNumber = nextImageNumber++;
         const relationshipId = "rId" + (imageIndex + 1);
         archive["xl/media/image" + mediaNumber + ".jpeg"] = entry.bytes;
@@ -1073,7 +1133,7 @@ const downloadWorkbook = (
         const columnOffset = Math.max(0, Math.round((columnPixels - imageSize) / 2 * EXCEL_EMU_PER_PIXEL));
         const rowOffset = Math.max(0, Math.round((rowPixels - imageSize) / 2 * EXCEL_EMU_PER_PIXEL));
         const sizeEmu = imageSize * EXCEL_EMU_PER_PIXEL;
-        const pictureId = imageIndex + 1;
+        const pictureId = imageIndex + (withBrand ? 2 : 1);
 
         const imageRow = EXCEL_DATA_START_ROW + entry.rowIndex;
         const endColumnOffset = columnOffset + sizeEmu;
@@ -1119,6 +1179,9 @@ const downloadWorkbook = (
   });
 
   if (hasImages) {
+    if (hasPng && !/<Default\b[^>]*Extension="png"/i.test(contentTypesXml)) {
+      contentTypesXml = contentTypesXml.replace(/(<Types\b[^>]*>)/, '$1<Default Extension="png" ContentType="image/png"/>');
+    }
     if (!/<Default\b[^>]*Extension="jpeg"/i.test(contentTypesXml)) {
       contentTypesXml = contentTypesXml.replace(
         /(<Types\b[^>]*>)/,
@@ -1161,7 +1224,8 @@ export const exportExcel = ({
 
   sheets.forEach((sheet) => {
     const ncols = sheet.columns.length;
-    const rows: (string | number)[][] = [[sheet.title], [sheet.subtitle], []];
+    const withBrand = ncols >= 4;
+    const rows: (string | number)[][] = [withBrand ? ["", "", tituloDocumentoSinMarcaDuplicada(sheet.title)] : [sheet.title], [sheet.subtitle], []];
     const headerRow = rows.length;
     rows.push([...sheet.columns]);
     sheet.rows.forEach((row) => rows.push(row));
@@ -1181,7 +1245,7 @@ export const exportExcel = ({
       return { wch: Math.min(Math.max(largo + 2, 12), tope) };
     });
     ws["!merges"] = [
-      { s: { r: 0, c: 0 }, e: { r: 0, c: ncols - 1 } },
+      ...(withBrand ? [{ s: { r: 0, c: 0 }, e: { r: 0, c: 1 } }, { s: { r: 0, c: 2 }, e: { r: 0, c: ncols - 1 } }] : [{ s: { r: 0, c: 0 }, e: { r: 0, c: ncols - 1 } }]),
       { s: { r: 1, c: 0 }, e: { r: 1, c: ncols - 1 } },
     ];
 
@@ -1228,7 +1292,7 @@ export const exportExcel = ({
       ws[address(1, c)] = cell;
     }
 
-    // Encabezado de la tabla: azul noche con acento turquesa.
+    // Encabezado de la tabla: verde esmeralda y bordes completos.
     for (let c = 0; c < ncols; c += 1) {
       const cell = ws[address(headerRow, c)];
       if (cell) {
@@ -1241,31 +1305,37 @@ export const exportExcel = ({
             wrapText: true,
             ...(numericas[c] ? {} : { indent: 1 }),
           },
-          border: { bottom: { style: "medium", color: { rgb: CYAN_HEX } } },
+          border: EXCEL_CELL_BORDER,
         };
       }
     }
 
-    // Filas alternas en cian muy suave para leer mejor de lado a lado.
+    // Filas alternas en verde muy suave, con bordes en los cuatro lados.
     for (let r = headerRow + 1; r < rows.length; r += 1) {
       if (rows[r].length === 0) continue;
       const alterna = (r - headerRow) % 2 === 0;
       for (let c = 0; c < ncols; c += 1) {
-        const cell = ws[address(r, c)];
-        if (!cell) continue;
+        const cell = ws[address(r, c)] ?? { t: "s" as const, v: "" };
+        ws[address(r, c)] = cell;
         const dataRowIndex = r - headerRow - 1;
         const rowData = sheet.rows[dataRowIndex];
         const linkValue = sheet.hyperlinkTargets?.[dataRowIndex]?.[c] ??
           (sheet.hyperlinkColumns?.includes(c) ? rowData?.[c] : undefined);
         const hyperlink = typeof linkValue === "string" &&
           (linkValue.startsWith("https://") || linkValue.startsWith("http://"));
+        const label = sheet.columns[c].trim();
+        const identifier = /^(sku|código|codigo|serial|imei|serial\s*\/\s*imei)$/i.test(label);
+        const status = /^estado$/i.test(label) ? String(cell.v ?? "").trim().toLowerCase() : "";
+        const statusColor = /^(disponible|recibido|despachado|activo|completado)$/.test(status) ? "176B40" : /^(stock bajo|pendiente|pendiente de despacho|en servicio)$/.test(status) ? "855B12" : /^(agotado|cancelado|inactivo)$/.test(status) ? "A02D39" : undefined;
+        if (identifier && typeof cell.v === "string") cell.z = "@";
         cell.s = {
           font: {
             sz: 10,
-            color: { rgb: hyperlink ? "0563C1" : TEXT_HEX },
+            ...(identifier || statusColor ? { bold: true } : {}),
+            color: { rgb: hyperlink ? "0563C1" : statusColor ?? (identifier ? "176B40" : TEXT_HEX) },
             ...(hyperlink ? { underline: true } : {}),
           },
-          ...(sheet.numberFormats?.[c] ? { numFmt: sheet.numberFormats[c] } : {}),
+          ...(sheet.numberFormats?.[c] ? { numFmt: sheet.numberFormats[c] } : identifier ? { numFmt: "@" } : {}),
           ...(alterna ? { fill: { fgColor: { rgb: CYAN_PALE_HEX } } } : {}),
           alignment: {
             vertical: "center",
@@ -1273,7 +1343,7 @@ export const exportExcel = ({
             wrapText: sheet.wrapColumns?.includes(c) ?? false,
             ...(sheet.imageColumn === c || numericas[c] ? {} : { indent: 1 }),
           },
-          border: { bottom: { style: "thin", color: { rgb: BORDER_HEX } } },
+          border: EXCEL_CELL_BORDER,
         };
         if (hyperlink && typeof linkValue === "string") {
           cell.l = { Target: linkValue, Tooltip: linkValue };
