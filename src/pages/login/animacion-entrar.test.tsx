@@ -59,6 +59,7 @@ describe("Inicio de sesión en ventana Emerald", () => {
     expect(screen.getByRole("dialog",{name:"Inicia sesión"})).toBeTruthy();
     expect(document.querySelectorAll(".nx-access-form")).toHaveLength(1);
     expect(document.querySelectorAll(".nx-access-logo")).toHaveLength(1);
+    expect(document.querySelector(".nx-access-logo img")?.getAttribute("src")).toBe("/branding/nexora-access-stacked-light.svg");
     expect(document.querySelector(".nx-public-emerald")).toBeTruthy();
     expect(document.querySelector(".nx-access-overlay")).toBeTruthy();
     expect(screen.getByRole("button",{name:/Guía de Nexora/i})).toBeTruthy();

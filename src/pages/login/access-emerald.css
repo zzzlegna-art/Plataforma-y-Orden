@@ -31,3 +31,62 @@
 @media(max-width:640px){.nx-access-modal {inset:auto 0 0;margin:0;width:100%;max-height:calc(100dvh - 12px);padding:22px 23px max(18px,env(safe-area-inset-bottom));border-radius:24px 24px 0 0;}.nx-access-logo{width:105px;}.nx-access-description{margin-bottom:17px;}.nx-access-close{width:42px;height:42px;}.nx-access-footer{margin-top:14px;}.nx-access-overlay{backdrop-filter:blur(6px);}}
 @media(max-height:580px){.nx-access-modal{padding-block:16px;}.nx-access-logo{width:77px;}.nx-access-description{margin-bottom:12px;}.nx-access-footer{margin-top:12px;}}
 @media(prefers-reduced-motion:reduce){.nx-access-overlay,.nx-access-modal{animation:none;}}
+
+/* La luz vive en el contorno; el formulario permanece opaco, nítido y accesible. */
+.nx-access-overlay{-webkit-backdrop-filter:blur(9px);background:rgb(4 21 13 / .5);}
+.nx-access-modal{
+ --access-rim:#a6d7ba;--access-highlight:#ffffff;--access-glow:#2d9a6233;
+ --access-field:#f6fbf8;--access-field-edge:#aacdb7;
+ width:min(calc(100% - 32px),540px);padding:25px 38px 19px;border-radius:28px;
+ border:1px solid transparent;
+ background:radial-gradient(ellipse at 0 0,#d9f6e2 0%,transparent 38%),linear-gradient(155deg,#fff,#f5fbf7 82%) padding-box,linear-gradient(145deg,#fff,#80bb99 45%,#e0fae9 75%,#91c9a7) border-box;
+ box-shadow:0 25px 78px -21px #04251780,inset 0 1px 1px #fff,0 0 32px -10px var(--access-glow);
+}
+html.dark .nx-access-modal{
+ --access-rim:#27b876;--access-highlight:#81f9b2;--access-glow:#21db824d;
+ --access-field:#072a1e;--access-field-edge:#286d4e;
+ background:radial-gradient(ellipse at 0 0,#0b7447a8,transparent 38%),radial-gradient(ellipse at 100% 77%,#0d5f3b38,transparent 42%),linear-gradient(150deg,#07271d,#041c15 65%,#06291d) padding-box,linear-gradient(145deg,#63f5b4,#1c8c5a 39%,#258d5f 66%,#58f5a1 83%,#1b754d) border-box;
+ box-shadow:0 28px 80px -22px #000c,inset 0 1px 1px #a2ffcd38,0 0 27px #1cdd8029;
+}
+.nx-access-brand{margin:0 auto 14px;}
+.nx-access-logo{width:clamp(154px,15vw,204px);aspect-ratio:306/184;}
+.nx-access-title{font-size:clamp(1.7rem,3vw,2.12rem);line-height:1.17;letter-spacing:-.035em;}
+.nx-access-description{font-size:1rem;margin:8px 0 24px;line-height:1.45;}
+.nx-access-close{top:14px;right:14px;width:40px;height:40px;border-color:var(--access-field-edge);background:var(--access-field);transition:background-color .18s,border-color .18s;}
+.nx-access-close:hover,.nx-access-password-toggle:hover{background:var(--popup-soft);border-color:var(--popup-green);}
+.nx-access-close svg{width:21px;height:21px;}
+.nx-access-form,.nx-access-fields{gap:13px;}
+.nx-access-form .nx-access-field{height:54px;border:1px solid var(--access-field-edge);border-radius:13px;background:linear-gradient(150deg,var(--access-field),var(--access-field));box-shadow:inset 0 1px 4px #103c2010;}
+html.dark .nx-access-form .nx-access-field{background:linear-gradient(150deg,#0a3022,#06241b);box-shadow:inset 0 1px 0 #7df3b214,inset 0 2px 9px #00140b45;}
+.nx-access-form .nx-access-field.border-destructive{border-color:hsl(var(--destructive));}
+.nx-access-form .nx-access-field:focus{border-color:var(--popup-green);box-shadow:0 0 0 3px color-mix(in srgb,var(--popup-green) 17%,transparent);}
+.nx-access-password-toggle{top:6px;}
+.nx-access-help-password summary{font-weight:500;text-decoration:underline;text-underline-offset:3px;}
+.nx-access-form .nx-access-submit{min-height:55px;border-radius:14px;border-color:#238957;background:linear-gradient(120deg,#238d55,#0c613b);box-shadow:inset 0 1px 0 #eaffec77,0 10px 24px -11px #25804480;}
+html.dark .nx-access-form .nx-access-submit{border-color:#39db90;background:radial-gradient(ellipse at 0 0,#54f4a7aa,transparent 46%),linear-gradient(150deg,#159b61,#087344 75%);box-shadow:inset 0 1px 2px #dcffe88a,inset 0 -1px 0 #2de7906b,0 0 23px #1ce18a2b,0 10px 24px -13px #000a;}
+.nx-access-form .nx-access-submit:hover:not(:disabled){box-shadow:0 0 24px var(--access-glow),inset 0 1px 1px var(--access-highlight);}
+.nx-access-footer{margin-top:23px;padding-top:13px;border-color:var(--access-field-edge);gap:3px;}
+.nx-access-home{font-size:.95rem;min-height:41px;}
+.nx-access-home:hover{color:var(--popup-green);}
+.nx-access-tools>button{min-height:34px;}
+.nx-access-field:-webkit-autofill{-webkit-text-fill-color:var(--popup-ink)!important;box-shadow:0 0 0 1000px var(--access-field) inset!important;}
+@media(max-width:640px){
+ .nx-access-modal{inset:auto 0 0;margin:0;width:100%;padding:21px 23px max(15px,env(safe-area-inset-bottom));border-radius:26px 26px 0 0;max-height:calc(100dvh - 12px);}
+ .nx-access-logo{width:155px;}
+ .nx-access-description{margin:7px 0 19px;font-size:.94rem;}
+ .nx-access-brand{margin-bottom:11px;}
+ .nx-access-footer{margin-top:16px;padding-top:9px;}
+ .nx-access-overlay{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);}
+}
+@media(max-height:620px){
+ .nx-access-modal{padding-block:15px;}
+ .nx-access-logo{width:108px;}
+ .nx-access-brand{margin-bottom:6px;}
+ .nx-access-title{font-size:1.55rem;}
+ .nx-access-description{margin:4px 0 13px;}
+ .nx-access-form,.nx-access-fields{gap:9px;}
+ .nx-access-form .nx-access-field,.nx-access-form .nx-access-submit{min-height:44px;height:44px;}
+ .nx-access-password-toggle{top:1px;}
+ .nx-access-footer{margin-top:12px;padding-top:6px;}
+}
+@media(prefers-reduced-motion:reduce){.nx-public-nav a,.nx-public-modules article,.nx-access-close{transition:none;}}

@@ -5,7 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { InstallAppButton } from "@/components/shared/install-app-button";
-import { BrandLogo } from "@/components/shared/brand-logo";
+import { AccessBrand } from "@/components/shared/access-brand";
 import { PlatformGuide } from "@/components/shared/platform-guide";
 import PublicLanding from "../public";
 import { Button } from "@/components/ui/button";
@@ -82,7 +82,7 @@ const Login = () => {
             onPointerDownOutside={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => event.preventDefault()}>
             <Dialog.Close asChild><button ref={closeRef} className="nx-access-close" type="button" aria-label="Cerrar inicio de sesión" disabled={loading}><X aria-hidden="true"/></button></Dialog.Close>
-            <div className="nx-access-brand"><BrandLogo variant="stacked" className="nx-access-logo" alt="Nexora"/></div>
+            <div className="nx-access-brand"><AccessBrand variant="stacked" className="nx-access-logo"/></div>
             <Dialog.Title className="nx-access-title">{t("auth.title")}</Dialog.Title>
             <Dialog.Description className="nx-access-description">Ingresa con tu cuenta de trabajo.</Dialog.Description>
             <form onSubmit={onSubmit} className="nx-access-form">
