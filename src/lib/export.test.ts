@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { jsPDF } from "jspdf";
 
-import { dibujarEncabezado, subtituloDocumentoSinMarcaDuplicada, exportCompanyName, exportExcel, exportOrderSerialRelationPdf, exportPedidosHistorialExcel, exportProductCatalogExcel, exportProductCatalogPdf, normalizeCatalogText, tituloDocumentoSinMarcaDuplicada, splitCatalogLines, posicionesFichaCatalogo, normalizeCatalogFeatureLabel, normalizeCatalogPdfText } from "./export";
+import { dibujarEncabezado, exportPdf, subtituloDocumentoSinMarcaDuplicada, exportCompanyName, exportExcel, exportOrderSerialRelationPdf, exportPedidosHistorialExcel, exportProductCatalogExcel, exportProductCatalogPdf, normalizeCatalogText, tituloDocumentoSinMarcaDuplicada, splitCatalogLines, posicionesFichaCatalogo, normalizeCatalogFeatureLabel, normalizeCatalogPdfText } from "./export";
 
 const ONE_PIXEL_JPEG =
   "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD6pooooA//2Q==";
@@ -94,7 +94,7 @@ describe("PDF de relación de seriales", () => {
 
 describe("membrete común de PDF", () => {
   it.each(["portrait", "landscape"] as const)(
-    "centra el PNG y alinea título y fecha a la derecha en A4 %s",
+    "coloca la marca arriba, título a la izquierda y fecha a la derecha en A4 %s",
     (orientation) => {
       const doc = new jsPDF({ orientation, unit: "pt", format: "a4" });
       const textSpy = vi.spyOn(doc, "text");
@@ -109,7 +109,8 @@ describe("membrete común de PDF", () => {
       expect(logoCall?.[1]).toBe("PNG");
       const logoY = Number(logoCall?.[3]);
       const logoHeight = Number(logoCall?.[5]);
-      expect(logoY).toBeCloseTo((82 - logoHeight) / 2, 3);
+      expect(logoY).toBe(5);
+      expect(logoY + logoHeight).toBeLessThan(48);
 
       const titleCall = textSpy.mock.calls.find(
         (args) => Array.isArray(args[0]) && args[0].join(" ").includes("Catálogo de productos"),
@@ -119,9 +120,9 @@ describe("membrete común de PDF", () => {
       );
       expect(titleCall).toBeDefined();
       expect(subtitleCall).toBeDefined();
-      expect(titleCall?.[1]).toBeCloseTo(doc.internal.pageSize.getWidth() - 24, 2);
+      expect(titleCall?.[1]).toBe(24);
       expect(subtitleCall?.[1]).toBeCloseTo(doc.internal.pageSize.getWidth() - 24, 2);
-      expect(titleCall?.[3]).toEqual(expect.objectContaining({ align: "right" }));
+      expect(titleCall?.[3]).toEqual(expect.objectContaining({ lineHeightFactor: 1.12 }));
       expect(subtitleCall?.[3]).toEqual(expect.objectContaining({ align: "right" }));
       expect((titleCall?.[0] as string[]).join(" ")).not.toContain("Nexora");
       expect((subtitleCall?.[0] as string[]).join(" ")).not.toContain("NEXORA");
@@ -762,5 +763,22 @@ stock: "Existencias",
       "/relationships/drawing",
     );
     vi.runOnlyPendingTimers();
+  });
+});
+
+describe("PDF Emerald · tablas abiertas", () => {
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  it.each([4, 9])("conserva encabezados, última fila y paginación con %i columnas", (columns) => {
+    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: () => "blob:report-test", revokeObjectURL: () => undefined }));
+    const head = Array.from({ length: columns }, (_, i) => "Columna " + (i + 1));
+    const body = Array.from({ length: 100 }, (_, row) => Array.from({ length: columns }, (_, col) => col === 0 ? "REF-" + (row + 1) : col === 1 ? "Producto " + (row + 1) : row));
+    const doc = exportPdf({ title: "Reporte", subtitle: "100 registros", head, body, filename: "prueba.pdf", highlightColumns: [0] });
+    expect(doc.getNumberOfPages()).toBeGreaterThan(1);
+    const pdf = doc.output();
+    expect(pdf).toContain("REF-1");
+    expect(pdf).toContain("REF-100");
+    expect(pdf).toContain("Columna " + columns);
+    expect(pdf).toContain("Página 1 de " + doc.getNumberOfPages());
+    expect(doc.internal.pageSize.getWidth() > doc.internal.pageSize.getHeight()).toBe(columns > 6);
   });
 });

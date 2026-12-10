@@ -1,6 +1,6 @@
 /**
  * Exportación PDF y Excel con identidad visual Nexora.
- * Paleta fija y apta para impresión: azul noche, turquesa y fondos cian muy suaves.
+ * PDF: esmeralda sobre blanco, con separadores finos y sin cuadrículas de celdas.
  * Se mantiene independiente del tema claro/oscuro del navegador para que los informes
  * conserven una apariencia consistente al compartirlos o imprimirlos.
  */
@@ -20,13 +20,12 @@ export { normalizeCatalogText } from "./catalog-text";
 const CATALOG_SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const CATALOG_SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
-const NAVY: [number, number, number] = [15, 39, 64];
-const CYAN: [number, number, number] = [0, 196, 214];
-const CYAN_DARK: [number, number, number] = [0, 112, 128];
-const CYAN_PALE: [number, number, number] = [239, 250, 252];
-const BORDER: [number, number, number] = [213, 230, 236];
-const TEXT: [number, number, number] = [28, 46, 64];
-const MUTED: [number, number, number] = [91, 113, 132];
+const NAVY: [number, number, number] = [20, 37, 29];
+const CYAN: [number, number, number] = [37, 128, 68];
+const CYAN_DARK: [number, number, number] = [23, 107, 64];
+const BORDER: [number, number, number] = [220, 229, 223];
+const TEXT: [number, number, number] = [20, 37, 29];
+const MUTED: [number, number, number] = [83, 103, 91];
 
 const NAVY_HEX = "0F2740";
 const CYAN_HEX = "00C4D6";
@@ -43,7 +42,7 @@ const HEADER_H = 82;
 const FOOTER_SPACE = 42;
 /** El contenido comienza siempre después del encabezado, incluso en las páginas siguientes. */
 const CONTENT_TOP = HEADER_H + 17;
-/** PNG oficial horizontal, adaptado para fondo oscuro en generate-brand-assets.mjs. */
+/** PNG oficial horizontal para fondo blanco, generado localmente en cada build. */
 const PDF_LOGO = `data:image/png;base64,${officialNexoraPdfLogo.trim()}`;
 
 /** Evita duplicar la marca escrita al lado del logotipo oficial. */
@@ -54,78 +53,60 @@ export const tituloDocumentoSinMarcaDuplicada = (title: string): string =>
 export const subtituloDocumentoSinMarcaDuplicada = (subtitle: string): string =>
   subtitle.replace(/^\s*Nexora\s*[·|—–-]\s*/i, "").trim();
 
-/**
- * Membrete común de todos los PDF: logotipo PNG centrado verticalmente a la
- * izquierda; título y subtítulo alineados a la derecha, como un bloque centrado.
- * Adapta el espacio disponible a páginas A4 verticales y horizontales.
- */
+/** Membrete blanco y compacto: marca arriba, título y metadatos debajo. */
 export const dibujarEncabezado = (doc: jsPDF, title: string, subtitle: string, margin = 24) => {
   const pageW = doc.internal.pageSize.getWidth();
-  const headerInnerW = pageW - margin * 2;
-  const logoWidth = Math.min(200, headerInnerW * 0.36);
+  const inner = pageW - 2 * margin;
+  const logoWidth = Math.min(174, inner * 0.34);
   const logoHeight = logoWidth * (128 / 556);
-  const logoX = margin;
-  const logoY = (HEADER_H - logoHeight) / 2;
-  const textRight = pageW - margin;
-  const textLeft = logoX + logoWidth + 24;
-  const textWidth = Math.max(100, textRight - textLeft);
+  // Ondas vectoriales pequeñas, confinadas a las esquinas (sin fondo de tinta completa).
+  const waveW = Math.min(180, pageW * 0.29);
+  doc.setFillColor(183, 224, 198);
+  doc.lines([[waveW, 0], [0, 25], [-waveW * .35, 5, -waveW * .72, -21, -waveW, -25]], pageW - waveW, 0, [1, 1], "F", true);
+  const innerWave = waveW * .83;
+  doc.setFillColor(17, 94, 58);
+  doc.lines([[innerWave, 0], [0, 18], [-innerWave * .4, 4, -innerWave * .74, -14, -innerWave, -18]], pageW - innerWave, 0, [1, 1], "F", true);
+  doc.addImage(PDF_LOGO, "PNG", margin, 5, logoWidth, logoHeight, undefined, "FAST");
 
-  doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
-  doc.rect(0, 0, pageW, HEADER_H, "F");
-  doc.setFillColor(CYAN[0], CYAN[1], CYAN[2]);
-  doc.rect(0, 0, pageW, 3, "F");
-  doc.rect(0, HEADER_H - 2, pageW, 2, "F");
-
-  // Logo original transparente, sin fondo ni caja blanca.
-  doc.addImage(PDF_LOGO, "PNG", logoX, logoY, logoWidth, logoHeight, undefined, "FAST");
-
-  // Dos columnas independientes: ninguna línea debe invadir el área del logo.
   const cleanTitle = tituloDocumentoSinMarcaDuplicada(title);
-  doc.setFont("helvetica", "bold");
-  let titleFontSize = pageW < 650 ? 13.5 : 16;
-  doc.setFontSize(titleFontSize);
-  let titleLines = doc.splitTextToSize(cleanTitle, textWidth) as string[];
-  while (titleLines.length > 2 && titleFontSize > 11) {
-    titleFontSize -= 0.5;
-    doc.setFontSize(titleFontSize);
-    titleLines = doc.splitTextToSize(cleanTitle, textWidth) as string[];
-  }
-  titleLines = splitCatalogLines(doc, cleanTitle, textWidth, 2);
-
   const cleanSubtitle = subtituloDocumentoSinMarcaDuplicada(subtitle);
-  doc.setFont("helvetica", "normal");
-  let subtitleFontSize = 8.8;
-  doc.setFontSize(subtitleFontSize);
-  let subtitleLines = cleanSubtitle ? (doc.splitTextToSize(cleanSubtitle, textWidth) as string[]) : [];
-  while (subtitleLines.length > 2 && subtitleFontSize > 7.5) {
-    subtitleFontSize -= 0.3;
-    doc.setFontSize(subtitleFontSize);
-    subtitleLines = doc.splitTextToSize(cleanSubtitle, textWidth) as string[];
-  }
-  if (cleanSubtitle) subtitleLines = splitCatalogLines(doc, cleanSubtitle, textWidth, 2);
-
-  // Centramos la altura combinada del título y su fecha, no cada texto por separado.
-  const titleLeading = titleFontSize * 1.2;
-  const subtitleLeading = subtitleFontSize * 1.25;
-  const between = subtitleLines.length ? 7 : 0;
-  const blockH = titleLines.length * titleLeading + between + subtitleLines.length * subtitleLeading;
-  const blockTop = (HEADER_H - blockH) / 2;
-
+  const titleWidth = inner * .53 - 12;
+  const subtitleWidth = inner * .47 - 8;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(titleFontSize);
-  doc.setTextColor(255, 255, 255);
-  doc.text(titleLines, textRight, blockTop + titleFontSize * 0.85, {
-    align: "right", lineHeightFactor: 1.2,
-  });
-
-  if (subtitleLines.length) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(subtitleFontSize);
-    doc.setTextColor(220, 246, 250);
-    doc.text(subtitleLines, textRight,
-      blockTop + titleLines.length * titleLeading + between + subtitleFontSize * 0.84,
-      { align: "right", lineHeightFactor: 1.25 });
+  let titleSize = pageW < 650 ? 16 : 19;
+  doc.setFontSize(titleSize);
+  while ((doc.splitTextToSize(cleanTitle, titleWidth) as string[]).length > 2 && titleSize > 11) {
+    titleSize -= .5;
+    doc.setFontSize(titleSize);
   }
+  const titleLines = splitCatalogLines(doc, cleanTitle, titleWidth, 2);
+  doc.setTextColor(...NAVY);
+  const titleY = 72 - (titleLines.length - 1) * titleSize * 1.12;
+  doc.text(titleLines, margin, titleY, { lineHeightFactor: 1.12 });
+
+  doc.setFont("helvetica", "normal");
+  let metaSize = 8.5;
+  doc.setFontSize(metaSize);
+  while ((doc.splitTextToSize(cleanSubtitle, subtitleWidth) as string[]).length > 3 && metaSize > 7) {
+    metaSize -= .25;
+    doc.setFontSize(metaSize);
+  }
+  const metaLines = cleanSubtitle ? splitCatalogLines(doc, cleanSubtitle, subtitleWidth, 3) : [];
+  doc.setTextColor(...MUTED);
+  if (metaLines.length) doc.text(metaLines, pageW - margin, 71 - (metaLines.length - 1) * metaSize * 1.15, { align: "right", lineHeightFactor: 1.15 });
+  doc.setDrawColor(...BORDER);
+  doc.setLineWidth(.55);
+  doc.line(margin, HEADER_H, pageW - margin, HEADER_H);
+  doc.setDrawColor(...CYAN_DARK);
+  doc.setLineWidth(2);
+  doc.line(margin, HEADER_H, margin + 29, HEADER_H);
+};
+
+/** Separador abierto, sin recuadro ni relleno de tarjeta. */
+const pdfDivider = (doc: jsPDF, x: number, y: number, width: number, color: [number, number, number] = BORDER) => {
+  doc.setDrawColor(...color);
+  doc.setLineWidth(.45);
+  doc.line(x, y, x + width, y);
 };
 
 /** Pie institucional compacto con marca, contexto y paginación en cada hoja. */
@@ -151,6 +132,11 @@ const dibujarPies = (doc: jsPDF, title: string, margin = 24) => {
     const context = (doc.splitTextToSize(tituloDocumentoSinMarcaDuplicada(title), contextWidth) as string[])[0] ?? title;
     doc.text(context, margin + 68, pageH - 17);
     doc.text(`Página ${pagina} de ${total}`, pageW - margin, pageH - 17, { align: "right" });
+    const waveW = Math.min(150, pageW * .26);
+    doc.setFillColor(183, 224, 198);
+    doc.lines([[waveW, 0], [0, -10], [-waveW * .4, 3, -waveW * .72, 10, -waveW, 10]], pageW - waveW, pageH, [1, 1], "F", true);
+    doc.setFillColor(17, 94, 58);
+    doc.lines([[waveW * .75, 0], [0, -5], [-waveW * .3, 1, -waveW * .55, 5, -waveW * .75, 5]], pageW - waveW * .75, pageH, [1, 1], "F", true);
   }
 };
 
@@ -182,7 +168,7 @@ export interface PdfExportOptions {
   head: string[];
   body: (string | number)[][];
   filename: string;
-  /** Columnas destacadas con turquesa oscuro y negrita (p. ej. el código). */
+  /** Columnas destacadas con verde esmeralda y negrita (p. ej. el código). */
   highlightColumns?: number[];
 }
 
@@ -213,29 +199,33 @@ export const exportPdf = ({
     head: [head],
     body,
     showHead: "everyPage",
+    theme: "plain",
+    rowPageBreak: "avoid",
     styles: {
-      fontSize: 8.4,
-      cellPadding: { top: 7, bottom: 7, left: 8, right: 8 },
+      fontSize: head.length > 6 ? 8.3 : 9.2,
+      cellPadding: { top: 6, bottom: 6, left: 6, right: 6 },
       overflow: "linebreak",
-      rowPageBreak: "avoid",
+      fillColor: [255, 255, 255],
       textColor: TEXT,
       lineColor: BORDER,
-      lineWidth: 0.4,
+      lineWidth: 0,
       valign: "middle",
     },
     headStyles: {
-      fillColor: NAVY,
-      textColor: [255, 255, 255],
-      lineColor: CYAN,
-      lineWidth: 0.8,
+      fillColor: [255, 255, 255],
+      textColor: CYAN_DARK,
+      lineWidth: 0,
       fontStyle: "bold",
-      fontSize: 8.7,
-      cellPadding: { top: 9, bottom: 9, left: 8, right: 8 },
+      fontSize: head.length > 6 ? 8.5 : 9.5,
+      cellPadding: { top: 8, bottom: 8, left: 6, right: 6 },
     },
-    alternateRowStyles: { fillColor: CYAN_PALE },
+    alternateRowStyles: { fillColor: [255, 255, 255] },
     columnStyles,
     // El encabezado se repite en cada página, no solo en la primera.
     didDrawPage: () => dibujarEncabezado(doc, title, subtitle, margin),
+    didDrawCell: ({ cell, section }) => {
+      if (section === "head" || section === "body") pdfDivider(doc, cell.x, cell.y + cell.height, cell.width, section === "head" ? CYAN_DARK : BORDER);
+    },
     didParseCell: (data) => {
       if (data.section === "head" && numericas[data.column.index]) {
         data.cell.styles.halign = "center";
@@ -249,6 +239,7 @@ export const exportPdf = ({
 
   dibujarPies(doc, title, margin);
   doc.save(filename);
+  return doc;
 };
 
 export interface OrderSerialRelationLine {
@@ -314,11 +305,7 @@ export const exportOrderSerialRelationPdf = ({
       { label: "FECHA", value: orderDate || "Sin registrar" },
       { label: "CONTENIDO", value: `${totalUnits} uds. · ${totalSerials} IMEI` },
     ];
-    doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-    doc.setFillColor(CYAN_PALE[0], CYAN_PALE[1], CYAN_PALE[2]);
-    doc.roundedRect(margin, y, width, bandH, 5, 5, "FD");
-    doc.setFillColor(CYAN[0], CYAN[1], CYAN[2]);
-    doc.roundedRect(margin, y, 4, bandH, 2, 2, "F");
+    pdfDivider(doc, margin, y + bandH, width, CYAN_DARK);
 
     let x = margin + 12;
     details.forEach((entry, index) => {
@@ -377,11 +364,8 @@ export const exportOrderSerialRelationPdf = ({
       const cardH = headerH + chunkRows * serialRowHeight + 10;
       if (y + cardH > bottom) newPage();
 
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-      doc.roundedRect(margin, y, width, cardH, 4, 4, "FD");
-      doc.setFillColor(CYAN_PALE[0], CYAN_PALE[1], CYAN_PALE[2]);
-      doc.roundedRect(margin + 0.5, y + 0.5, width - 1, headerH, 3, 3, "F");
+      pdfDivider(doc, margin, y + cardH, width);
+      pdfDivider(doc, margin, y + headerH, width, CYAN_DARK);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(8.7);
       doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
@@ -448,11 +432,8 @@ export interface WarrantyGroup {
   items: WarrantyCard[];
 }
 
-const GREY: [number, number, number] = [91, 113, 132];
-const CARD_BORDER: [number, number, number] = [213, 230, 236];
-const GROUP_FILL: [number, number, number] = [239, 250, 252];
-const GROUP_BORDER: [number, number, number] = [213, 230, 236];
-const DARK: [number, number, number] = [28, 46, 64];
+const GREY: [number, number, number] = [83, 103, 91];
+const DARK: [number, number, number] = [20, 37, 29];
 
 /**
  * PDF de garantías recibidas en fichas, agrupadas por lote: cada equipo va en
@@ -494,11 +475,7 @@ export const exportWarrantyPdf = ({
   for (const group of groups) {
     if (y + 34 > bottom) newPage();
 
-    doc.setFillColor(GROUP_FILL[0], GROUP_FILL[1], GROUP_FILL[2]);
-    doc.setDrawColor(GROUP_BORDER[0], GROUP_BORDER[1], GROUP_BORDER[2]);
-    doc.roundedRect(margin, y, width, 26, 4, 4, "FD");
-    doc.setFillColor(CYAN[0], CYAN[1], CYAN[2]);
-    doc.roundedRect(margin, y, 5, 26, 2, 2, "F");
+    pdfDivider(doc, margin, y + 26, width, CYAN_DARK);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
@@ -542,9 +519,7 @@ export const exportWarrantyPdf = ({
       );
       if (y + height > bottom) newPage();
 
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(CARD_BORDER[0], CARD_BORDER[1], CARD_BORDER[2]);
-      doc.roundedRect(margin, y, width, height, 4, 4, "FD");
+      pdfDivider(doc, margin, y + height, width);
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(10.5);
@@ -650,11 +625,7 @@ export const exportPedidosHistorialPdf = ({
     const headerHeight = Math.max(24, 18 + Math.max(0, metaLines.length - 1) * 10);
     if (y + headerHeight > bottom) newPage();
 
-    doc.setFillColor(GROUP_FILL[0], GROUP_FILL[1], GROUP_FILL[2]);
-    doc.setDrawColor(GROUP_BORDER[0], GROUP_BORDER[1], GROUP_BORDER[2]);
-    doc.roundedRect(margin, y, width, headerHeight, 4, 4, "FD");
-    doc.setFillColor(CYAN[0], CYAN[1], CYAN[2]);
-    doc.roundedRect(margin, y, 5, headerHeight, 2, 2, "F");
+    pdfDivider(doc, margin, y + headerHeight, width, CYAN_DARK);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(NAVY[0], NAVY[1], NAVY[2]);
@@ -674,9 +645,7 @@ export const exportPedidosHistorialPdf = ({
         : 12 + tituloLineas.length * 12;
       if (y + alto > bottom) newPage();
 
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(CARD_BORDER[0], CARD_BORDER[1], CARD_BORDER[2]);
-      doc.roundedRect(margin, y, width, alto, 4, 4, "FD");
+      pdfDivider(doc, margin, y + alto, width);
 
       doc.setFont("helvetica", "bold");
       doc.setFontSize(9);
@@ -1699,18 +1668,11 @@ export const exportProductCatalogPdf = async ({
       const cardHeight = padding * 2 + contentHeight + currentFooter;
       const { product, nameLines, metadataLines, descriptionLines, geometry } = layout;
 
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-      doc.setLineWidth(0.65);
-      doc.roundedRect(margin, cardY, cardWidth, cardHeight, 7, 7, "FD");
-      doc.setFillColor(CYAN[0], CYAN[1], CYAN[2]);
-      doc.roundedRect(margin + 1, cardY + 12, 3, 25, 1, 1, "F");
+      pdfDivider(doc, margin, cardY + cardHeight, cardWidth);
 
       // Centrar la fotografía respecto al contenido de la ficha, no al nombre.
       const imageY = cardY + padding + (contentHeight - imageBox) / 2;
-      doc.setFillColor(CYAN_PALE[0], CYAN_PALE[1], CYAN_PALE[2]);
-      doc.setDrawColor(BORDER[0], BORDER[1], BORDER[2]);
-      doc.roundedRect(imageX, imageY, imageBox, imageBox, 5, 5, "FD");
+      // Foto sin recuadro exterior; mantiene sus dimensiones y ubicación.
       const imageData = imageDataUrls[index] ?? null;
       if (imageData) {
         doc.addImage(imageData, "JPEG",
