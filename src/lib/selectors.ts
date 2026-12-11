@@ -677,6 +677,62 @@ export const getUnitSupplierReceptions = (db: Db, unit: Unit): Reception[] => {
     .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
 };
 
+/** Categorías de trazabilidad derivadas de evidencia persistida; no modifican el stock. */
+const normalizarNotaHistorial = (notes?: string): string =>
+  (notes ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+const esRetornoBodega = (nota: string): boolean =>
+  !/\b(?:no disponible|no vendible|no apto|defectuoso|en revision|pendiente de inspeccion)\b/.test(nota) &&
+  /\b(?:devuelt[oa] a bodega|devolucion a bodega|disponible en (?:bodega|bodega 6a)|apto y disponible)\b/.test(nota);
+
+export const clasificarMovimientoSerial = (movement: Pick<import("./types").StockMovement, "type" | "referenceType" | "notes">): string => {
+  const nota = normalizarNotaHistorial(movement.notes);
+  if (movement.type === "liberacion") return "liberado_sistema";
+  if (movement.type === "correccion") return "identificacion_actualizada";
+  if (movement.referenceType === "recepcion" && movement.type === "entrada") return "ingresado_bodega";
+  if (movement.referenceType === "pedido") {
+    if (movement.type === "salida") return "despachado_cliente";
+    if (movement.type === "devolucion") return "retirado_pedido";
+    if (movement.type === "ajuste") {
+      if (/retirado de la serializacion/.test(nota)) return "retirado_pedido";
+      if (/asignado al pedido/.test(nota)) return "asignado_pedido";
+    }
+  }
+  if (movement.referenceType === "garantia") {
+    if (movement.type === "garantia") return /imei real identificado/.test(nota) ? "identificacion_actualizada" : "garantia_recibida";
+    if (movement.type === "entrada" || movement.type === "devolucion" || movement.type === "ajuste") {
+      if (esRetornoBodega(nota)) return "devuelto_bodega";
+      if (/clasificacion de garantia.*defectuoso, no vendible|queda defectuoso|defectuoso no vendible/.test(nota)) return "clasificado_defectuoso";
+      if (/queda en revision|pendiente de inspeccion/.test(nota)) return "pendiente_inspeccion";
+      if (movement.type === "devolucion" && /entregado al cliente/.test(nota)) return "garantia_entregada";
+    }
+    if (movement.type === "salida" && /entregad[oa] al cliente/.test(nota)) return "reemplazo_entregado";
+  }
+  if (movement.referenceType === "manual" && movement.type === "entrada") return "reingresado_sistema";
+  return movement.type;
+};
+
+export const clasificarEventoGarantiaSerial = (
+  event: Pick<WarrantyEvent, "status" | "notes">,
+  anterior: WarrantyEvent["status"] | undefined,
+  retornoRegistrado = false,
+): string => {
+  const nota = normalizarNotaHistorial(event.notes);
+  if (/^motivo actualizado:/.test(nota)) return "garantia_motivo_actualizado";
+  if (/^devuelto al estado anterior/.test(nota)) return "garantia_estado_restaurado";
+  if (/^inspeccion posterior:/.test(nota)) return /apto para venta/.test(nota) ? "inspeccion_aprobada" : "clasificado_defectuoso";
+  if (/^inspeccion fisica apta para reventa:/.test(nota) && esRetornoBodega(nota)) return retornoRegistrado ? "inspeccion_aprobada" : "devuelto_bodega";
+  if ((event.status === "devuelto" || event.status === "entregado") && anterior !== event.status) {
+    if (esRetornoBodega(nota)) return retornoRegistrado ? "garantia_cerrada" : "devuelto_bodega";
+    if (/^garantia entregada al cliente/.test(nota)) return "garantia_entregada";
+    return "garantia_cerrada";
+  }
+  if (event.status === "en_servicio_tecnico" && /^enviado a /.test(nota)) return "enviado_servicio";
+  if (event.status === "reenvio_pendiente" && anterior !== event.status && /^(reparado|sin_falla|defectuoso|cambio|cambio aprobado\b)/.test(nota)) return "diagnostico_registrado";
+  if (event.status === "recibido" && anterior === undefined) return "garantia_recibida";
+  return "garantia";
+};
+
 /** Línea de tiempo completa de una unidad (movimientos + eventos de garantía). */
 export const getUnitTimeline = (db: Db, unitId: string): UnitTimelineItem[] => {
   const items: UnitTimelineItem[] = [];
@@ -690,7 +746,7 @@ export const getUnitTimeline = (db: Db, unitId: string): UnitTimelineItem[] => {
       items.push({
         id: `m-${movement.id}`,
         fecha: movement.createdAt,
-        tipo: movement.type,
+        tipo: clasificarMovimientoSerial(movement),
         descripcion: movement.notes ?? movement.type,
         usuario: nameOf(movement.createdBy),
         enlace: getEnlaceDeReferencia(db, movement.referenceType, movement.referenceId, serial),
@@ -708,7 +764,8 @@ export const getUnitTimeline = (db: Db, unitId: string): UnitTimelineItem[] => {
       const serialManualCoincide = Boolean(serial) &&
         warranty.imeiManual?.trim().toLocaleLowerCase() === serial?.trim().toLocaleLowerCase();
       const esUnidadOriginal = warranty.unitId === unitId || serialManualCoincide;
-      const eventos = db.warrantyEvents.filter((event) => event.warrantyId === warranty.id);
+      const eventos = db.warrantyEvents.filter((event) => event.warrantyId === warranty.id)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       // Una garantía migrada del sistema anterior no trae eventos: sin esto no se vería en el
       // historial aunque exista. Se muestra una entrada con los datos de la propia garantía.
       if (eventos.length === 0) {
@@ -740,11 +797,17 @@ export const getUnitTimeline = (db: Db, unitId: string): UnitTimelineItem[] => {
       }
       // Los eventos del taller pertenecen al equipo original; en el serial
       // de reemplazo mostramos solo su propia entrega, sin atribuirle reparaciones ajenas.
-      if (esUnidadOriginal) eventos.forEach((event) => {
+      if (esUnidadOriginal) eventos.forEach((event, index) => {
+        const retornoRegistrado = db.movements.some((movement) =>
+          movement.unitId === unitId && movement.referenceType === "garantia" &&
+          movement.referenceId === warranty.id &&
+          Math.abs(Date.parse(movement.createdAt) - Date.parse(event.createdAt)) <= 5000 &&
+          clasificarMovimientoSerial(movement) === "devuelto_bodega",
+        );
         items.push({
           id: `w-${event.id}`,
           fecha: event.createdAt,
-          tipo: "garantia",
+          tipo: clasificarEventoGarantiaSerial(event, eventos[index - 1]?.status, retornoRegistrado),
           descripcion: `${warranty.code} · ${event.notes ?? event.status}`,
           usuario: nameOf(event.createdBy),
           enlace: { to: `/garantias/${warranty.id}`, codigo: warranty.code },
