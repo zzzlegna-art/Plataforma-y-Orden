@@ -4,20 +4,20 @@ type BrandLogoVariant = "horizontal" | "symbol" | "stacked";
 
 const sources: Record<BrandLogoVariant, { light: string; dark: string; width: number; height: number }> = {
   horizontal: {
-    light: "/branding/nexora-horizontal-light.png?v=emerald-hd-20261210",
-    dark: "/branding/nexora-horizontal-dark.png?v=emerald-hd-20261210",
+    light: "/branding/nexora-horizontal-light.png?v=ribbon-hd-20261211",
+    dark: "/branding/nexora-horizontal-dark.png?v=ribbon-hd-20261211",
     width: 556,
     height: 128,
   },
   symbol: {
-    light: "/branding/nexora-symbol.png?v=emerald-hd-20261210",
-    dark: "/branding/nexora-symbol-dark.png?v=emerald-hd-20261210",
+    light: "/branding/nexora-symbol.png?v=ribbon-hd-20261211",
+    dark: "/branding/nexora-symbol-dark.png?v=ribbon-hd-20261211",
     width: 384,
     height: 400,
   },
   stacked: {
-    light: "/branding/nexora-logo-light.png?v=emerald-hd-20261210",
-    dark: "/branding/nexora-logo-dark.png?v=emerald-hd-20261210",
+    light: "/branding/nexora-logo-light.png?v=ribbon-hd-20261211",
+    dark: "/branding/nexora-logo-dark.png?v=ribbon-hd-20261211",
     width: 448,
     height: 448,
   },

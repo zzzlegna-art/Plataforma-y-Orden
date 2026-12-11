@@ -14,7 +14,7 @@ describe("portada pública Emerald", () => {
     expect(screen.getByRole("heading",{name:"Gestión operativa en un solo lugar.",level:1})).toBeTruthy();
     expect(screen.getByRole("link",{name:"Iniciar sesión"}).getAttribute("href")).toBe("/login");
     expect(document.querySelectorAll(".nx-public-symbol")).toHaveLength(1);
-    expect(document.querySelector(".nx-public-symbol img")?.getAttribute("src")).toBe("/branding/nexora-access-symbol-light.svg");
+    expect(document.querySelector(".nx-public-symbol img")?.getAttribute("src")).toBe("/branding/nexora-access-symbol-light.svg?v=ribbon-hd-20261211");
     expect(document.querySelectorAll(".nx-public-modules article")).toHaveLength(6);
     expect(screen.getByText("Acceso exclusivo para personal autorizado.")).toBeTruthy();
   });

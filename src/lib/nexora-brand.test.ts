@@ -57,6 +57,11 @@ describe("Nexora branding for web and installable app", () => {
       expect(svg).not.toContain("<image");
       expect(svg).not.toContain("data:image/png");
     }
+    for (const theme of ["light","dark"]) {
+      expect(readFileSync(`public/branding/nexora-access-symbol-${theme}.svg`, "utf8")).toBe(readFileSync(`public/branding/nexora-symbol${theme === "dark" ? "-dark" : ""}.svg`, "utf8"));
+      expect(readFileSync(`public/branding/nexora-access-stacked-${theme}.svg`, "utf8")).toContain('viewBox="0 0 306 184"');
+    }
+    expect(readFileSync("public/branding/nexora-monochrome.svg", "utf8")).toContain("#063e29");
     const generator = readFileSync("scripts/generate-brand-assets.mjs", "utf8");
     expect(generator).toContain("renderInstallIcon(size)");
     expect(generator).not.toContain("const side = 192");
@@ -83,9 +88,9 @@ describe("Nexora branding for web and installable app", () => {
     expect(manifest.id).toBe("/");
     expect(manifest.start_url).toBe("/panel");
     expect(manifest.icons).toEqual(expect.arrayContaining([
-      expect.objectContaining({ src: "/icons/icon-192.png?v=emerald-hd-20261210", sizes: "192x192", type: "image/png" }),
-      expect.objectContaining({ src: "/icons/icon-512.png?v=emerald-hd-20261210", sizes: "512x512", type: "image/png" }),
-      expect.objectContaining({ src: "/icons/icon-maskable-512.png?v=emerald-hd-20261210", sizes: "512x512", purpose: "maskable" }),
+      expect.objectContaining({ src: "/icons/icon-192.png?v=ribbon-hd-20261211", sizes: "192x192", type: "image/png" }),
+      expect.objectContaining({ src: "/icons/icon-512.png?v=ribbon-hd-20261211", sizes: "512x512", type: "image/png" }),
+      expect.objectContaining({ src: "/icons/icon-maskable-512.png?v=ribbon-hd-20261211", sizes: "512x512", purpose: "maskable" }),
     ]));
   });
 });

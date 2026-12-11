@@ -157,6 +157,13 @@ for (const theme of ['light','dark']) {
   writeFileSync(join(ROOT,'public/branding',filename+suffix+'.svg'),renderEmeraldVector(theme,variant));
  }
 }
+// Optional monochrome artwork for print or single-color surfaces.
+writeFileSync(join(ROOT,'public/branding/nexora-monochrome.svg'),renderEmeraldVector('light','horizontal').replace(/stop-color="rgb\([^"]+\)"/g,'stop-color="#063e29"'));
+// Access uses the same vector master as all other surfaces.
+for (const theme of ['light','dark']) {
+ writeFileSync(join(ROOT,'public/branding',`nexora-access-symbol-${theme}.svg`),renderEmeraldVector(theme,'symbol'));
+ writeFileSync(join(ROOT,'public/branding',`nexora-access-stacked-${theme}.svg`),renderEmeraldVector(theme,'access-stacked'));
+}
 // Native rasterization at every required size. No quantized 192px input.
 for(const size of [32,48]) writePng(`icons/favicon-${size}.png`,renderInstallIcon(size));
 for(const size of [192,512]) writePng(`icons/icon-${size}.png`,renderInstallIcon(size));

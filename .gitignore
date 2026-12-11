@@ -18,3 +18,12 @@ backups/
 
 # Local operating-system/editor files
 .DS_Store
+
+# Generated branding — only the Ribbon master is tracked.
+/public/branding/nexora-*.png
+/public/branding/nexora-*.svg
+/public/icons/*.png
+/public/icons/icon.svg
+/public/favicon.ico
+/scripts/nexora-pdf-logo.b64
+/scripts/nexora-excel-logo.b64
