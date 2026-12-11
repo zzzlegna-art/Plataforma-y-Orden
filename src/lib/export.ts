@@ -986,7 +986,7 @@ const decodeJpegDataUrl = (dataUrl: string): Uint8Array | null => {
  * celdas vacías ni depender de macros o ajustes de autoextensión del usuario.
  */
 const appendExcelBorderDxf = (xml: string): { xml: string; id: number } => {
-  const edge = (side: string) => '<' + side + ' style="thin"><color rgb="FF' + BORDER_HEX + '"/></' + side + '>';
+  const edge = (side: string) => '<' + side + ' style="thin"><color rgb="FF386A50"/></' + side + '>';
   const dxf = '<dxf><border>' + ["left", "right", "top", "bottom"].map(edge).join("") + '</border></dxf>';
   const full = /<dxfs\b([^>]*)>([\s\S]*?)<\/dxfs>/;
   const empty = /<dxfs\b[^>]*\/>/;
@@ -1006,7 +1006,7 @@ const addAutomaticExcelBorders = (xml: string, columns: number, firstRow: number
   const range = "A" + firstRow + ":" + lastColumn + "1048576";
   // Referencia relativa por fila Y columna: cada celda con datos recibe sus cuatro
   // bordes, independientemente de sus vecinas. Incluye números cero y fórmulas.
-  const formula = "COUNTA(A" + firstRow + ")&gt;0";
+  const formula = "LEN(A" + firstRow + ")&gt;0";
   const rule = '<conditionalFormatting sqref="' + range + '"><cfRule type="expression" dxfId="' +
     dxfId + '" priority="1"><formula>' + formula + '</formula></cfRule></conditionalFormatting>';
   return xml.replace(/<(?:dataValidations|hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>/, tag => rule + tag);

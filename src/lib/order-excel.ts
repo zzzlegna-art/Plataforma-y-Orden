@@ -198,7 +198,7 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   let style=strFromU8(files[stylePath]);
   // Differential formats belong to the workbook stylesheet, not cell styles.
   // Rules remain responsive to the cell value, including values pasted into the grid.
-  const borderXml='<border>'+["left","right","top","bottom"].map(side=>'<'+side+' style="thin"><color rgb="FFA8BEB0"/></'+side+'>').join("")+'</border>';
+  const borderXml='<border>'+["left","right","top","bottom"].map(side=>'<'+side+' style="thin"><color rgb="FF386A50"/></'+side+'>').join("")+'</border>';
   const dxfXml=(fill:string,ink:string)=>'<dxf><font><color rgb="FF'+ink+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+fill+'"/><bgColor rgb="FF'+fill+'"/></patternFill></fill>'+borderXml+'</dxf>';
   const dxfs=[dxfXml("FFC7CE","9C0006")];
   const colorGroups=new Map<string,{fill:string;ink:string;names:string[]}>();
@@ -239,9 +239,10 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
     }
   });
   const highlight=serialHighlight+'<conditionalFormatting sqref="D2:D501">'+colorRules.join("")+'</conditionalFormatting>';
+  // LEN ignores stored empty strings; COUNTA would count styled empty-string cells.
   // Relative reference: only the cell being edited acquires all four borders.
   // Higher priority error/color rules also carry a border because they stop evaluation.
-  const autoBorders='<conditionalFormatting sqref="A2:D501">'+rule(dxfId+borderIndex,priority,'COUNTA(A2)>0')+'</conditionalFormatting>';
+  const autoBorders='<conditionalFormatting sqref="A2:D501">'+rule(dxfId+borderIndex,priority,'LEN(A2)>0')+'</conditionalFormatting>';
   let main=strFromU8(files[mainPath]);
   // Freeze heading row; retain default sheet view when present.
   main=main.replace(/<sheetView\b([^>]*?)\/>/, '<sheetView$1><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView>');
