@@ -1037,12 +1037,12 @@ const Inventario = () => {
           >
             {(
               [
-                { value: "", label: t("export.allInventory") },
-                { value: "celular", label: t("export.onlyCelulares") },
-                { value: "tablet", label: t("export.onlyTablets") },
-                { value: "reloj", label: t("export.onlyRelojes") },
-                { value: "audifono", label: t("export.onlyAudifonos") },
-                { value: "repuesto", label: t("export.onlyRepuestos") },
+                { value: "", label: t("export.allInventory"), icon: Boxes },
+                { value: "celular", label: t("export.onlyCelulares"), icon: Smartphone },
+                { value: "tablet", label: t("export.onlyTablets"), icon: Tablet },
+                { value: "reloj", label: t("export.onlyRelojes"), icon: Watch },
+                { value: "audifono", label: t("export.onlyAudifonos"), icon: Headphones },
+                { value: "repuesto", label: t("export.onlyRepuestos"), icon: Wrench },
               ] as const
             ).map((option) => (
               <label
