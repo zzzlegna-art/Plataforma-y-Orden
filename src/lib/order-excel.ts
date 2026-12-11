@@ -137,18 +137,29 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   const names = new Map<string,number>();
   for (const item of catalog) names.set(item.name, (names.get(item.name) ?? 0) + 1);
   const refs = catalog.map(item => ({...item, label: (names.get(item.name) ?? 0) > 1 ? item.sku : item.name}));
-  const header = (sheet: XLSX.WorkSheet, columns: number) => {
+  // Native Excel styling; no extra rows in the import table.
+  const edge = {style:"thin",color:{rgb:"A8BEB0"}} as const;
+  const border = {left:edge,right:edge,top:edge,bottom:edge};
+  const header = (sheet: XLSX.WorkSheet, columns: number, row = 0) => {
     for(let c=0;c<columns;c++) {
-      const cell=sheet[XLSX.utils.encode_cell({r:0,c})];
-      if(cell) cell.s={font:{bold:true,color:{rgb:"FFFFFF"},sz:12},fill:{fgColor:{rgb:"164E63"}},alignment:{horizontal:"center",vertical:"center"}};
+      const cell=sheet[XLSX.utils.encode_cell({r:row,c})];
+      if(cell) cell.s={font:{bold:true,color:{rgb:"FFFFFF"},sz:12},fill:{fgColor:{rgb:"115E3A"}},border,alignment:{horizontal:"center",vertical:"center",wrapText:true}};
     }
-    sheet["!rows"]=[{hpt:32}];
+    const heights=sheet["!rows"] ?? [];
+    heights[row]={hpt:31};
+    sheet["!rows"]=heights;
+  };
+  const styleBody = (sheet: XLSX.WorkSheet, first: number, last: number, columns: number, wrap = false) => {
+    for(let r=first;r<=last;r++) for(let c=0;c<columns;c++){
+      const cell=sheet[XLSX.utils.encode_cell({r,c})];
+      if(cell && cell.v!=="" && cell.v!==undefined) cell.s={font:{sz:11,color:{rgb:"203C30"},...(c===0?{bold:true}:{})},border,alignment:{vertical:"center",horizontal:typeof cell.v==="number"?"center":"left",wrapText:wrap}};
+    }
   };
   const sheet=XLSX.utils.aoa_to_sheet([["Referencia","IMEI","Condición","Color"]]);
-  sheet["!cols"]=[{wch:44},{wch:30},{wch:19},{wch:27}];
-  for(let r=1;r<=MAX_ORDER_EXCEL_ROWS;r++) for(let c=0;c<4;c++) sheet[XLSX.utils.encode_cell({r,c})]={t:"s",v:"",z:"@",s:{numFmt:"@",fill:{fgColor:{rgb:"FFFFFF"}},border:{bottom:{style:"hair",color:{rgb:"D6E5EA"}}},alignment:{vertical:"center"}}};
+  sheet["!cols"]=[{wch:36},{wch:23},{wch:16},{wch:22}];
+  for(let r=1;r<=MAX_ORDER_EXCEL_ROWS;r++) for(let c=0;c<4;c++) sheet[XLSX.utils.encode_cell({r,c})]={t:"s",v:"",z:"@",s:{numFmt:"@",font:{sz:11,color:{rgb:"203C30"}},alignment:{vertical:"center",horizontal:c===1||c===2?"center":"left"}}};
   sheet["!ref"]="A1:D501"; sheet["!autofilter"]={ref:"A1:D501"}; header(sheet,4);
-  sheet["!rows"]=[{hpt:32},...Array.from({length:500},()=>({hpt:22}))];
+  sheet["!rows"]=[{hpt:31},...Array.from({length:MAX_ORDER_EXCEL_ROWS},()=>({hpt:21}))];
   XLSX.utils.book_append_sheet(book,sheet,"Pedido");
 
   const summary=XLSX.utils.aoa_to_sheet([["NEXORA | Resumen","Cantidad"],["IMEI registrados",0],["IMEI repetidos (filas)",0],["IMEI con formato incorrecto",0],["Recepción: datos incompletos",0],["",""],["Referencia","Nuevo","Seminuevo","Total"],...refs.map(item=>[item.label,0,0,0])]);
@@ -158,13 +169,13 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   setFormula("B4",'SUMPRODUCT(--(Pedido!B2:B501<>""),--(((LEN(Pedido!B2:B501)<>15)+ISERROR(1*Pedido!B2:B501))>0))');
   setFormula("B5",'SUMPRODUCT(--(Pedido!B2:B501<>""),--(((Pedido!A2:A501="")+(Pedido!C2:C501=""))>0))');
   refs.forEach((_,i)=>{const row=i+8;setFormula("B"+row,'COUNTIFS(Pedido!$A$2:$A$501,A'+row+',Pedido!$C$2:$C$501,"Nuevo",Pedido!$B$2:$B$501,"<>")');setFormula("C"+row,'COUNTIFS(Pedido!$A$2:$A$501,A'+row+',Pedido!$C$2:$C$501,"Seminuevo",Pedido!$B$2:$B$501,"<>")');setFormula("D"+row,'COUNTIFS(Pedido!$A$2:$A$501,A'+row+',Pedido!$B$2:$B$501,"<>")');});
-  summary["!cols"]=[{wch:45},{wch:17},{wch:17},{wch:17}];header(summary,2);
+  summary["!cols"]=[{wch:40},{wch:16},{wch:16},{wch:16}];header(summary,2);styleBody(summary,1,4,2);header(summary,4,6);styleBody(summary,7,refs.length+6,4);
   XLSX.utils.book_append_sheet(book,summary,"Resumen NEXORA");
 
-  const guide=XLSX.utils.aoa_to_sheet([["NEXORA | Guía de importación","Cómo completar tu pedido"],["01 · Referencia","Elige el modelo en el desplegable o pega una opción del catálogo. Obligatorio si se va a recibir."],["02 · IMEI","Exactamente 15 dígitos; una unidad por fila. Pega solo valores, conserva formato Texto."],["03 · Condición","Nuevo o Seminuevo. Obligatoria para equipos que no existen."],["04 · Color","Elige un color de esa referencia: la celda toma un tono suave automáticamente. Obligatorio si el modelo tiene variantes."],["05 · Copiar y pegar","Pega solo valores para conservar desplegables, colores automáticos y formato. NEXORA vuelve a validar todo."],["06 · Resumen","Las fórmulas cuentan filas; la disponibilidad y el historial se comprueban en la plataforma."],["07 · Recepción inteligente","Solo se reciben equipos físicamente verificados, sin historial ni conflictos, con permisos."],["08 · Confirmar","Selecciona cliente, revisa el resultado y confirma. No se despachan equipos automáticamente."]]);
-  guide["!cols"]=[{wch:32},{wch:108}];header(guide,2);XLSX.utils.book_append_sheet(book,guide,"Guía NEXORA");
+  const guide=XLSX.utils.aoa_to_sheet([["NEXORA | Guía de importación","Cómo completar tu pedido"],["01 · Referencia","Elige el modelo en el desplegable o pega una opción del catálogo. Obligatorio si se va a recibir."],["02 · IMEI","Exactamente 15 dígitos; una unidad por fila. Pega solo valores, conserva formato Texto."],["03 · Condición","Nuevo o Seminuevo. Obligatoria para equipos que no existen."],["04 · Color","Elige un color de esa referencia: la celda toma un tono suave automáticamente. Obligatorio si el modelo tiene variantes."],["05 · Copiar y pegar","Pega solo valores para conservar desplegables, colores y bordes automáticos. NEXORA vuelve a validar todo."],["06 · Resumen","Las fórmulas cuentan filas; la disponibilidad y el historial se comprueban en la plataforma."],["07 · Recepción inteligente","Solo se reciben equipos físicamente verificados, sin historial ni conflictos, con permisos."],["08 · Confirmar","Selecciona cliente, revisa el resultado y confirma. No se despachan equipos automáticamente."]]);
+  guide["!cols"]=[{wch:28},{wch:65}];header(guide,2);styleBody(guide,1,8,2,true);guide["!rows"]=[{hpt:31},...Array.from({length:8},()=>({hpt:43}))];XLSX.utils.book_append_sheet(book,guide,"Guía NEXORA");
   const references=XLSX.utils.aoa_to_sheet([["Opción de referencia","SKU","Nombre oficial","Colores"],...refs.map(item=>[item.label,item.sku,item.name,item.colors.join(", ")])]);
-  references["!cols"]=[{wch:45},{wch:25},{wch:45},{wch:65}];header(references,4);if(refs.length)references["!autofilter"]={ref:"A1:D"+(refs.length+1)};
+  references["!cols"]=[{wch:36},{wch:22},{wch:36},{wch:45}];header(references,4);styleBody(references,1,refs.length,4,true);references["!rows"]=[{hpt:31},...refs.map(()=>({hpt:32}))];if(refs.length)references["!autofilter"]={ref:"A1:D"+(refs.length+1)};
   XLSX.utils.book_append_sheet(book,references,"Catalogo NEXORA");
   const config=XLSX.utils.aoa_to_sheet([["Referencia","Color 1"],...refs.map(item=>[item.label,...(item.colors.length?item.colors:[""])])]);
   XLSX.utils.book_append_sheet(book,config,"Configuracion NEXORA");
@@ -187,7 +198,8 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   let style=strFromU8(files[stylePath]);
   // Differential formats belong to the workbook stylesheet, not cell styles.
   // Rules remain responsive to the cell value, including values pasted into the grid.
-  const dxfXml=(fill:string,ink:string)=>'<dxf><font><color rgb="FF'+ink+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+fill+'"/><bgColor rgb="FF'+fill+'"/></patternFill></fill></dxf>';
+  const borderXml='<border>'+["left","right","top","bottom"].map(side=>'<'+side+' style="thin"><color rgb="FFA8BEB0"/></'+side+'>').join("")+'</border>';
+  const dxfXml=(fill:string,ink:string)=>'<dxf><font><color rgb="FF'+ink+'"/></font><fill><patternFill patternType="solid"><fgColor rgb="FF'+fill+'"/><bgColor rgb="FF'+fill+'"/></patternFill></fill>'+borderXml+'</dxf>';
   const dxfs=[dxfXml("FFC7CE","9C0006")];
   const colorGroups=new Map<string,{fill:string;ink:string;names:string[]}>();
   const seenColors=new Set<string>();
@@ -204,6 +216,8 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
   }
   const groups=[...colorGroups.values()];
   for(const group of groups)dxfs.push(dxfXml(group.fill,group.ink));
+  const borderIndex=dxfs.length;
+  dxfs.push('<dxf>'+borderXml+'</dxf>');
   const oldDxf=style.match(/<dxfs count="(\d+)"\s*\/>/);
   let dxfId=0;
   if(oldDxf){dxfId=Number(oldDxf[1]);style=style.replace(oldDxf[0],'<dxfs count="'+(dxfId+dxfs.length)+'">'+dxfs.join("")+'</dxfs>');}
@@ -225,6 +239,9 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
     }
   });
   const highlight=serialHighlight+'<conditionalFormatting sqref="D2:D501">'+colorRules.join("")+'</conditionalFormatting>';
+  // Relative reference: only the cell being edited acquires all four borders.
+  // Higher priority error/color rules also carry a border because they stop evaluation.
+  const autoBorders='<conditionalFormatting sqref="A2:D501">'+rule(dxfId+borderIndex,priority,'COUNTA(A2)>0')+'</conditionalFormatting>';
   let main=strFromU8(files[mainPath]);
   // Freeze heading row; retain default sheet view when present.
   main=main.replace(/<sheetView\b([^>]*?)\/>/, '<sheetView$1><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView>');
@@ -257,7 +274,7 @@ export const buildOrderExcelTemplate = (catalog: OrderTemplateReference[] = []):
       main=main.replace("</sheetData>",'</sheetData><sheetProtection sheet="1" objects="1" scenarios="1" autoFilter="0" selectLockedCells="0" selectUnlockedCells="0"/>');
     }
   }
-  files[mainPath]=strToU8(insertSheetContent(main,highlight+validation));
+  files[mainPath]=strToU8(insertSheetContent(main,highlight+autoBorders+validation));
   // Protect formulas and helper sheets (not the main data entry grid).
   for(const n of [2,3,4,5]){
     const path="xl/worksheets/sheet"+n+".xml";

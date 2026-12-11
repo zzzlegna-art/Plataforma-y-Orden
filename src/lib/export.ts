@@ -1004,9 +1004,9 @@ const addAutomaticExcelBorders = (xml: string, columns: number, firstRow: number
   if (columns < 1 || firstRow > 1048576) return xml;
   const lastColumn = XLSX.utils.encode_col(columns - 1);
   const range = "A" + firstRow + ":" + lastColumn + "1048576";
-  // Referencia relativa por fila, fija por columna. Una fila nueva con cualquier
-  // valor obtiene su cuadrícula completa, incluso cuando otras celdas están vacías.
-  const formula = "COUNTA($A" + firstRow + ":$" + lastColumn + firstRow + ")&gt;0";
+  // Referencia relativa por fila Y columna: cada celda con datos recibe sus cuatro
+  // bordes, independientemente de sus vecinas. Incluye números cero y fórmulas.
+  const formula = "COUNTA(A" + firstRow + ")&gt;0";
   const rule = '<conditionalFormatting sqref="' + range + '"><cfRule type="expression" dxfId="' +
     dxfId + '" priority="1"><formula>' + formula + '</formula></cfRule></conditionalFormatting>';
   return xml.replace(/<(?:dataValidations|hyperlinks|printOptions|pageMargins|pageSetup|headerFooter|rowBreaks|colBreaks|customProperties|cellWatches|ignoredErrors|smartTags|drawing|legacyDrawing|legacyDrawingHF|picture|oleObjects|controls|webPublishItems|tableParts|extLst)\b|<\/worksheet>/, tag => rule + tag);

@@ -34,3 +34,24 @@ describe("plantilla Excel · colores dinámicos sin filas alternadas",()=>{
     expect(first).toBeDefined();expect(first).toBe(second);
   });
 });
+
+describe("NEXORA Emerald · bordes por celda",()=>{
+  it("aplica bordes independientes sin desplazar los encabezados ni perder validaciones",()=>{
+    const bytes=buildOrderExcelTemplate([{name:"Modelo",sku:"M",colors:["Negro"]}]);
+    const archive=unzipSync(bytes);
+    const main=strFromU8(archive["xl/worksheets/sheet1.xml"]);
+    const styles=strFromU8(archive["xl/styles.xml"]);
+    expect(main).toMatch(/<conditionalFormatting sqref="A2:D501">[\s\S]*?<formula>COUNTA\(A2\)&gt;0<\/formula>/);
+    expect(main).toContain('dataValidations count="4"');
+    expect(main.indexOf('sqref="A2:D501"')).toBeLessThan(main.indexOf("<dataValidations"));
+    expect(styles).toContain("115E3A");
+    for(const side of ["left","right","top","bottom"]) expect(styles).toContain('<'+side+' style="thin"><color rgb="FFA8BEB0"/>');
+    const differential=styles.match(/<dxfs\b[^>]*>([\s\S]*?)<\/dxfs>/)?.[1]??"";
+    expect(differential.match(/<dxf>/g)?.length).toBeGreaterThanOrEqual(3);
+    for(const match of differential.matchAll(/<dxf>([\s\S]*?)<\/dxf>/g)) expect(match[1]).toContain("<border>");
+    const book=XLSX.read(bytes,{type:"array"});
+    expect(book.Sheets.Pedido.A1.v).toBe("Referencia");
+    expect(book.Sheets.Pedido.B1.v).toBe("IMEI");
+    expect(book.Sheets["Resumen NEXORA"].B2.f).toContain("SUMPRODUCT");
+  });
+});

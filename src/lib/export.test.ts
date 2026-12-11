@@ -601,7 +601,7 @@ describe("exportExcel con miniaturas", () => {
     const sheet = strFromU8(archive["xl/worksheets/sheet1.xml"]);
     const styles = strFromU8(archive["xl/styles.xml"]);
     expect(sheet).toContain('sqref="A5:D1048576"');
-    expect(sheet).toContain("COUNTA($A5:$D5)&gt;0");
+    expect(sheet).toContain("COUNTA(A5)&gt;0");
     expect(sheet).toMatch(/<c\b[^>]*r="C5"[^>]*s="\d+"/);
     expect(sheet).toContain("000000000012345");
     expect(sheet).toContain('ySplit="4"');
