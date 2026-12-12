@@ -74,3 +74,76 @@ html.dark .nx-load-wave-glow{opacity:.78;}
 @media(prefers-reduced-motion:reduce){
  .nx-loading-premium.nx-loading-motion *, .nx-loading-premium.nx-loading-motion *::before,.nx-loading-premium.nx-loading-motion *::after{animation:none!important;transition:none!important;}
 }
+
+
+/* Mobile loading refinement: one real-progress ring, same official artwork.
+   The decorative endpoint is hidden on desktop and during indeterminate loading. */
+.nx-load-mobile-tip{display:none;}
+@media(max-width:600px){
+ .nx-loading-premium.nx-loading-emerald{
+  --load-bg:#f8fcfa;--load-ink:#09291d;--load-muted:#42675a;
+  --load-mid:#008c44;--load-lime:#52d72a;--load-highlight:#15c969;
+  --load-track:#cce8d7;--load-halo:#e0f6e9;--load-glow:#08a85a40;
+  --load-wave-deep:#e3f7ed;--load-wave-mid:#a2e2c7;--load-wave-light:#41b985;
+  background:radial-gradient(ellipse at 50% 45%,#fff 0%,#f9fcfa 46%,#eaf7f0 100%);
+  padding:calc(16px + env(safe-area-inset-top,0px)) 18px calc(16px + env(safe-area-inset-bottom,0px));
+ }
+ html.dark .nx-loading-premium.nx-loading-emerald{
+  --load-bg:#061c16;--load-ink:#f0fff6;--load-muted:#b7cfc1;
+  --load-mid:#12c66c;--load-lime:#75e73a;--load-highlight:#67f5ac;
+  --load-track:#20543e;--load-halo:#103a2a;--load-glow:#12d97455;
+  --load-wave-deep:#0b3023;--load-wave-mid:#116746;--load-wave-light:#269b64;
+  background:radial-gradient(ellipse at 50% 44%,#0b3022 0%,#071d16 52%,#04150f 100%);
+ }
+ .nx-loading-premium__waves{opacity:.88;}
+ .nx-load-wave-glow{opacity:.25;}
+ html.dark .nx-load-wave-glow{opacity:.42;}
+ .nx-loading-premium__card{gap:clamp(16px,4.1vh,32px);width:min(100%,460px);}
+ .nx-loading-premium__identity{gap:0;}
+ .nx-load-subtitle{display:none;}
+ .nx-loading-premium__logo{
+  width:clamp(140px,22vh,185px);height:clamp(140px,22vh,185px);
+ }
+ .nx-loading-premium__loader{
+  width:min(65vw,clamp(150px,30vh,266px));
+  background:radial-gradient(circle,var(--load-halo) 0%,transparent 72%);
+ }
+ .nx-loading-motion__track,.nx-loading-motion__arc{stroke-width:5.7;}
+ .nx-loading-motion__arc{filter:drop-shadow(0 0 3px var(--load-glow)) drop-shadow(0 3px 6px var(--load-glow));}
+ .nx-loading-live[data-measured=true] .nx-loading-motion__arc{
+  transition:stroke-dasharray .4s cubic-bezier(.2,.7,.3,1),opacity .18s ease;
+ }
+ .nx-loading-live[data-measured=true] .nx-load-mobile-tip{
+  display:inline;transform-box:view-box;transform-origin:80px 80px;
+  transition:transform .4s cubic-bezier(.2,.7,.3,1);
+ }
+ .nx-load-mobile-tip circle{fill:#dbffe3;filter:drop-shadow(0 0 2px #8aff91);}
+ .nx-loading-premium__loader-core{gap:clamp(7px,1.6vh,13px);}
+ .nx-loading-premium__loader-core svg{
+  width:34%;height:34%;animation:nx-load-mobile-icon .32s cubic-bezier(.2,.7,.25,1) both;
+ }
+ .nx-loading-live[data-measured=false] .nx-loading-premium__loader-core svg{width:42%;height:42%;}
+ .nx-load-percent{font-size:clamp(2rem,6vh,3.2rem);font-weight:780;letter-spacing:-.045em;}
+ .nx-loading-premium__title{
+  font-size:clamp(1.35rem,6vw,1.85rem);font-weight:780;
+  animation:nx-load-mobile-copy .3s ease-out both;
+ }
+ .nx-loading-premium__hint{max-width:370px;margin:8px auto 0;font-size:clamp(.84rem,3.65vw,.98rem);}
+ .nx-loading-live__measure{max-width:390px;}
+ .nx-load-stat{gap:8px;padding-inline:5px;}
+ .nx-load-stat>svg{width:25px;height:25px;}
+ .nx-load-stat strong{font-size:clamp(1rem,4.1vw,1.35rem);}
+ .nx-load-stat span{font-size:clamp(.69rem,3vw,.84rem);}
+ @keyframes nx-load-mobile-icon{from{opacity:.15;transform:translateY(4px) scale(.94);}to{opacity:1;transform:translateY(0) scale(1);}}
+ @keyframes nx-load-mobile-copy{from{opacity:.3;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+ @media(max-height:570px){
+  .nx-loading-premium__card{gap:12px;}
+  .nx-loading-premium__logo{width:106px;height:106px;}
+  .nx-loading-premium__loader{width:min(49vw,140px);}
+  .nx-load-percent{font-size:1.7rem;}
+  .nx-loading-premium__hint{margin-top:4px;}
+ }
+ @media(prefers-reduced-motion:reduce){
+  .nx-load-mobile-tip,.nx-loading-premium__loader-core svg,.nx-loading-premium__title{animation:none;transition:none;}
+ }
+}
