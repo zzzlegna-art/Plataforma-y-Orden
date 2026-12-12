@@ -222,3 +222,25 @@ html.dark .nx-public-modules article{background:radial-gradient(ellipse at 25% 0
   .nx-public-cta:active,.nx-public-modules article:active{transform:none;}
  }
 }
+
+/* Refinamientos de interacción de la portada móvil. El escritorio no cambia. */
+@media(max-width:760px){
+ .nx-public-main{padding-bottom:14px;}
+ .nx-public-main::after{height:88px;bottom:0;transform:none;}
+ .nx-public-details{padding-bottom:8px;}
+ @media(prefers-reduced-motion:no-preference){
+  /* Las características se animan una sola vez cuando entran en el viewport.
+     El texto permanece visible incluso sin IntersectionObserver. */
+  .nx-public-details{animation:none;}
+  @keyframes nx-mobile-feature-reveal{
+   from{opacity:.55;transform:translateY(8px);}
+   to{opacity:1;transform:translateY(0);}
+  }
+  .nx-public-details [data-home-revealed="true"]{
+   animation:nx-mobile-feature-reveal .42s cubic-bezier(.2,.7,.25,1) both;
+  }
+ }
+ @media(prefers-reduced-motion:reduce){
+  .nx-public-details [data-home-revealed="true"]{animation:none;}
+ }
+}
