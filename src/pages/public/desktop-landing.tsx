@@ -57,6 +57,7 @@ function OperationsDiagram() {
 /** Public illustration only: no operational queries or private database schema. */
 export default function DesktopLanding() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const waveId = useId();
   const [active, setActive] = useState<Section>("inicio");
   const goTo = (event: MouseEvent<HTMLAnchorElement>, section: Section) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -73,11 +74,24 @@ export default function DesktopLanding() {
     <div ref={rootRef} className="nx-desktop-home" id="inicio">
       <div className="nx-desk-background" aria-hidden="true">
         <svg viewBox="0 0 1440 900" preserveAspectRatio="none" focusable="false">
-          <path className="nx-desk-wave-soft" d="M0 0H650C420 54 136 92 0 285Z"/>
-          <path className="nx-desk-wave-strong" d="M0 0H440C225 60 80 100 0 190Z"/>
-          <path className="nx-desk-wave-soft" d="M1440 132C1290 440 800 460 350 630C860 610 1240 620 1440 430Z"/>
-          <path className="nx-desk-wave-soft" d="M0 795C450 980 1040 890 1440 705V900H0Z"/>
-          <path className="nx-desk-wave-strong" d="M740 900C1050 886 1300 850 1440 765V900Z"/>
+          <defs>
+            <linearGradient id={waveId + "-soft"} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop stopColor="var(--desk-wave)" stopOpacity=".2"/>
+              <stop offset=".6" stopColor="var(--desk-wave)" stopOpacity=".8"/>
+              <stop offset="1" stopColor="var(--desk-wave)" stopOpacity=".35"/>
+            </linearGradient>
+            <linearGradient id={waveId + "-strong"} x1="0%" y1="0%" x2="85%" y2="100%">
+              <stop stopColor="var(--desk-wave-strong)" stopOpacity=".85"/>
+              <stop offset=".55" stopColor="var(--desk-wave-strong)" stopOpacity=".5"/>
+              <stop offset="1" stopColor="var(--desk-wave-strong)" stopOpacity=".12"/>
+            </linearGradient>
+          </defs>
+          <path d="M0 0H510C292 24 142 53 0 215Z" fill={`url(#${waveId}-soft)`}/>
+          <path d="M0 0H350C169 29 80 63 0 145Z" fill={`url(#${waveId}-strong)`}/>
+          <path d="M1440 155C1350 385 1150 500 810 537C1070 540 1320 507 1440 348Z" fill={`url(#${waveId}-soft)`}/>
+          <path d="M0 827C350 937 1010 902 1440 704V900H0Z" fill={`url(#${waveId}-soft)`}/>
+          <path d="M795 900C1110 872 1345 815 1440 745V900Z" fill={`url(#${waveId}-strong)`}/>
+          <path className="nx-desk-wave-rim" d="M0 145C80 63 169 29 350 0 M795 900C1110 872 1345 815 1440 745" fill="none" vectorEffect="non-scaling-stroke"/>
         </svg>
       </div>
       <header className="nx-desk-nav">
