@@ -1,4 +1,4 @@
-import { ArrowRight, Boxes, ClipboardList, House, Layers, LayoutGrid, Package, ScanBarcode, ShieldCheck, Users } from "lucide-react";
+import { ArrowRight, Boxes, ClipboardList, Download, History, House, Layers, LayoutGrid, Package, ScanBarcode, ShieldCheck, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AccessBrand } from "@/components/shared/access-brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -58,7 +58,8 @@ const PublicLanding = () => (
           <Link className="nx-public-cta" to="/login">Iniciar sesión <ArrowRight aria-hidden="true"/></Link>
         </div>
         <div className="nx-public-art">
-          <AccessBrand className="nx-public-symbol"/>
+          <AccessBrand className="nx-public-symbol nx-public-desktop-brand"/>
+          <AccessBrand variant="stacked" className="nx-public-mobile-brand"/>
         </div>
       </section>
       <section id="modulos" className="nx-public-modules" aria-label="Módulos de Nexora">
@@ -67,7 +68,11 @@ const PublicLanding = () => (
       <footer className="nx-public-security"><span aria-hidden="true"/><ShieldCheck aria-hidden="true"/><p>Acceso exclusivo para personal autorizado.</p><span aria-hidden="true"/></footer>
       <section id="caracteristicas" className="nx-public-details" aria-label="Características">
         <h2>Características</h2>
-        <div><p><strong>Trazabilidad</strong><span>Consulta el historial de cada equipo.</span></p><p><strong>Acceso por roles</strong><span>Funciones según el perfil autorizado.</span></p><p><strong>Exportaciones</strong><span>Reportes PDF y hojas de cálculo.</span></p></div>
+        <div>
+          <p><History className="nx-public-feature-icon" aria-hidden="true"/><strong>Trazabilidad</strong><span>Consulta el historial de cada equipo.</span></p>
+          <p><Users className="nx-public-feature-icon" aria-hidden="true"/><strong>Acceso por roles</strong><span>Funciones según el perfil autorizado.</span></p>
+          <p><Download className="nx-public-feature-icon" aria-hidden="true"/><strong>Exportaciones</strong><span>Reportes PDF y hojas de cálculo.</span></p>
+        </div>
       </section>
     </main>
   </div>
