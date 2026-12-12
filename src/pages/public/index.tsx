@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { AccessBrand } from "@/components/shared/access-brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import "./home-emerald.css";
+import DesktopLanding from "./desktop-landing";
 
 const MODULES = [
   { icon: Package, title: "Recepción" },
@@ -174,4 +175,19 @@ const PublicLanding = () => {
   );
 };
 
-export default PublicLanding;
+/** Keep the approved mobile component and its styles intact. */
+const ResponsivePublicLanding = () => {
+  const [desktop, setDesktop] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(min-width: 761px)").matches,
+  );
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 761px)");
+    const sync = () => setDesktop(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  return desktop ? <DesktopLanding /> : <PublicLanding />;
+};
+
+export default ResponsivePublicLanding;
