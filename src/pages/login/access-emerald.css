@@ -90,3 +90,120 @@ html.dark .nx-access-form .nx-access-submit{border-color:#39db90;background:radi
  .nx-access-footer{margin-top:12px;padding-top:6px;}
 }
 @media(prefers-reduced-motion:reduce){.nx-public-nav a,.nx-public-modules article,.nx-access-close{transition:none;}}
+
+/* NEXORA mobile access: floating sheet from the approved preview.
+   The existing desktop layout and public landing remain unchanged. */
+@media(max-width:640px){
+ .nx-access-overlay{
+  background:rgb(6 30 22 / .49);
+  -webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);
+ }
+ .nx-access-modal{
+  --access-field:#f4faf7;--access-field-edge:#b6d5c7;
+  --access-sheet-wave:#ade9ce66;--access-sheet-wave-edge:#bcebd57a;
+  inset:auto max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  width:auto;margin:0;max-height:calc(100dvh - max(12px,env(safe-area-inset-bottom)) - max(12px,env(safe-area-inset-top)));
+  padding:10px clamp(18px,6.5vw,33px) 18px;border-radius:30px;
+  border:1px solid transparent;
+  background:
+   radial-gradient(ellipse 185px 110px at -18px -13px,var(--access-sheet-wave) 97%,transparent 100%) padding-box,
+   radial-gradient(ellipse 225px 140px at -30px -23px,var(--access-sheet-wave-edge) 97%,transparent 100%) padding-box,
+   radial-gradient(ellipse 165px 98px at 109% 104%,var(--access-sheet-wave) 97%,transparent 100%) padding-box,
+   radial-gradient(ellipse 200px 125px at 109% 104%,var(--access-sheet-wave-edge) 97%,transparent 100%) padding-box,
+   linear-gradient(145deg,#fff 16%,#f2faf7 76%,#eaf7f1) padding-box,
+   linear-gradient(145deg,#fff,#c3e4d4 55%,#f8fffc 84%,#9acdb4) border-box;
+  box-shadow:0 22px 52px -17px #042f2480,inset 0 1px 1px #fff;
+  animation:nx-access-mobile-enter .32s cubic-bezier(.18,.78,.25,1) both;
+  overscroll-behavior:contain;scroll-padding-block:12px;
+ }
+ html.dark .nx-access-modal{
+  --access-field:#0a2c22;--access-field-edge:#34775a;
+  --access-sheet-wave:#147f5145;--access-sheet-wave-edge:#19936324;
+  background:
+   radial-gradient(ellipse 185px 110px at -18px -13px,var(--access-sheet-wave) 97%,transparent 100%) padding-box,
+   radial-gradient(ellipse 225px 140px at -30px -23px,var(--access-sheet-wave-edge) 97%,transparent 100%) padding-box,
+   radial-gradient(ellipse 165px 98px at 109% 104%,var(--access-sheet-wave) 97%,transparent 100%) padding-box,
+   radial-gradient(ellipse 200px 125px at 109% 104%,var(--access-sheet-wave-edge) 97%,transparent 100%) padding-box,
+   linear-gradient(145deg,#10352a,#08241c 65%,#0a3023) padding-box,
+   linear-gradient(145deg,#5cbb8c,#246344 55%,#419e70 84%,#245e43) border-box;
+  box-shadow:0 24px 55px -17px #000b,inset 0 1px 1px #80dfb32b;
+ }
+ .nx-access-modal::before{
+  content:"";display:block;width:40px;height:4px;border-radius:999px;
+  background:color-mix(in srgb,var(--popup-muted) 38%,transparent);
+  margin:0 auto 15px;pointer-events:none;
+ }
+ .nx-access-close{
+  top:17px;right:15px;width:38px;height:38px;border-radius:50%;
+  background:color-mix(in srgb,var(--access-field) 90%,transparent);
+  border-color:color-mix(in srgb,var(--access-field-edge) 50%,transparent);
+  box-shadow:0 5px 13px -8px var(--access-glow);
+ }
+ .nx-access-close svg{width:20px;height:20px;stroke-width:1.9;}
+ .nx-access-brand{margin:0 auto 13px;}
+ .nx-access-logo{width:clamp(132px,36vw,176px);aspect-ratio:306/184;}
+ .nx-access-title{font-size:clamp(1.65rem,6.9vw,2.1rem);font-weight:780;letter-spacing:-.04em;line-height:1.14;}
+ .nx-access-description{font-size:clamp(.89rem,3.75vw,1rem);margin:8px 0 21px;}
+ .nx-access-form,.nx-access-fields{gap:11px;}
+ .nx-access-field-group>.relative::after{
+  content:"";position:absolute;left:40px;top:50%;height:21px;width:1px;
+  transform:translateY(-50%);background:var(--access-field-edge);pointer-events:none;
+ }
+ .nx-access-form .nx-access-field{
+  height:49px;padding-left:51px;border-radius:12px;font-size:16px;
+  background:var(--access-field);border-color:var(--access-field-edge);
+  box-shadow:inset 0 1px 2px #154f3010;
+  transition:border-color .18s,box-shadow .18s;
+ }
+ .nx-access-input-icon{left:13px;width:19px;height:19px;stroke-width:1.8;}
+ .nx-access-form .nx-access-field:focus{
+  border-color:var(--popup-green);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--popup-green) 14%,transparent);
+ }
+ .nx-access-form .nx-access-field:focus-visible{outline:none;}
+ .nx-access-form .nx-access-field.border-destructive{border-color:hsl(var(--destructive));}
+ .nx-access-form .nx-access-field.border-destructive:focus{box-shadow:0 0 0 2px hsl(var(--destructive)/.18);}
+ .nx-access-form .nx-access-password{padding-right:45px;}
+ .nx-access-password-toggle{right:4px;top:0;width:44px;height:49px;border-radius:10px;}
+ .nx-access-password-toggle svg{width:20px;height:20px;}
+ .nx-access-help-password{font-size:.82rem;}
+ .nx-access-help-password summary{padding-block:4px;text-decoration-thickness:1px;}
+ .nx-access-form .nx-access-submit{
+  min-height:51px;height:auto;border-radius:999px;
+  border-color:#22a967;background:radial-gradient(ellipse at 0 0,#40dc8c77,transparent 60%),linear-gradient(135deg,#079e52,#075837 78%,#044c30);
+  box-shadow:inset 0 1px 1px #c6ffe5aa,0 9px 22px -12px #07964d;
+  font-size:1.08rem;transition:transform .18s,box-shadow .18s;
+ }
+ html.dark .nx-access-form .nx-access-submit{
+  border-color:#39db90;background:radial-gradient(ellipse at 0 0,#40dc8c77,transparent 60%),linear-gradient(135deg,#138e57,#07623c 78%,#054b31);
+  box-shadow:inset 0 1px 1px #c6ffe577,0 8px 24px -11px #0ad88188;
+ }
+ .nx-access-form .nx-access-submit:active:not(:disabled){transform:scale(.98);}
+ .nx-access-footer{margin-top:17px;padding-top:9px;gap:0;border-color:var(--access-field-edge);}
+ .nx-access-home{min-height:42px;font-size:.91rem;}
+ .nx-access-tools{gap:4px;}
+ .nx-access-tools>button{min-height:40px;font-size:.8rem;}
+ .nx-access-modal[data-closing="true"]{animation:nx-access-mobile-exit .2s ease-in both;pointer-events:none;}
+ .nx-access-overlay[data-closing="true"]{animation:nx-access-mobile-overlay-exit .2s ease-in both;}
+ @keyframes nx-access-mobile-enter{from{opacity:0;transform:translateY(26px);}to{opacity:1;transform:translateY(0);}}
+ @keyframes nx-access-mobile-exit{from{opacity:1;transform:translateY(0);}to{opacity:0;transform:translateY(22px);}}
+ @keyframes nx-access-mobile-overlay-exit{from{opacity:1;}to{opacity:0;}}
+ @media(max-height:620px){
+  .nx-access-modal{padding-top:8px;padding-bottom:12px;}
+  .nx-access-modal::before{margin-bottom:9px;}
+  .nx-access-brand{margin-bottom:7px;}
+  .nx-access-logo{width:115px;}
+  .nx-access-title{font-size:1.5rem;}
+  .nx-access-description{margin:5px 0 12px;}
+  .nx-access-fields,.nx-access-form{gap:8px;}
+  .nx-access-form .nx-access-field,.nx-access-password-toggle{height:44px;}
+  .nx-access-form .nx-access-submit{min-height:44px;}
+  .nx-access-footer{margin-top:11px;padding-top:6px;}
+  .nx-access-home,.nx-access-tools>button{min-height:36px;}
+ }
+ @media(prefers-reduced-motion:reduce){
+  .nx-access-modal,.nx-access-overlay,.nx-access-modal[data-closing="true"],.nx-access-overlay[data-closing="true"]{animation:none;}
+  .nx-access-form .nx-access-field,.nx-access-form .nx-access-submit{transition:none;}
+  .nx-access-form .nx-access-submit:active:not(:disabled){transform:none;}
+ }
+}
