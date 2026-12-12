@@ -119,10 +119,11 @@ export default function DesktopLanding() {
           </defs>
           <path d="M0 0H510C292 24 142 53 0 215Z" fill={`url(#${waveId}-soft)`}/>
           <path d="M0 0H350C169 29 80 63 0 145Z" fill={`url(#${waveId}-strong)`}/>
-          <path d="M1440 130C1300 400 1010 435 695 550C990 570 1270 540 1440 355Z" fill={`url(#${waveId}-soft)`}/>
-          <path className="nx-desk-wave-right" d="M1440 350C1290 560 1090 575 865 586C1130 620 1340 575 1440 470Z" fill={`url(#${waveId}-strong)`}/>
+          <path d="M1440 130C1330 354 1160 471 875 530C792 547 730 550 695 550C905 578 1260 550 1440 355Z" fill={`url(#${waveId}-soft)`}/>
+          <path className="nx-desk-wave-right" d="M1440 350C1300 536 1140 568 1010 578C956 582 907 585 865 586C1120 616 1340 575 1440 470Z" fill={`url(#${waveId}-strong)`}/>
           <path d="M0 827C350 937 1010 902 1440 704V900H0Z" fill={`url(#${waveId}-soft)`}/>
           <path d="M795 900C1110 872 1345 815 1440 745V900Z" fill={`url(#${waveId}-strong)`}/>
+          <path className="nx-desk-wave-right-rim" d="M1440 350C1300 536 1140 568 1010 578C956 582 907 585 865 586" vectorEffect="non-scaling-stroke"/>
           <path className="nx-desk-wave-rim" d="M0 145C80 63 169 29 350 0 M795 900C1110 872 1345 815 1440 745" fill="none" vectorEffect="non-scaling-stroke"/>
         </svg>
       </div>
