@@ -63,6 +63,11 @@ export const LoadingScreen = ({ message, phase = "connection", inventoryProgress
             <defs><linearGradient id={id + "-arc"} x1="0%" y1="100%" x2="100%" y2="0%"><stop stopColor="var(--load-lime)" /><stop offset=".49" stopColor="var(--load-mid)" /><stop offset="1" stopColor="var(--load-highlight)" /></linearGradient></defs>
             <circle className="nx-loading-motion__track" cx="80" cy="80" r="73" strokeWidth="6.5" />
             <circle className="nx-loading-motion__arc" cx="80" cy="80" r="73" pathLength="100" stroke={"url(#" + id + "-arc)"} strokeWidth="6.5" strokeLinecap="round" style={arc === undefined ? undefined : { strokeDasharray: `${arc} ${100 - arc}`, strokeDashoffset: 0, opacity: arc === 0 ? 0 : 1 }} />
+            {arc !== undefined && arc > 0 && arc < 100 && (
+              <g className="nx-load-mobile-tip" style={{ transform: `rotate(${arc * 3.6}deg)` }}>
+                <circle cx="153" cy="80" r="2.1" />
+              </g>
+            )}
           </svg>
           <div className="nx-loading-premium__loader-core">
             <StageIcon key={phase} aria-hidden="true" strokeWidth={1.55} />
