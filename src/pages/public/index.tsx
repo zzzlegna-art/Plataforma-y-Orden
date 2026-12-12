@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ArrowRight, Boxes, ClipboardList, Download, History, House, Layers, LayoutGrid, Package, ScanBarcode, ShieldCheck, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AccessBrand } from "@/components/shared/access-brand";
@@ -13,9 +14,103 @@ const MODULES = [
   { icon: ShieldCheck, title: "Garantías" },
 ];
 
+type HomeSection = "inicio" | "modulos" | "caracteristicas";
+
+/** Targets remain distinct even when the mobile landing is shorter than a full scroll per section. */
+const mobileSectionTargets = (root: HTMLDivElement) => {
+  const max = Math.max(0, root.scrollHeight - root.clientHeight);
+  const top = root.getBoundingClientRect().top;
+  const nav = root.querySelector<HTMLElement>(".nx-public-nav");
+  const modules = root.querySelector<HTMLElement>("#modulos");
+  const details = root.querySelector<HTMLElement>("#caracteristicas");
+  const offset = (element: HTMLElement | null) =>
+    element ? element.getBoundingClientRect().top - top + root.scrollTop : 0;
+  const navOffset = (nav?.offsetHeight ?? 54) + 20;
+  const features = Math.min(max, Math.max(0, offset(details) - navOffset));
+  const middle = Math.min(features * .55, Math.max(features * .22, offset(modules) - root.clientHeight * .42));
+  return { max, middle, features };
+};
+
 /** Portada pública sin consultas ni registros operativos. */
-const PublicLanding = () => (
-  <div className="nx-public-emerald" id="inicio">
+const PublicLanding = () => {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState<HomeSection>("inicio");
+  const [mobile, setMobile] = useState(false);
+  const clickedWithoutScroll = useRef<HomeSection | null>(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const media = window.matchMedia("(max-width: 760px)");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let observer: IntersectionObserver | undefined;
+    const update = () => {
+      if (!media.matches) { setActive("inicio"); return; }
+      const { max, middle, features } = mobileSectionTargets(root);
+      if (max < 4) { setActive(clickedWithoutScroll.current ?? "inicio"); return; }
+      const y = Math.max(0, root.scrollTop);
+      setActive(y <= 3 ? "inicio" : y >= max - 3 || y >= (middle + features) / 2 ? "caracteristicas" : y >= middle / 2 ? "modulos" : "inicio");
+    };
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => { frame = 0; update(); });
+    };
+    const setup = () => {
+      setMobile(media.matches);
+      clickedWithoutScroll.current = null;
+      observer?.disconnect();
+      observer = undefined;
+      const rows = root.querySelectorAll<HTMLElement>(".nx-public-details h2, .nx-public-details p");
+      if (media.matches && !reduced.matches && "IntersectionObserver" in window) {
+        observer = new IntersectionObserver((entries, instance) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            (entry.target as HTMLElement).dataset.homeRevealed = "true";
+            instance.unobserve(entry.target);
+          });
+        }, { root, rootMargin: "-72px 0px 0px 0px", threshold: .14 });
+        rows.forEach((row) => { if (!row.dataset.homeRevealed) observer?.observe(row); });
+      } else {
+        rows.forEach((row) => { delete row.dataset.homeRevealed; });
+      }
+      schedule();
+    };
+    setup();
+    root.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    media.addEventListener("change", setup);
+    reduced.addEventListener("change", setup);
+    const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : undefined;
+    const main = root.querySelector(".nx-public-main");
+    resize?.observe(root);
+    if (main) resize?.observe(main);
+    return () => {
+      root.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      media.removeEventListener("change", setup);
+      reduced.removeEventListener("change", setup);
+      observer?.disconnect();
+      resize?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  const goTo = (event: MouseEvent<HTMLAnchorElement>, section: HomeSection) => {
+    const root = rootRef.current;
+    if (!root || !window.matchMedia("(max-width: 760px)").matches || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    const { max, middle, features } = mobileSectionTargets(root);
+    if (max < 4) { clickedWithoutScroll.current = section; setActive(section); return; }
+    clickedWithoutScroll.current = null;
+    const target = section === "inicio" ? 0 : section === "modulos" ? middle : features;
+    root.scrollTo({ top: target, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  };
+  const navClass = (section: HomeSection) => (mobile ? active : "inicio") === section ? "nx-public-nav-active" : undefined;
+  const current = (section: HomeSection) => mobile && active === section ? "location" as const : undefined;
+
+  return (
+  <div ref={rootRef} className="nx-public-emerald" id="inicio">
     <svg className="nx-public-waves" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id="nx-home-wave" x1="0" y1="0" x2=".8" y2="1">
@@ -43,9 +138,9 @@ const PublicLanding = () => (
     </svg>
     <header className="nx-public-nav">
       <nav aria-label="Navegación de Inicio">
-        <a href="#inicio" className="nx-public-nav-active"><House aria-hidden="true"/>Inicio</a>
-        <a href="#caracteristicas"><Layers aria-hidden="true"/>Características</a>
-        <a href="#modulos"><LayoutGrid aria-hidden="true"/>Módulos</a>
+        <a href="#inicio" className={navClass("inicio")} aria-current={current("inicio")} onClick={(event) => goTo(event, "inicio")}><House aria-hidden="true"/>Inicio</a>
+        <a href="#caracteristicas" className={navClass("caracteristicas")} aria-current={current("caracteristicas")} onClick={(event) => goTo(event, "caracteristicas")}><Layers aria-hidden="true"/>Características</a>
+        <a href="#modulos" className={navClass("modulos")} aria-current={current("modulos")} onClick={(event) => goTo(event, "modulos")}><LayoutGrid aria-hidden="true"/>Módulos</a>
       </nav>
       <ThemeToggle/>
     </header>
@@ -76,6 +171,7 @@ const PublicLanding = () => (
       </section>
     </main>
   </div>
-);
+  );
+};
 
 export default PublicLanding;
