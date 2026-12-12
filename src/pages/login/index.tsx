@@ -30,7 +30,20 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const close = () => { if (!loading) navigate("/", { replace: true }); };
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+  }, []);
+  const close = () => {
+    if (loading || closeTimer.current !== null) return;
+    if (!window.matchMedia("(max-width: 640px) and (prefers-reduced-motion: no-preference)").matches) {
+      navigate("/", { replace: true });
+      return;
+    }
+    setClosing(true);
+    closeTimer.current = setTimeout(() => navigate("/", { replace: true }), 200);
+  };
   const closeRef = useRef<HTMLButtonElement>(null);
   // Se incrementa en cada intento fallido: al usarlo como key, React vuelve a montar el
   // bloque de campos y reinicia la animación de "sacudida", incluso si el error es el mismo
@@ -50,6 +63,7 @@ const Login = () => {
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (closing || closeTimer.current !== null) return;
     setLoading(true);
     setShowPassword(false);
     setErrorKey(null);
@@ -76,8 +90,8 @@ const Login = () => {
       <PublicLanding />
       <Dialog.Root open onOpenChange={(open) => { if (!open) close(); }}>
         <Dialog.Portal>
-          <Dialog.Overlay className="nx-access-overlay"/>
-          <Dialog.Content className="nx-popup-theme nx-access-modal" onOpenAutoFocus={(event) => { event.preventDefault(); closeRef.current?.focus(); }}
+          <Dialog.Overlay className="nx-access-overlay" data-closing={closing ? "true" : undefined}/>
+          <Dialog.Content className="nx-popup-theme nx-access-modal" data-closing={closing ? "true" : undefined} onOpenAutoFocus={(event) => { event.preventDefault(); closeRef.current?.focus(); }}
             onEscapeKeyDown={(event) => { if (loading) event.preventDefault(); }}
             onPointerDownOutside={(event) => event.preventDefault()}
             onCloseAutoFocus={(event) => event.preventDefault()}>
