@@ -26,7 +26,7 @@ const mobileSectionTargets = (root: HTMLDivElement) => {
   const offset = (element: HTMLElement | null) =>
     element ? element.getBoundingClientRect().top - top + root.scrollTop : 0;
   const navOffset = (nav?.offsetHeight ?? 54) + 20;
-  const features = Math.min(max, Math.max(0, offset(details) - navOffset));
+  const features = Math.min(max, Math.max(max * .65, offset(details) - navOffset));
   const middle = Math.min(features * .55, Math.max(features * .22, offset(modules) - root.clientHeight * .42));
   return { max, middle, features };
 };
@@ -104,7 +104,7 @@ const PublicLanding = () => {
     if (max < 4) { clickedWithoutScroll.current = section; setActive(section); return; }
     clickedWithoutScroll.current = null;
     const target = section === "inicio" ? 0 : section === "modulos" ? middle : features;
-    root.scrollTo({ top: target, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    root.scrollTo({ top: target, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   const navClass = (section: HomeSection) => (mobile ? active : "inicio") === section ? "nx-public-nav-active" : undefined;
   const current = (section: HomeSection) => mobile && active === section ? "location" as const : undefined;
