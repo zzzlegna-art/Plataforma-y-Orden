@@ -16,7 +16,7 @@ const nodes = [
 
 const features = [
   { icon: Zap, title: "Eficiencia", description: "Operaciones más ágiles." },
-  { icon: ChartNoAxesColumnIncreasing, title: "Control", description: "Inventario y pedidos centralizados." },
+  { icon: ChartNoAxesColumnIncreasing, title: "Control", description: "Información centralizada." },
   { icon: ShieldCheck, title: "Seguridad", description: "Acceso por roles." },
   { icon: Layers, title: "Trazabilidad", description: "Historial de cada equipo." },
 ] as const;
