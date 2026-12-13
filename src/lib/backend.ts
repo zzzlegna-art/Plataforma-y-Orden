@@ -611,12 +611,14 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   }),
 ];
 
-const leerColeccion = async (s: Spec<unknown>, onPage?: (count: number) => void): Promise<unknown[]> => {
+const leerColeccion = async (s: Spec<unknown>, onPage?: (count: number) => void, vigente: () => boolean = () => true): Promise<unknown[]> => {
   const tamano = 1000;
   const tope = s.tope ?? Number.MAX_SAFE_INTEGER;
   const filas: Fila[] = [];
 
   for (let desde = 0; desde < tope; desde += tamano) {
+    // No seguir solicitando páginas de una descarga que ya falló en otra tabla.
+    if (!vigente()) throw new Error("Descarga de inventario cancelada");
     const hasta = Math.min(desde + tamano, tope) - 1;
     // Orden total y estable: sin él, las filas que cambian entre una página y la
     // siguiente pueden repetirse o saltarse.
@@ -711,7 +713,7 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
   try {
     await Promise.all(
       ESPECIFICACIONES.map(async (s) => {
-        const filas = await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined);
+        const filas = await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined, () => active);
         destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
         completed += 1;
         report();
