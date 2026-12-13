@@ -29,7 +29,8 @@ import {
   consultarPerfilSesion,
   leerPerfil,
   pullDb,
-  pullSerialSnapshot,
+  pullSerialSnapshots,
+  SERIAL_SNAPSHOT_BATCH_LIMIT,
   pushDb,
   suscribirCambios,
   type CambioRemoto,
@@ -469,10 +470,10 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
   /** Consulta de emergencia para un IMEI que la copia local aún considera
    * ocupado o inexistente. La lectura es puntual y nunca escribe en Supabase. */
-  const refrescarSerial = useCallback(async (serial: string): Promise<Db | null> => {
+  const refrescarSeriales = useCallback(async (seriales: string[]): Promise<Db | null> => {
     const actor = userRef.current;
     const sesion = intentoSesionRef.current;
-    if (!actor || !serial.trim()) return null;
+    if (!actor || !seriales.length || seriales.some(serial => !serial.trim()) || seriales.length > SERIAL_SNAPSHOT_BATCH_LIMIT) return null;
     const vigente = () => intentoSesionRef.current === sesion && userRef.current?.id === actor.id;
     for (let intento = 0; intento < 3; intento += 1) {
       await turnoAccionRef.current;
@@ -481,11 +482,12 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       if (guardadosRef.current > 0) continue;
       const version = versionRef.current;
       const base = dbRef.current;
-      const canonico = base.units.find(u => u.serial.toLowerCase() === serial.trim().toLowerCase())?.serial ?? serial.trim();
-      let foto: Awaited<ReturnType<typeof pullSerialSnapshot>>;
-      try { foto = await pullSerialSnapshot(canonico); }
+      const canonicos = [...new Set(seriales.map(serial =>
+        base.units.find(u => u.serial.toLowerCase() === serial.trim().toLowerCase())?.serial ?? serial.trim()))];
+      let fotos: Awaited<ReturnType<typeof pullSerialSnapshots>>;
+      try { fotos = await pullSerialSnapshots(canonicos); }
       catch (error) { console.warn("No se pudo verificar el IMEI en el servidor", error); return null; }
-      if (!foto || !vigente()) return null;
+      if (!fotos || !vigente()) return null;
       let soltar: () => void = () => undefined;
       const previo = turnoAccionRef.current;
       turnoAccionRef.current = new Promise<void>(resolve => { soltar = resolve; });
@@ -501,13 +503,14 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           const next = rows.map(row => { const replacement = map.get(row.id); map.delete(row.id); return replacement ?? row; });
           return [...next, ...map.values()];
         };
+        const unidades = new Set(fotos.map(foto => foto.unit.id));
         const siguiente: Db = {
           ...base,
-          units: upsert(base.units, [foto.unit]),
-          products: upsert(base.products, [foto.product]),
-          orders: upsert(base.orders, foto.orders),
-          orderItems: upsert(base.orderItems, foto.lines),
-          orderItemUnits: [...base.orderItemUnits.filter(a => a.unitId !== foto.unit.id), ...foto.assignments],
+          units: upsert(base.units, fotos.map(foto => foto.unit)),
+          products: upsert(base.products, fotos.map(foto => foto.product)),
+          orders: upsert(base.orders, fotos.flatMap(foto => foto.orders)),
+          orderItems: upsert(base.orderItems, fotos.flatMap(foto => foto.lines)),
+          orderItemUnits: upsert(base.orderItemUnits.filter(a => !unidades.has(a.unitId)), fotos.flatMap(foto => foto.assignments)),
         };
         // Invalida una descarga completa anterior a esta consulta, sin perder otras filas.
         versionRef.current += 1;
@@ -517,6 +520,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     }
     return null;
   }, [aplicarDb]);
+
+  const refrescarSerial = useCallback((serial: string): Promise<Db | null> =>
+    refrescarSeriales([serial]), [refrescarSeriales]);
 
   /** Las pestañas Next del mismo navegador se avisan apenas el servidor confirma.
    * Se consulta la base; no se confía en estados optimistas de otra pestaña. */
@@ -536,11 +542,11 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       procesando = true;
       try {
         const seriales = [...pendientes]; pendientes.clear();
-        const todo = completa || seriales.length > 12; completa = false;
+        const todo = completa || seriales.length > SERIAL_SNAPSHOT_BATCH_LIMIT; completa = false;
         if (todo) await refrescar();
-        else for (const serial of seriales) {
-          if (cancelado) break;
-          if (!await refrescarSerial(serial)) { await refrescar(); break; }
+        else if (seriales.length && !cancelado) {
+          const foto = await refrescarSeriales(seriales);
+          if (!foto && !cancelado) await refrescar();
         }
       } finally {
         procesando = false;
@@ -551,7 +557,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       if (!data || data.userId !== user.id || data.type !== "inventario-confirmado") return;
       if (data.full === true) completa = true;
       else if (Array.isArray(data.serials)) {
-        for (const serial of data.serials.slice(0, 13)) if (typeof serial === "string" && serial.length <= 128) pendientes.add(serial);
+        for (const serial of data.serials.slice(0, SERIAL_SNAPSHOT_BATCH_LIMIT + 1)) if (typeof serial === "string" && serial.length <= 128) pendientes.add(serial);
       }
       if (!procesando && !timer) timer = setTimeout(() => void procesar(), 120);
     };
@@ -561,7 +567,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       canal.close();
       if (canalLocalRef.current === canal) canalLocalRef.current = null;
     };
-  }, [user?.id, refrescar, refrescarSerial]);
+  }, [user?.id, refrescar, refrescarSeriales]);
 
   const run: AppValue["run"] = useCallback(
     async (action, options) => {
@@ -618,7 +624,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
             try {
               const serials = serialesModificados(actual, borrador);
               if (serials.length) canalLocalRef.current.postMessage({ type: "inventario-confirmado", userId: actor.id,
-                ...(serials.length > 12 ? { full: true } : { serials }) });
+                ...(serials.length > SERIAL_SNAPSHOT_BATCH_LIMIT ? { full: true } : { serials }) });
             } catch { /* Realtime y la consulta puntual siguen disponibles. */ }
           }
         } catch (error) {
