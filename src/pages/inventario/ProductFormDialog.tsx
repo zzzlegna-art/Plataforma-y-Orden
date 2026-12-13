@@ -33,7 +33,7 @@ import {
   writeProductFormDraft,
   type ProductFormDraft,
 } from "@/lib/product-form-draft";
-import { getProductImageExtension, validateProductImageFile } from "@/lib/product-image";
+import { getProductImageExtension, validateProductImageFile, PRODUCT_IMAGE_CACHE_CONTROL } from "@/lib/product-image";
 import { coverPhotoVariant, moveCoverToFront, swatchForVariant, verifyVariantPhotoUrls } from "@/lib/product-color-photos";
 import { getProductTechnicalSpecFieldsForCategory, getProductTechnicalSpecsForCategory } from "@/lib/product-specs";
 import { etiquetaTipoProducto, tiposProductoOrdenados } from "@/lib/products";
@@ -309,7 +309,7 @@ export const ProductFormDialog = ({
         const extension = getProductImageExtension(imageFile.type);
         uploadedPath = `products/${crypto.randomUUID()}.${extension}`;
         const { error } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).upload(uploadedPath, imageFile, {
-          cacheControl: "3600",
+          cacheControl: PRODUCT_IMAGE_CACHE_CONTROL,
           contentType: imageFile.type,
           upsert: false,
         });
@@ -332,7 +332,7 @@ export const ProductFormDialog = ({
           if (!variantsWithPhotos[index]) continue;
           const path = `products/colors/${crypto.randomUUID()}.${getProductImageExtension(file.type)}`;
           const { error } = await supabase.storage.from(PRODUCT_IMAGE_BUCKET).upload(path, file, {
-            cacheControl: "3600", contentType: file.type, upsert: false,
+            cacheControl: PRODUCT_IMAGE_CACHE_CONTROL, contentType: file.type, upsert: false,
           });
           if (error) {
             toast.error(`No se pudo subir la foto del color ${variantsWithPhotos[index].color || "seleccionado"}.`);
