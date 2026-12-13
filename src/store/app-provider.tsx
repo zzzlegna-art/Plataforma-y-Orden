@@ -36,6 +36,7 @@ import {
   type InventoryLoadProgress,
 } from "@/lib/backend";
 import { cloneDb, DomainError, emptyDb } from "@/lib/db";
+import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-refresh";
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
 import { StartupContext } from "./startup-context";
@@ -213,6 +214,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   // Cambia con cada acción local y cada guardado terminado: detecta fotos viejas del servidor.
   const versionRef = useRef(0);
   const refrescandoRef = useRef(false);
+  const ultimoIntentoCompletoRef = useRef<number | null>(null);
+  const fallosDescargaRef = useRef(0);
   const refrescoPendienteRef = useRef(false);
   // Turno para "leer inventario → ejecutar acción → aplicar en pantalla" y cola de guardados.
   const turnoAccionRef = useRef<Promise<void>>(Promise.resolve());
@@ -283,6 +286,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       if (sesionRef.current === id) return;
       sesionRef.current = id;
       const intento = ++intentoSesionRef.current;
+      ultimoIntentoCompletoRef.current = null;
+      fallosDescargaRef.current = 0;
 
       if (!id) {
         startupAttemptRef.current = null;
@@ -320,6 +325,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
         try {
           setLoadingPhase("inventory");
+          ultimoIntentoCompletoRef.current = Date.now();
           const cargada = await pullDb(progress => {
             if (intentoSesionRef.current === intento) setInventoryProgress(progress);
           });
@@ -421,17 +427,21 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         bloqueosRef.current += 1;
         let aplicada = false;
         try {
+          ultimoIntentoCompletoRef.current = Date.now();
           const servidor = await pullDb();
           if (intentoSesionRef.current !== sesionInicial || !userRef.current) return;
           if (versionRef.current === versionInicial && guardadosRef.current === 0) {
             aplicarDb(servidor);
+            fallosDescargaRef.current = 0;
             aplicada = true;
           }
         } catch (error) {
           // La copia local puede estar adelantada si el guardado anterior falló.
           // Conserva la necesidad de resincronizar para reintentar al volver la conexión
           // o cuando el usuario regrese a la pestaña; no dejes el estado como "al día".
+          if (intentoSesionRef.current !== sesionInicial || !userRef.current) return;
           refrescoPendienteRef.current = true;
+          fallosDescargaRef.current = Math.min(5, fallosDescargaRef.current + 1);
           console.error("No se pudo resincronizar el inventario", error);
           return;
         } finally {
@@ -443,6 +453,12 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       refrescandoRef.current = false;
     }
   }, [aplicarDb, liberarBloqueo]);
+
+  const refrescarAutomaticamente = useCallback(async (motivo: AutomaticRefreshReason) => {
+    if (!userRef.current || refrescandoRef.current || !navigator.onLine) return;
+    if (!shouldAutoRefresh(motivo, Date.now(), ultimoIntentoCompletoRef.current, fallosDescargaRef.current)) return;
+    await refrescar();
+  }, [refrescar]);
 
   /** Consulta de emergencia para un IMEI que la copia local aún considera
    * ocupado o inexistente. La lectura es puntual y nunca escribe en Supabase. */
@@ -640,9 +656,10 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     [aplicarDb, liberarBloqueo, refrescar],
   );
 
-  const reintentarSesionOInventario = useCallback(async () => {
+  const reintentarSesionOInventario = useCallback(async (recuperoConexion = false) => {
     if (userRef.current) {
-      await refrescar();
+      if (recuperoConexion) await refrescar();
+      else await refrescarAutomaticamente("foreground");
       return;
     }
     try {
@@ -652,13 +669,13 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     } catch (error) {
       console.warn("No se pudo reintentar la sesión tras recuperar la conexión.", error);
     }
-  }, [abrirSesion, refrescar]);
+  }, [abrirSesion, refrescar, refrescarAutomaticamente]);
 
   useEffect(() => {
     const alVolver = () => {
       if (document.visibilityState === "visible") void reintentarSesionOInventario();
     };
-    const alRecuperarConexion = () => void reintentarSesionOInventario();
+    const alRecuperarConexion = () => void reintentarSesionOInventario(true);
     document.addEventListener("visibilitychange", alVolver);
     window.addEventListener("online", alRecuperarConexion);
     window.addEventListener("focus", alVolver);
@@ -760,7 +777,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     let desuscribir: (() => void) | undefined;
     let conectado = false;
     const respaldo = window.setInterval(() => {
-      if (!cancelado && !conectado && document.visibilityState === "visible") void refrescar();
+      if (!cancelado && !conectado && document.visibilityState === "visible") void refrescarAutomaticamente("fallback");
     }, 30_000);
 
     // La sesión puede haberse aplicado a React antes de que Realtime termine
@@ -786,9 +803,10 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         alCambiarPerfil: () => void validarPerfilSesion(),
         alEstado: (estado) => {
           if (cancelado) return;
+          const estabaConectado = conectado;
           conectado = estado === "SUBSCRIBED";
           // Realtime no reproduce eventos perdidos antes de reconectar.
-          if (conectado) void refrescar();
+          if (conectado && !estabaConectado) void refrescar();
         },
       });
     })().catch((error: unknown) => {
@@ -800,7 +818,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       window.clearInterval(respaldo);
       desuscribir?.();
     };
-  }, [user, recibirCambio, validarPerfilSesion, refrescar]);
+  }, [user, recibirCambio, validarPerfilSesion, refrescar, refrescarAutomaticamente]);
 
   /** Respaldo si el evento de perfil no llega: revalida cada minuto y al volver al frente. */
   useEffect(() => {
