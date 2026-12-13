@@ -777,6 +777,7 @@ describe("orderDate / deliveryDate · fecha del pedido no se corre un día por l
       const encadenable = {
         order: () => encadenable,
         eq: () => encadenable,
+        abortSignal: () => encadenable,
         range: async () => ({ data: tabla === "bodega_orders" ? filasOrders : [], error: null }),
         maybeSingle: async () => ({ data: null, error: null }),
       };
@@ -868,6 +869,7 @@ describe("orden de seriales al recibir o serializar (no por un id interno al aza
           return encadenable;
         },
         eq: () => encadenable,
+        abortSignal: () => encadenable,
         range: async () => ({ data: [], error: null }),
         maybeSingle: async () => ({ data: null, error: null }),
       };
@@ -926,6 +928,7 @@ describe("pullDb · progreso real de descarga", () => {
         select: () => query,
         order: () => query,
         eq: () => query,
+        abortSignal: () => query,
         range: () => tabla === "bodega_units" ? delayed : Promise.resolve({ data: [], error: null }),
         maybeSingle: async () => ({ data: null, error: null }),
       };
@@ -943,5 +946,64 @@ describe("pullDb · progreso real de descarga", () => {
     expect(final.completed).toBe(final.total);
     expect(final.readingSettings).toBe(true);
     expect(final.receivedRows).toBe(0);
+  });
+});
+
+describe("pullDb · cancelación de descargas", () => {
+  it("no inicia consultas si la sesión ya terminó", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    mocks.from.mockClear();
+    await expect(pullDb(undefined, controller.signal)).rejects.toThrow("Descarga de inventario cancelada");
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it("cancela las otras peticiones si una tabla falla", async () => {
+    const signals: AbortSignal[] = [];
+    const canceladas = vi.fn();
+    mocks.from.mockImplementation((tabla: string) => {
+      let signal: AbortSignal;
+      const query = {
+        select: () => query,
+        order: () => query,
+        abortSignal: (value: AbortSignal) => { signal = value; signals.push(value); return query; },
+        range: () => tabla === "bodega_units"
+          ? Promise.resolve({ data: null, error: { message: "fallo de prueba" } })
+          : new Promise(resolve => signal.addEventListener("abort", () => {
+              canceladas();
+              resolve({ data: null, error: { message: "cancelada" } });
+            }, { once: true })),
+      };
+      return query;
+    });
+    await expect(pullDb()).rejects.toThrow("No se pudo leer bodega_units: fallo de prueba");
+    expect(signals.length).toBeGreaterThan(1);
+    expect(signals.every(signal => signal.aborted)).toBe(true);
+    expect(canceladas).toHaveBeenCalledTimes(signals.length - 1);
+  });
+
+  it("propaga el cierre de sesión a las solicitudes y no carga ajustes", async () => {
+    const controller = new AbortController();
+    const progress = vi.fn();
+    const signals: AbortSignal[] = [];
+    mocks.from.mockImplementation(() => {
+      let signal: AbortSignal;
+      const query = {
+        select: () => query,
+        order: () => query,
+        abortSignal: (value: AbortSignal) => { signal = value; signals.push(value); return query; },
+        range: () => new Promise(resolve => signal.addEventListener("abort", () =>
+          resolve({ data: null, error: { message: "cancelada" } }), { once: true })),
+      };
+      return query;
+    });
+    mocks.from.mockClear();
+    const loading = pullDb(progress, controller.signal);
+    controller.abort();
+    await expect(loading).rejects.toThrow("Descarga de inventario cancelada");
+    expect(signals.length).toBeGreaterThan(1);
+    expect(signals.every(signal => signal.aborted)).toBe(true);
+    expect(mocks.from).not.toHaveBeenCalledWith("bodega_settings");
+    expect(progress).toHaveBeenCalledTimes(1);
   });
 });
