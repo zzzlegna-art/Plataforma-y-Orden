@@ -217,6 +217,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const ultimoIntentoCompletoRef = useRef<number | null>(null);
   const fallosDescargaRef = useRef(0);
   const refrescoPendienteRef = useRef(false);
+  const realtimeConectadoRef = useRef(false);
   // Turno para "leer inventario → ejecutar acción → aplicar en pantalla" y cola de guardados.
   const turnoAccionRef = useRef<Promise<void>>(Promise.resolve());
   const colaGuardadoRef = useRef<Promise<void>>(Promise.resolve());
@@ -288,6 +289,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       const intento = ++intentoSesionRef.current;
       ultimoIntentoCompletoRef.current = null;
       fallosDescargaRef.current = 0;
+      realtimeConectadoRef.current = false;
 
       if (!id) {
         startupAttemptRef.current = null;
@@ -456,7 +458,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
   const refrescarAutomaticamente = useCallback(async (motivo: AutomaticRefreshReason) => {
     if (!userRef.current || refrescandoRef.current || !navigator.onLine) return;
-    if (!shouldAutoRefresh(motivo, Date.now(), ultimoIntentoCompletoRef.current, fallosDescargaRef.current)) return;
+    const realtimeSano = realtimeConectadoRef.current && !refrescoPendienteRef.current;
+    if (!shouldAutoRefresh(motivo, Date.now(), ultimoIntentoCompletoRef.current, fallosDescargaRef.current, realtimeSano)) return;
     await refrescar();
   }, [refrescar]);
 
@@ -656,10 +659,10 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     [aplicarDb, liberarBloqueo, refrescar],
   );
 
-  const reintentarSesionOInventario = useCallback(async (recuperoConexion = false) => {
+  const reintentarSesionOInventario = useCallback(async (motivo: "online" | "foreground" | "focus") => {
     if (userRef.current) {
-      if (recuperoConexion) await refrescar();
-      else await refrescarAutomaticamente("foreground");
+      if (motivo === "online") await refrescar();
+      else await refrescarAutomaticamente(motivo);
       return;
     }
     try {
@@ -673,16 +676,19 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
   useEffect(() => {
     const alVolver = () => {
-      if (document.visibilityState === "visible") void reintentarSesionOInventario();
+      if (document.visibilityState === "visible") void reintentarSesionOInventario("foreground");
     };
-    const alRecuperarConexion = () => void reintentarSesionOInventario(true);
+    const alEnfocar = () => {
+      if (document.visibilityState === "visible") void reintentarSesionOInventario("focus");
+    };
+    const alRecuperarConexion = () => void reintentarSesionOInventario("online");
     document.addEventListener("visibilitychange", alVolver);
     window.addEventListener("online", alRecuperarConexion);
-    window.addEventListener("focus", alVolver);
+    window.addEventListener("focus", alEnfocar);
     return () => {
       document.removeEventListener("visibilitychange", alVolver);
       window.removeEventListener("online", alRecuperarConexion);
-      window.removeEventListener("focus", alVolver);
+      window.removeEventListener("focus", alEnfocar);
     };
   }, [reintentarSesionOInventario]);
 
@@ -707,6 +713,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     startupAttemptRef.current = null;
     setStartupPending(false);
     sesionRef.current = null;
+    realtimeConectadoRef.current = false;
     pendientesRef.current = [];
     setAbriendo(false);
     try {
@@ -776,6 +783,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     let cancelado = false;
     let desuscribir: (() => void) | undefined;
     let conectado = false;
+    realtimeConectadoRef.current = false;
     const respaldo = window.setInterval(() => {
       if (!cancelado && !conectado && document.visibilityState === "visible") void refrescarAutomaticamente("fallback");
     }, 30_000);
@@ -805,6 +813,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           if (cancelado) return;
           const estabaConectado = conectado;
           conectado = estado === "SUBSCRIBED";
+          realtimeConectadoRef.current = conectado;
           // Realtime no reproduce eventos perdidos antes de reconectar.
           if (conectado && !estabaConectado) void refrescar();
         },
@@ -815,6 +824,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
     return () => {
       cancelado = true;
+      realtimeConectadoRef.current = false;
       window.clearInterval(respaldo);
       desuscribir?.();
     };
