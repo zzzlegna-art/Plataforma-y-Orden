@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   pullDb: vi.fn(),
-  pullSerialSnapshot: vi.fn(),
+  pullSerialSnapshots: vi.fn(),
   pushDb: vi.fn(),
   leerPerfil: vi.fn(),
   consultarPerfilSesion: vi.fn(),
@@ -28,7 +28,8 @@ vi.mock("@/lib/backend", () => ({
   consultarPerfilSesion: mocks.consultarPerfilSesion,
   leerPerfil: mocks.leerPerfil,
   pullDb: mocks.pullDb,
-  pullSerialSnapshot: mocks.pullSerialSnapshot,
+  SERIAL_SNAPSHOT_BATCH_LIMIT: 12,
+  pullSerialSnapshots: mocks.pullSerialSnapshots,
   pushDb: mocks.pushDb,
   suscribirCambios: mocks.suscribirCambios,
 }));
@@ -275,10 +276,10 @@ describe("AppProvider · disponibilidad de IMEI tras una devolución o recepció
     mocks.setAuth.mockResolvedValue(undefined);
     mocks.suscribirCambios.mockReturnValue(vi.fn());
     mocks.pullDb.mockResolvedValue(db);
-    mocks.pullSerialSnapshot.mockImplementation(async (serial: string) => ({
+    mocks.pullSerialSnapshots.mockImplementation(async (serials: string[]) => serials.map(serial => ({
       unit: serial === unit.serial ? { ...unit, status: "en_bodega" } : newUnit,
       product, assignments: [], lines: [], orders: [],
-    }));
+    })));
 
     const Consulta = () => {
       const app = useContext(AppContext);
@@ -297,7 +298,9 @@ describe("AppProvider · disponibilidad de IMEI tras una devolución o recepció
     expect(screen.getByTestId("links").textContent).toBe("unrelated");
     fireEvent.click(screen.getByRole("button", { name: "Verificar recepción" }));
     await waitFor(() => expect(screen.getByTestId("stock").textContent).toContain(newUnit.serial + ":en_bodega"));
-    expect(mocks.pullSerialSnapshot).toHaveBeenCalledTimes(2);
+    expect(mocks.pullSerialSnapshots).toHaveBeenCalledTimes(2);
+    expect(mocks.pullSerialSnapshots).toHaveBeenNthCalledWith(1, [unit.serial]);
+    expect(mocks.pullSerialSnapshots).toHaveBeenNthCalledWith(2, [newUnit.serial]);
     expect(mocks.pullDb).toHaveBeenCalledTimes(1);
     expect(mocks.pushDb).not.toHaveBeenCalled();
   });
