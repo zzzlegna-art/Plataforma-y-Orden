@@ -1,3 +1,4 @@
+import { createCatalogImageLoader } from "./product-image";
 /**
  * Exportación PDF y Excel con identidad visual Nexora.
  * PDF: esmeralda sobre blanco, con separadores finos y sin cuadrículas de celdas.
@@ -1660,10 +1661,11 @@ export const exportProductCatalogPdf = async ({
   });
 
   onProgress?.({ phase: "images", completed: 0, total: products.length, percent: 8 });
+  const loadImage = createCatalogImageLoader(loadCatalogImageData);
   const imageDataUrls: (string | null)[] = [];
   for (let index = 0; index < products.length; index += 4) {
     const batch = await Promise.all(
-      products.slice(index, index + 4).map((product) => loadCatalogImageData(product.imageUrl)),
+      products.slice(index, index + 4).map((product) => loadImage(product.imageUrl)),
     );
     imageDataUrls.push(...batch);
     onProgress?.({
@@ -1848,11 +1850,12 @@ export const exportProductCatalogExcel = async ({
   onProgress,
 }: ProductCatalogExportOptions) => {
   onProgress?.({ phase: "preparing", completed: 0, total: products.length, percent: 3 });
+  const loadImage = createCatalogImageLoader(loadCatalogImageData);
   const imageDataUrls: (string | null)[] = [];
   // Limita la concurrencia para no abrir decenas de descargas de imágenes a la vez.
   for (let index = 0; index < products.length; index += 4) {
     const batch = await Promise.all(
-      products.slice(index, index + 4).map((product) => loadCatalogImageData(product.imageUrl)),
+      products.slice(index, index + 4).map((product) => loadImage(product.imageUrl)),
     );
     imageDataUrls.push(...batch);
     onProgress?.({
