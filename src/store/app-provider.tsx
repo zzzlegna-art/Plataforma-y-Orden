@@ -204,6 +204,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const sesionRef = useRef<string | null | undefined>(undefined);
   // Invalida cargas de sesión que terminen después de cerrar sesión o cambiar de usuario.
   const intentoSesionRef = useRef(0);
+  const descargaSesionRef = useRef<AbortController | null>(null);
   const comprobandoPerfilRef = useRef(false);
   const pendientesRef = useRef<CambioRemoto[]>([]);
   const temporizadorRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -287,6 +288,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       if (sesionRef.current === id) return;
       sesionRef.current = id;
       const intento = ++intentoSesionRef.current;
+      descargaSesionRef.current?.abort();
+      const controller = new AbortController();
+      descargaSesionRef.current = controller;
       ultimoIntentoCompletoRef.current = null;
       fallosDescargaRef.current = 0;
       realtimeConectadoRef.current = false;
@@ -330,7 +334,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           ultimoIntentoCompletoRef.current = Date.now();
           const cargada = await pullDb(progress => {
             if (intentoSesionRef.current === intento) setInventoryProgress(progress);
-          });
+          }, controller.signal);
           if (intentoSesionRef.current !== intento) return;
           setLoadingPhase("modules");
           aplicarDb(cargada);
@@ -430,7 +434,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         let aplicada = false;
         try {
           ultimoIntentoCompletoRef.current = Date.now();
-          const servidor = await pullDb();
+          const servidor = await pullDb(undefined, descargaSesionRef.current?.signal);
           if (intentoSesionRef.current !== sesionInicial || !userRef.current) return;
           if (versionRef.current === versionInicial && guardadosRef.current === 0) {
             aplicarDb(servidor);
@@ -710,6 +714,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const logout = useCallback(async () => {
     // Una carga de sesión pendiente ya no debe poder volver a autenticar la interfaz.
     intentoSesionRef.current += 1;
+    descargaSesionRef.current?.abort();
+    descargaSesionRef.current = null;
     startupAttemptRef.current = null;
     setStartupPending(false);
     sesionRef.current = null;
