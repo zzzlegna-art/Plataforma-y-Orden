@@ -733,7 +733,8 @@ export const pullSerialSnapshots = async (serials: string[]): Promise<SerialSnap
 type HistoryCollection = "movements" | "serialesPrevios";
 type HistoryVersion = { count: number; token: string };
 type HistoryVersions = Record<HistoryCollection, HistoryVersion>;
-type HistoryEntry = { version: HistoryVersion; rows: unknown[] };
+type BucketManifest = Record<string, HistoryVersion>;
+type HistoryEntry = { version: HistoryVersion; rows: unknown[]; buckets?: BucketManifest };
 type HistoryCache = Partial<Record<HistoryCollection, HistoryEntry>>;
 const historyCache = new WeakMap<AbortSignal, HistoryCache>();
 
@@ -774,6 +775,65 @@ const completeHistoryRows = (rows: unknown[], version: HistoryVersion): boolean 
   return true;
 };
 
+type SerialDelta = { version: HistoryVersion; buckets: BucketManifest; rows: unknown[] | null };
+
+const validVersion = (value: unknown): value is HistoryVersion => {
+  if (!value || typeof value !== "object") return false;
+  const v = value as HistoryVersion;
+  return Number.isSafeInteger(v.count) && v.count >= 0 &&
+    typeof v.token === "string" && /^[a-f0-9]{64}$/.test(v.token);
+};
+
+const readSerialDelta = async (known: BucketManifest, expected: HistoryVersion, signal: AbortSignal): Promise<SerialDelta | null> => {
+  if (signal.aborted) return null;
+  try {
+    const p_known = Object.fromEntries(Object.entries(known).map(([key, value]) => [key, value.token]));
+    const request = nube.rpc("nexora_previous_serials_delta", { p_known });
+    const { data, error } = await (request.abortSignal?.(signal) ?? request);
+    if (error || signal.aborted || !validVersion(data) || !sameHistoryVersion(data, expected)) return null;
+    const result = data as HistoryVersion & { buckets?: unknown; rows?: unknown };
+    if (!result.buckets || typeof result.buckets !== "object" || Array.isArray(result.buckets)) return null;
+    const buckets = result.buckets as BucketManifest;
+    let count = 0;
+    for (const [key, version] of Object.entries(buckets)) {
+      if (!/^[a-f0-9]{2}$/.test(key) || !validVersion(version) || version.count === 0) return null;
+      count += version.count;
+    }
+    if (count !== expected.count || (result.rows !== null && (!Array.isArray(result.rows) || result.rows.length > 1000))) return null;
+    return { version: expected, buckets, rows: result.rows as unknown[] | null };
+  } catch { return null; }
+};
+
+const bucketOf = (row: unknown): string | undefined => {
+  if (!row || typeof row !== "object") return undefined;
+  const id = (row as Fila).id;
+  return typeof id === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id)
+    ? id.slice(0, 2) : undefined;
+};
+
+const rowsMatchBuckets = (rows: unknown[], buckets: BucketManifest, expected: HistoryVersion): boolean => {
+  if (!completeHistoryRows(rows, expected)) return false;
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    const key = bucketOf(row);
+    if (!key || !buckets[key]) return false;
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return Object.entries(buckets).every(([key, version]) => counts[key] === version.count);
+};
+
+const mergeSerialDelta = (entry: HistoryEntry, delta: SerialDelta): unknown[] | null => {
+  if (!entry.buckets || !delta.rows || !rowsMatchBuckets(entry.rows, entry.buckets, entry.version)) return null;
+  // Una partición que desaparece también se elimina; las demás se reemplazan enteras.
+  const unchanged = (key: string) => sameHistoryVersion(entry.buckets?.[key], delta.buckets[key]);
+  const kept = entry.rows.filter(row => { const key = bucketOf(row); return key && unchanged(key); });
+  if (delta.rows.some(row => { const key = bucketOf(row); return !key || !delta.buckets[key] || unchanged(key); })) return null;
+  const merged = [...kept, ...delta.rows];
+  if (!rowsMatchBuckets(merged, delta.buckets, delta.version)) return null;
+  // La colección original se ordena por UUID ascendente, no por fecha ni por serial.
+  return merged.sort((a, b) => String((a as Fila).id) < String((b as Fila).id) ? -1 : 1);
+};
+
 /** Progreso observado de la descarga, no estima el número total de filas ni el tiempo. */
 export type InventoryLoadProgress = {
   completed: number;
@@ -806,15 +866,24 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
     const cached = cacheKey ? historyCache.get(cacheKey) : undefined;
     const before = cacheKey ? await readHistoryVersions(signal) : null;
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
-    const histories: Partial<Record<HistoryCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown> }>> = {};
+    const histories: Partial<Record<HistoryCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown>; buckets?: BucketManifest }>> = {};
     await Promise.all(
       ESPECIFICACIONES.map(async (s) => {
         const key = isHistory(s.coleccion) ? s.coleccion : undefined;
         const entry = key && before ? cached?.[key] : undefined;
         const reused = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
-        const filas = reused && entry ? entry.rows :
+        let partial: unknown[] | null = null;
+        let buckets = reused ? entry?.buckets : undefined;
+        if (key === "serialesPrevios" && before && entry?.buckets && !reused) {
+          const delta = await readSerialDelta(entry.buckets, before[key], signal);
+          if (delta) {
+            partial = mergeSerialDelta(entry, delta);
+            if (partial) buckets = delta.buckets;
+          }
+        }
+        const filas = reused && entry ? entry.rows : partial ??
           await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined, signal);
-        if (key && before) histories[key] = { rows: filas, reused, spec: s };
+        if (key && before) histories[key] = { rows: filas, reused: reused || partial !== null, spec: s, buckets };
         // Las filas crudas de la caché no se exponen: se crean objetos de dominio nuevos.
         destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
         completed += 1;
@@ -836,7 +905,12 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
           const rows = await leerColeccion(history.spec, undefined, signal);
           destino[key] = rows.map((fila) => history.spec.desdeFila(fila as Fila));
         } else if (stable && version && completeHistoryRows(history.rows, version)) {
-          next[key] = { version, rows: history.rows };
+          let buckets = history.buckets;
+          if (key === "serialesPrevios" && !buckets) {
+            const manifest = await readSerialDelta({}, version, signal);
+            if (manifest && rowsMatchBuckets(history.rows, manifest.buckets, version)) buckets = manifest.buckets;
+          }
+          next[key] = { version, rows: history.rows, buckets };
         }
       }
       // No persistir al disco ni compartir entre usuarios o sesiones.
