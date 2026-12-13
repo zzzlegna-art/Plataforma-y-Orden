@@ -1167,3 +1167,71 @@ describe("pullDb · reutilización de historiales verificados", () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });
+
+describe("pullDb · delta de seriales previos por partición", () => {
+  const idA = "aa000000-0000-4000-8000-000000000001";
+  const idB = "bb000000-0000-4000-8000-000000000002";
+  const idC = "cc000000-0000-4000-8000-000000000003";
+  const row = (id: string, serial: string) => ({ id, serial, created_at: ahora });
+  const version = (token: string, count = 1) => ({ count, token: token.repeat(64) });
+  const buckets = { aa: version("a"), bb: version("b") };
+  const changed = { aa: version("c"), cc: version("d") };
+  const setup = () => {
+    let fullReads = 0;
+    let currentRows = [row(idA, "001"), row(idB, "002")];
+    let current = version("e", 2);
+    let manifest = buckets as Record<string, ReturnType<typeof version>>;
+    let deltaRows: unknown[] | null = null;
+    mocks.from.mockImplementation((table: string) => {
+      const query = {
+        order: () => query, eq: () => query, abortSignal: () => query,
+        range: async () => {
+          if (table === "bodega_previous_serials") fullReads++;
+          return { data: table === "bodega_previous_serials" ? currentRows : [], error: null };
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return { select: () => query };
+    });
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data: name === "nexora_history_fingerprints"
+        ? { movements: version("f", 0), serialesPrevios: current }
+        : { ...current, buckets: manifest, rows: deltaRows },
+      error: null,
+    }));
+    return {
+      reads: () => fullReads,
+      change: (rows: unknown[] | null) => {
+        current = version("1", 2); manifest = changed; deltaRows = rows;
+        currentRows = [row(idA, "001-editado"), row(idC, "003")];
+      },
+    };
+  };
+  it("reemplaza particiones modificadas y elimina las ausentes sin descargar todo", async () => {
+    const fixture = setup();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    fixture.change([row(idC, "003"), row(idA, "001-editado")]);
+    const result = await pullDb(undefined, session.signal);
+    expect(fixture.reads()).toBe(1);
+    expect(result.serialesPrevios.map(s => s.serial)).toEqual(["001-editado", "003"]);
+    expect(mocks.rpc).toHaveBeenCalledWith("nexora_previous_serials_delta", { p_known: { aa: "a".repeat(64), bb: "b".repeat(64) } });
+  });
+  it("vuelve a la descarga completa si el delta no contiene todas las filas", async () => {
+    const fixture = setup();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    fixture.change([row(idA, "001-editado")]);
+    const result = await pullDb(undefined, session.signal);
+    expect(fixture.reads()).toBe(2);
+    expect(result.serialesPrevios.map(s => s.serial)).toEqual(["001-editado", "003"]);
+  });
+  it("vuelve a la descarga completa cuando el servidor limita un delta grande", async () => {
+    const fixture = setup();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    fixture.change(null);
+    await pullDb(undefined, session.signal);
+    expect(fixture.reads()).toBe(2);
+  });
+});
