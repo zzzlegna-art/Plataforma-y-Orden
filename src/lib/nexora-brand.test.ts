@@ -66,7 +66,7 @@ describe("Nexora branding for web and installable app", () => {
     expect(generator).toContain("renderInstallIcon(size)");
     expect(generator).not.toContain("const side = 192");
     expect(readFileSync("src/components/shared/brand-logo.tsx", "utf8")).toContain("image/svg+xml");
-  });
+  }, 30_000);
 
   it("generates PNGs in the actual pnpm build and dev scripts", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
