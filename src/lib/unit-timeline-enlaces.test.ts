@@ -77,8 +77,9 @@ describe("historial de serial · enlaces a pedido, recepción y garantía", () =
     db.warrantyEvents = [
       { id: "e1", warrantyId: "w1", status: "recibido", notes: "Recibido", createdBy: "u1", createdAt: now },
     ];
-    const entradas = getUnitTimeline(db, "un1").filter((entry) => entry.tipo === "garantia");
+    const entradas = getUnitTimeline(db, "un1").filter((entry) => entry.id === "w-e1" || entry.id === "w-w1");
     expect(entradas).toHaveLength(1);
     expect(entradas[0].id).toBe("w-e1");
+    expect(entradas[0].tipo).toBe("garantia_recibida");
   });
 });
