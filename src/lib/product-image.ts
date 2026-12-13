@@ -17,3 +17,23 @@ export const getProductImageExtension = (type: string): "jpg" | "png" | "webp" =
   if (type === "image/webp") return "webp";
   return "jpg";
 };
+
+// Cada nueva foto usa un UUID y upsert:false: el contenido de una URL no se reemplaza.
+// Una edición crea otra URL, sin depender de que expire la caché del navegador.
+export const PRODUCT_IMAGE_CACHE_CONTROL = "86400";
+
+/** Deduplica descargas únicamente dentro de una exportación. Los fallos se pueden reintentar. */
+export const createCatalogImageLoader = (load: (url: string) => Promise<string | null>) => {
+  const pending = new Map<string, Promise<string | null>>();
+  return (url?: string): Promise<string | null> => {
+    if (!url) return Promise.resolve(null);
+    const existing = pending.get(url);
+    if (existing) return existing;
+    const request = Promise.resolve().then(() => load(url)).catch(() => null).then(result => {
+      if (!result) pending.delete(url);
+      return result;
+    });
+    pending.set(url, request);
+    return request;
+  };
+};
