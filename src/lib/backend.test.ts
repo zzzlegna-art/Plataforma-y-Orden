@@ -1074,3 +1074,96 @@ describe("consulta agrupada de IMEI", () => {
     expect(eq).toHaveBeenCalledWith("serial", "001");
   });
 });
+
+describe("pullDb · reutilización de historiales verificados", () => {
+  const fingerprint = (movement = "a", serial = "b") => ({
+    movements: { count: 1, token: movement.repeat(64) },
+    serialesPrevios: { count: 1, token: serial.repeat(64) },
+  });
+  const mockHistory = () => {
+    const reads: Record<string, number> = {};
+    mocks.from.mockImplementation((table: string) => {
+      const query = {
+        order: () => query,
+        eq: () => query,
+        abortSignal: () => query,
+        range: async () => {
+          reads[table] = (reads[table] ?? 0) + 1;
+          const data = table === "bodega_movements"
+            ? [{ id: "m1", product_id: "p1", type: "entrada", quantity: 1, created_at: ahora }]
+            : table === "bodega_previous_serials"
+              ? [{ id: "s1", serial: "001", created_at: ahora }]
+              : [];
+          return { data, error: null };
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return { select: () => query };
+    });
+    return reads;
+  };
+  const response = (data: unknown) => ({ data, error: null });
+
+  it("reutiliza ambos historiales sin compartir objetos mutables y vuelve a leer unidades", async () => {
+    const reads = mockHistory();
+    mocks.rpc.mockResolvedValue(response(fingerprint()));
+    const session = new AbortController();
+    const first = await pullDb(undefined, session.signal);
+    first.movements[0].notes = "mutación local";
+    const second = await pullDb(undefined, session.signal);
+    expect(reads.bodega_movements).toBe(1);
+    expect(reads.bodega_previous_serials).toBe(1);
+    expect(reads.bodega_units).toBe(2);
+    expect(second.movements[0].notes).toBeUndefined();
+    expect(second.serialesPrevios[0].serial).toBe("001");
+  });
+  it("descarga solo el historial que cambió y aísla otra sesión", async () => {
+    const reads = mockHistory();
+    const session = new AbortController();
+    mocks.rpc.mockResolvedValue(response(fingerprint()));
+    await pullDb(undefined, session.signal);
+    mocks.rpc.mockResolvedValue(response(fingerprint("c")));
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_movements).toBe(2);
+    expect(reads.bodega_previous_serials).toBe(1);
+    await pullDb(undefined, new AbortController().signal);
+    expect(reads.bodega_movements).toBe(3);
+    expect(reads.bodega_previous_serials).toBe(2);
+  });
+  it("vuelve a descargar si la huella cambia durante una reutilización", async () => {
+    const reads = mockHistory();
+    const session = new AbortController();
+    mocks.rpc.mockResolvedValue(response(fingerprint()));
+    await pullDb(undefined, session.signal);
+    mocks.rpc.mockResolvedValueOnce(response(fingerprint())).mockResolvedValueOnce(response(fingerprint("c")));
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_movements).toBe(2);
+    expect(reads.bodega_previous_serials).toBe(1);
+  });
+  it("cae a lecturas completas si el RPC falla o devuelve una respuesta inválida", async () => {
+    const reads = mockHistory();
+    const session = new AbortController();
+    mocks.rpc.mockResolvedValue(response(fingerprint()));
+    await pullDb(undefined, session.signal);
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "no disponible" } });
+    await pullDb(undefined, session.signal);
+    mocks.rpc.mockResolvedValue(response({ movements: { count: 1, token: "incorrecto" } }));
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_movements).toBe(3);
+    expect(reads.bodega_previous_serials).toBe(3);
+  });
+  it("no almacena una lectura cuyo total no coincide con el servidor", async () => {
+    const reads = mockHistory();
+    const session = new AbortController();
+    mocks.rpc.mockResolvedValue(response({ ...fingerprint(), movements: { count: 2, token: "a".repeat(64) } }));
+    await pullDb(undefined, session.signal);
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_movements).toBe(2);
+    expect(reads.bodega_previous_serials).toBe(1);
+  });
+  it("no altera la descarga inicial que muestra progreso", async () => {
+    mockHistory();
+    await pullDb(vi.fn(), new AbortController().signal);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
