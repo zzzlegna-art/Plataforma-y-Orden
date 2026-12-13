@@ -37,6 +37,7 @@ type Fila = Record<string, unknown>;
 
 type Consulta = {
   eq: (columna: string, valor: string) => Consulta;
+  in: (columna: string, valores: string[]) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
   order: (columna: string, opciones?: { ascending?: boolean }) => Consulta;
   abortSignal: (signal: AbortSignal) => Consulta;
   range: (
@@ -664,15 +665,13 @@ export interface SerialSnapshot {
   orders: Order[];
 }
 
-/** Una sola consulta autenticada: unidad, referencia y vínculos actuales.
- * No usa el historial de salidas para decidir disponibilidad ni modifica stock.
- */
-export const pullSerialSnapshot = async (serial: string): Promise<SerialSnapshot | null> => {
-  const { data, error } = await nube.from("bodega_units")
-    .select("*,product:bodega_products!bodega_units_product_id_fkey(*),assignments:bodega_order_item_units!bodega_order_item_units_unit_id_fkey(*,line:bodega_order_items!bodega_order_item_units_order_item_id_fkey(*,order:bodega_orders!bodega_order_items_order_id_fkey(*)))")
-    .eq("serial", serial.trim()).maybeSingle();
-  if (error) throw new Error("No se pudo verificar el IMEI: " + error.message);
-  if (!data) return null;
+const SERIAL_SNAPSHOT_SELECT = "*,product:bodega_products!bodega_units_product_id_fkey(*),assignments:bodega_order_item_units!bodega_order_item_units_unit_id_fkey(*,line:bodega_order_items!bodega_order_item_units_order_item_id_fkey(*,order:bodega_orders!bodega_order_items_order_id_fkey(*)))";
+
+/** Límite compartido con los avisos entre pestañas; los lotes grandes mantienen
+ * la resincronización completa existente. */
+export const SERIAL_SNAPSHOT_BATCH_LIMIT = 12;
+
+const convertirSerialSnapshot = (data: unknown): SerialSnapshot => {
   const row = data as Fila;
   if (!row.product || !Array.isArray(row.assignments)) throw new Error("Respuesta incompleta del IMEI");
   const convert = <T,>(collection: Coleccion, value: unknown): T => {
@@ -692,6 +691,41 @@ export const pullSerialSnapshot = async (serial: string): Promise<SerialSnapshot
   }
   return { unit: convert<Unit>("units", row), product: convert<Product>("products", row.product),
     assignments, lines, orders };
+};
+
+/** Una sola consulta autenticada: unidad, referencia y vínculos actuales.
+ * No usa el historial de salidas para decidir disponibilidad ni modifica stock.
+ */
+export const pullSerialSnapshot = async (serial: string): Promise<SerialSnapshot | null> => {
+  const { data, error } = await nube.from("bodega_units")
+    .select(SERIAL_SNAPSHOT_SELECT)
+    .eq("serial", serial.trim()).maybeSingle();
+  if (error) throw new Error("No se pudo verificar el IMEI: " + error.message);
+  if (!data) return null;
+  return convertirSerialSnapshot(data);
+};
+
+/** Consulta agrupada, estrictamente completa. Si falta un IMEI o un vínculo,
+ * no se aplica una parte del lote: el llamador recupera la foto completa. */
+export const pullSerialSnapshots = async (serials: string[]): Promise<SerialSnapshot[] | null> => {
+  const requested = [...new Set(serials.map(serial => serial.trim()))];
+  if (!requested.length || requested.some(serial => !serial) || requested.length > SERIAL_SNAPSHOT_BATCH_LIMIT) return null;
+  if (requested.length === 1) {
+    const snapshot = await pullSerialSnapshot(requested[0]);
+    return snapshot ? [snapshot] : null;
+  }
+  const { data, error } = await nube.from("bodega_units")
+    .select(SERIAL_SNAPSHOT_SELECT).in("serial", requested);
+  if (error) throw new Error("No se pudo verificar el lote de IMEI: " + error.message);
+  if (!Array.isArray(data) || data.length !== requested.length) return null;
+  const rows = new Map<string, SerialSnapshot>();
+  for (const row of data as Fila[]) {
+    if (typeof row.serial !== "string" || !requested.includes(row.serial) || rows.has(row.serial)) return null;
+    const snapshot = convertirSerialSnapshot(row);
+    if (!snapshot.unit.id || snapshot.unit.serial !== row.serial) return null;
+    rows.set(row.serial, snapshot);
+  }
+  return requested.map(serial => rows.get(serial)!);
 };
 
 /** Progreso observado de la descarga, no estima el número total de filas ni el tiempo. */
