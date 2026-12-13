@@ -275,7 +275,7 @@ describe("Historial de seriales", () => {
   it("informa una consulta histórica fallida sin afirmar que el serial no existe", async () => {
     vi.mocked(getArchivedImeiTrace).mockRejectedValueOnce(new Error("Consulta no disponible"));
     render(<I18nextProvider i18n={i18n}><Almacen db={emptyDb()} serial="359111222333444" /></I18nextProvider>);
-    expect((await screen.findByRole("alert")).textContent).toContain("Consulta no disponible");
+    expect((await screen.findByRole("alert")).textContent).toContain("No se pudo consultar el archivo histórico");
     expect(screen.queryByText(i18n.t("serialHistory.notFound"))).toBeNull();
   });
 
