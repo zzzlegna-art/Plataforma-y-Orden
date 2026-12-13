@@ -18,7 +18,7 @@ jobs:
       - run: npm install --global pnpm@8.6.12
       - run: pnpm install --frozen-lockfile
       - run: node scripts/generate-brand-assets.mjs
-      - run: pnpm exec vitest run src/lib/automatic-refresh.test.ts src/lib/backend.test.ts src/lib/product-image.test.ts src/store/app-provider.test.tsx
+      - run: pnpm exec vitest run src/lib/automatic-refresh.test.ts src/lib/backend.test.ts src/lib/product-image.test.ts src/store/app-provider.test.tsx src/pages/pedidos/rapido/visibilidad-seriales.test.tsx
       - run: pnpm exec tsc --noEmit
   full-validation:
     runs-on: ubuntu-latest
@@ -35,27 +35,5 @@ jobs:
       - run: pnpm test
       - run: pnpm check
         if: always()
-      - run: pnpm audit --prod --audit-level high
-        if: always()
-  dependency-candidate:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: "22"
-      - run: npm install --global pnpm@8.6.12
-      - name: Resolve translation security patch without publishing
-        run: |
-          node -e 'const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json","utf8"));p.dependencies.i18next="26.3.4";fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
-          pnpm install --lockfile-only --ignore-scripts
-          git diff -- package.json pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
       - run: pnpm audit --prod --audit-level moderate
-      - run: pnpm check
-        if: always()
-      - run: pnpm test
         if: always()
