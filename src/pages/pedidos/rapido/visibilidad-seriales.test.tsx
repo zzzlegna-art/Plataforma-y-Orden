@@ -148,7 +148,8 @@ describe("Pedido rápido · visibilidad de seriales", () => {
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[0] + "{Enter}");
     const config = screen.getByLabelText("Configurar lote de color");
-    await user.click(within(config).getByRole("combobox"));
+    within(config).getByRole("combobox").focus();
+    await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", { name: "Negro" }));
     const qty = within(config).getByRole("spinbutton");
     await user.clear(qty);
@@ -161,7 +162,8 @@ describe("Pedido rápido · visibilidad de seriales", () => {
       seriales.slice(0, 2).map(serial => ({ serial, color: "Negro" })));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[2] + "{Enter}");
     const next = screen.getByLabelText("Configurar lote de color");
-    await user.click(within(next).getByRole("combobox"));
+    within(next).getByRole("combobox").focus();
+    await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", { name: "Azul" }));
     await user.click(within(next).getByRole("button", { name: "Iniciar lote" }));
     expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.serials[2]).toEqual({ serial: seriales[2], color: "Azul" });
@@ -179,7 +181,8 @@ describe("Pedido rápido · autoguardado", () => {
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[0] + "{Enter}");
     const config = screen.getByLabelText("Configurar lote de color");
-    await user.click(within(config).getByRole("combobox"));
+    within(config).getByRole("combobox").focus();
+    await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", { name: "Negro" }));
     const qty = within(config).getByRole("spinbutton");
     await user.clear(qty);
