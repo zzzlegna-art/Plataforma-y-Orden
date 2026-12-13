@@ -1002,6 +1002,10 @@ describe("pullDb · cancelación de descargas", () => {
     });
     mocks.from.mockClear();
     const loading = pullDb(progress, controller.signal);
+    // La comprobación de versiones precede a la lectura de tablas.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(signals.length).toBeGreaterThan(1);
     controller.abort();
     await expect(loading).rejects.toThrow("Descarga de inventario cancelada");
     expect(signals.length).toBeGreaterThan(1);
@@ -1161,9 +1165,55 @@ describe("pullDb · reutilización de historiales verificados", () => {
     expect(reads.bodega_movements).toBe(2);
     expect(reads.bodega_previous_serials).toBe(1);
   });
-  it("no altera la descarga inicial que muestra progreso", async () => {
+  it("prepara la caché desde la apertura inicial sin omitir filas ni falsear el progreso", async () => {
+    const reads = mockHistory();
+    mocks.rpc.mockResolvedValue(response(fingerprint()));
+    const progress = vi.fn();
+    const session = new AbortController();
+    const first = await pullDb(progress, session.signal);
+    expect(first.movements).toHaveLength(1);
+    expect(first.serialesPrevios).toHaveLength(1);
+    expect(progress.mock.calls.at(-1)?.[0]).toMatchObject({ receivedRows: 2, readingSettings: true });
+    const second = await pullDb(undefined, session.signal);
+    expect(second.movements).toEqual(first.movements);
+    expect(second.serialesPrevios).toEqual(first.serialesPrevios);
+    expect(reads.bodega_movements).toBe(1);
+    expect(reads.bodega_previous_serials).toBe(1);
+    expect(reads.bodega_units).toBe(2);
+  });
+  it("no reutiliza caché si se solicita expresamente una apertura completa con progreso", async () => {
+    const reads = mockHistory();
+    mocks.rpc.mockResolvedValue(response(fingerprint()));
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    await pullDb(vi.fn(), session.signal);
+    expect(reads.bodega_movements).toBe(2);
+    expect(reads.bodega_previous_serials).toBe(2);
+  });
+  it("no guarda una colección que cambia durante el inicio", async () => {
+    const reads = mockHistory();
+    mocks.rpc.mockResolvedValueOnce(response(fingerprint())).mockResolvedValueOnce(response(fingerprint("c")));
+    mocks.rpc.mockResolvedValue(response(fingerprint("c")));
+    const session = new AbortController();
+    await pullDb(vi.fn(), session.signal);
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_movements).toBe(2);
+    expect(reads.bodega_previous_serials).toBe(1);
+  });
+  it("mantiene la apertura completa si las versiones no están disponibles", async () => {
+    const reads = mockHistory();
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "no disponible" } });
+    const session = new AbortController();
+    const result = await pullDb(vi.fn(), session.signal);
+    expect(result.movements).toHaveLength(1);
+    expect(result.serialesPrevios).toHaveLength(1);
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_movements).toBe(2);
+    expect(reads.bodega_previous_serials).toBe(2);
+  });
+  it("sin sesión explícita no consulta versiones", async () => {
     mockHistory();
-    await pullDb(vi.fn(), new AbortController().signal);
+    await pullDb(vi.fn());
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });
