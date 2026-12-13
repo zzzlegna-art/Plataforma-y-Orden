@@ -9,7 +9,7 @@ const counters = {
 };
 
 describe("Inventario operativo de Bodega 6A", () => {
-  it("muestra la fotografía real antes que las fotos de variantes y descarta importes antiguos", () => {
+  it("prioriza la portada por color y descarta importes antiguos", () => {
     const media = parseCatalogMedia({
       categoryKey: "celular",
       imageUrl: "https://example.test/iphone-principal.png",
@@ -18,7 +18,7 @@ describe("Inventario operativo de Bodega 6A", () => {
         swatchHex: "#0000ff", price: 9999, cost: 500,
       }],
     });
-    expect(catalogCoverPhoto(media)).toBe("https://example.test/iphone-principal.png");
+    expect(catalogCoverPhoto(media)).toBe("https://example.test/iphone-azul.png");
     expect(media.colorVariants[0]).toEqual({
       color: "Azul",
       imageUrl: "https://example.test/iphone-azul.png",
