@@ -882,10 +882,11 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
   try {
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     report();
-    // La apertura inicial conserva exactamente su descarga y progreso anteriores.
-    // Solo las resincronizaciones de la misma sesión reutilizan historiales verificados.
-    const cacheKey = !onProgress ? sessionSignal : undefined;
-    const cached = cacheKey ? historyCache.get(cacheKey) : undefined;
+    // La apertura inicial siempre descarga las colecciones completas y muestra
+    // progreso real. Si las huellas antes y después coinciden, prepara la caché
+    // para no repetir esos historiales al establecer la primera suscripción.
+    const cacheKey = sessionSignal;
+    const cached = !onProgress && cacheKey ? historyCache.get(cacheKey) : undefined;
     const before = cacheKey ? await readHistoryVersions(signal) : null;
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     const histories: Partial<Record<HistoryCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown>; buckets?: BucketManifest }>> = {};
