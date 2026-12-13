@@ -38,6 +38,7 @@ type Fila = Record<string, unknown>;
 type Consulta = {
   eq: (columna: string, valor: string) => Consulta;
   order: (columna: string, opciones?: { ascending?: boolean }) => Consulta;
+  abortSignal: (signal: AbortSignal) => Consulta;
   range: (
     desde: number,
     hasta: number,
@@ -611,21 +612,22 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   }),
 ];
 
-const leerColeccion = async (s: Spec<unknown>, onPage?: (count: number) => void, vigente: () => boolean = () => true): Promise<unknown[]> => {
+const leerColeccion = async (s: Spec<unknown>, onPage: ((count: number) => void) | undefined, signal: AbortSignal): Promise<unknown[]> => {
   const tamano = 1000;
   const tope = s.tope ?? Number.MAX_SAFE_INTEGER;
   const filas: Fila[] = [];
 
   for (let desde = 0; desde < tope; desde += tamano) {
     // No seguir solicitando páginas de una descarga que ya falló en otra tabla.
-    if (!vigente()) throw new Error("Descarga de inventario cancelada");
+    if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     const hasta = Math.min(desde + tamano, tope) - 1;
     // Orden total y estable: sin él, las filas que cambian entre una página y la
     // siguiente pueden repetirse o saltarse.
     let consulta = nube.from(s.tabla).select("*");
     if (s.orden) consulta = consulta.order(s.orden, { ascending: s.ordenAscendente ?? false });
     consulta = consulta.order("id", { ascending: true });
-    const { data, error } = await consulta.range(desde, hasta);
+    const { data, error } = await consulta.abortSignal(signal).range(desde, hasta);
+    if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     if (error) {
       // Un inventario incompleto es peor que ninguno: se aborta la carga completa.
       throw new Error(`No se pudo leer ${s.tabla}: ${error.message}`);
@@ -638,12 +640,14 @@ const leerColeccion = async (s: Spec<unknown>, onPage?: (count: number) => void,
   return filas;
 };
 
-const leerAjustes = async (): Promise<Db["settings"]> => {
+const leerAjustes = async (signal: AbortSignal): Promise<Db["settings"]> => {
   const { data, error } = await nube
     .from("bodega_settings")
     .select("*")
     .eq("id", "default")
+    .abortSignal(signal)
     .maybeSingle();
+  if (signal.aborted) throw new Error("Descarga de inventario cancelada");
   if (error) {
     console.error(`No se pudieron leer los ajustes: ${error.message}`);
     return { companyName: "Bodega 6A" };
@@ -699,33 +703,40 @@ export type InventoryLoadProgress = {
 };
 
 /** Carga completa del inventario desde el servidor. El observador es opcional. */
-export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => void): Promise<Db> => {
+export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => void, sessionSignal?: AbortSignal): Promise<Db> => {
   const db = emptyDb();
   const destino = db as unknown as Record<string, unknown>;
   let completed = 0;
   let receivedRows = 0;
   let readingSettings = false;
-  let active = true;
+  const controller = new AbortController();
+  const signal = controller.signal;
+  const cancel = () => controller.abort();
+  if (sessionSignal?.aborted) cancel();
+  else sessionSignal?.addEventListener("abort", cancel, { once: true });
   const report = () => {
-    if (active) onProgress?.({ completed, total: ESPECIFICACIONES.length, receivedRows, readingSettings });
+    if (!signal.aborted) onProgress?.({ completed, total: ESPECIFICACIONES.length, receivedRows, readingSettings });
   };
-  report();
   try {
+    if (signal.aborted) throw new Error("Descarga de inventario cancelada");
+    report();
     await Promise.all(
       ESPECIFICACIONES.map(async (s) => {
-        const filas = await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined, () => active);
+        const filas = await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined, signal);
         destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
         completed += 1;
         report();
       }),
     );
+    if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     readingSettings = true;
     report();
-    db.settings = await leerAjustes();
+    db.settings = await leerAjustes(signal);
     return db;
   } finally {
-    // Si una consulta falla, las demás pueden seguir resolviéndose; no publicar más progreso.
-    active = false;
+    // Cancelar también las solicitudes HTTP hermanas que sigan en vuelo tras un fallo.
+    cancel();
+    sessionSignal?.removeEventListener("abort", cancel);
   }
 };
 
