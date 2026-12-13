@@ -21,6 +21,9 @@ import {
   consultarPerfilSesion,
   importarSerialesPreviosEnLote,
   pullDb,
+  pullSerialSnapshot,
+  pullSerialSnapshots,
+  SERIAL_SNAPSHOT_BATCH_LIMIT,
   pushDb,
   reiniciarModoDeGuardado,
 } from "./backend";
@@ -1005,5 +1008,69 @@ describe("pullDb · cancelación de descargas", () => {
     expect(signals.every(signal => signal.aborted)).toBe(true);
     expect(mocks.from).not.toHaveBeenCalledWith("bodega_settings");
     expect(progress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("consulta agrupada de IMEI", () => {
+  const row = (serial: string) => ({
+    id: "unit-" + serial, serial, product_id: "p1", status: "liberado",
+    received_at: ahora,
+    product: { id: "p1", sku: "S1", name: "Referencia", created_at: ahora, updated_at: ahora },
+    assignments: [],
+  });
+  const mockBatch = (data: unknown, error: { message: string } | null = null) => {
+    const inFilter = vi.fn().mockResolvedValue({ data, error });
+    const select = vi.fn().mockReturnValue({ in: inFilter });
+    mocks.from.mockClear();
+    mocks.from.mockReturnValue({ select });
+    return { inFilter, select };
+  };
+
+  it("lee varios IMEI con una sola solicitud y conserva el orden solicitado", async () => {
+    const { inFilter } = mockBatch([row("002"), row("001")]);
+    const result = await pullSerialSnapshots(["001", "002", "001"]);
+    expect(mocks.from).toHaveBeenCalledTimes(1);
+    expect(mocks.from).toHaveBeenCalledWith("bodega_units");
+    expect(inFilter).toHaveBeenCalledWith("serial", ["001", "002"]);
+    expect(result?.map(item => item.unit.serial)).toEqual(["001", "002"]);
+  });
+  it("rechaza todo el lote si falta un IMEI o hay duplicados inesperados", async () => {
+    mockBatch([row("001")]);
+    expect(await pullSerialSnapshots(["001", "002"])).toBeNull();
+    mockBatch([row("001"), row("001")]);
+    expect(await pullSerialSnapshots(["001", "002"])).toBeNull();
+    mockBatch([row("001"), row("003")]);
+    expect(await pullSerialSnapshots(["001", "002"])).toBeNull();
+  });
+  it("no acepta una ficha sin vínculos completos", async () => {
+    mockBatch([row("001"), { ...row("002"), product: null }]);
+    await expect(pullSerialSnapshots(["001", "002"])).rejects.toThrow("Respuesta incompleta del IMEI");
+  });
+  it("conserva los vínculos de pedidos y rechaza errores del servidor", async () => {
+    const order = { id: "o1", code: "PED-1", created_at: ahora, updated_at: ahora, order_date: ahora };
+    const line = { id: "l1", order_id: "o1", product_id: "p1", quantity: 1, order };
+    const assignment = { id: "a1", order_item_id: "l1", unit_id: "unit-001", created_at: ahora, line };
+    mockBatch([{ ...row("001"), assignments: [assignment] }, row("002")]);
+    const result = await pullSerialSnapshots(["001", "002"]);
+    expect(result?.[0].assignments[0].unitId).toBe("unit-001");
+    expect(result?.[0].lines[0].orderId).toBe("o1");
+    expect(result?.[0].orders[0].id).toBe("o1");
+    mockBatch(null, { message: "red no disponible" });
+    await expect(pullSerialSnapshots(["001", "002"])).rejects.toThrow("red no disponible");
+  });
+  it("no consulta lotes fuera del límite o vacíos", async () => {
+    mocks.from.mockClear();
+    expect(await pullSerialSnapshots([])).toBeNull();
+    expect(await pullSerialSnapshots([""])).toBeNull();
+    expect(await pullSerialSnapshots(Array.from({ length: SERIAL_SNAPSHOT_BATCH_LIMIT + 1 }, (_, i) => String(i)))).toBeNull();
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+  it("mantiene la consulta exacta de un solo IMEI", async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: row("001"), error: null });
+    const eq = vi.fn().mockReturnValue({ maybeSingle });
+    mocks.from.mockReturnValue({ select: vi.fn().mockReturnValue({ eq }) });
+    expect((await pullSerialSnapshot("001"))?.unit.serial).toBe("001");
+    expect((await pullSerialSnapshots(["001"]))?.[0].unit.serial).toBe("001");
+    expect(eq).toHaveBeenCalledWith("serial", "001");
   });
 });
