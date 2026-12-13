@@ -63,13 +63,15 @@ type TablaRemota = {
 };
 
 type ErrorRemoto = { message: string; code?: string };
+type RpcResult = { data: unknown; error: ErrorRemoto | null };
+type RpcQuery = PromiseLike<RpcResult> & { abortSignal?: (signal: AbortSignal) => PromiseLike<RpcResult> };
 
 const nube = supabase as unknown as {
   from: (tabla: string) => TablaRemota;
   rpc: (
     funcion: string,
     args: Record<string, unknown>,
-  ) => PromiseLike<{ data: unknown; error: ErrorRemoto | null }>;
+  ) => RpcQuery;
 };
 
 /** Colecciones del dominio que viven en el backend. */
@@ -728,6 +730,50 @@ export const pullSerialSnapshots = async (serials: string[]): Promise<SerialSnap
   return requested.map(serial => rows.get(serial)!);
 };
 
+type HistoryCollection = "movements" | "serialesPrevios";
+type HistoryVersion = { count: number; token: string };
+type HistoryVersions = Record<HistoryCollection, HistoryVersion>;
+type HistoryEntry = { version: HistoryVersion; rows: unknown[] };
+type HistoryCache = Partial<Record<HistoryCollection, HistoryEntry>>;
+const historyCache = new WeakMap<AbortSignal, HistoryCache>();
+
+const isHistory = (collection: Coleccion): collection is HistoryCollection =>
+  collection === "movements" || collection === "serialesPrevios";
+
+const sameHistoryVersion = (a?: HistoryVersion, b?: HistoryVersion): boolean =>
+  Boolean(a && b && a.count === b.count && a.token === b.token);
+
+const readHistoryVersions = async (signal: AbortSignal): Promise<HistoryVersions | null> => {
+  if (signal.aborted) return null;
+  try {
+    const request = nube.rpc("nexora_history_fingerprints", {});
+    const { data, error } = await (request.abortSignal?.(signal) ?? request);
+    if (error || signal.aborted || !data || typeof data !== "object") return null;
+    const versions = data as Partial<HistoryVersions>;
+    for (const key of ["movements", "serialesPrevios"] as const) {
+      const value = versions[key];
+      if (!value || !Number.isSafeInteger(value.count) || value.count < 0 ||
+        typeof value.token !== "string" || !/^[a-f0-9]{64}$/.test(value.token)) return null;
+    }
+    return versions as HistoryVersions;
+  } catch {
+    // Un RPC no instalado, una red transitoria o permisos diferentes nunca bloquean la lectura normal.
+    return null;
+  }
+};
+
+const completeHistoryRows = (rows: unknown[], version: HistoryVersion): boolean => {
+  if (rows.length !== version.count) return false;
+  const ids = new Set<string>();
+  for (const row of rows) {
+    if (!row || typeof row !== "object") return false;
+    const id = (row as Fila).id;
+    if (typeof id !== "string" || ids.has(id)) return false;
+    ids.add(id);
+  }
+  return true;
+};
+
 /** Progreso observado de la descarga, no estima el número total de filas ni el tiempo. */
 export type InventoryLoadProgress = {
   completed: number;
@@ -754,15 +800,49 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
   try {
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     report();
+    // La apertura inicial conserva exactamente su descarga y progreso anteriores.
+    // Solo las resincronizaciones de la misma sesión reutilizan historiales verificados.
+    const cacheKey = !onProgress ? sessionSignal : undefined;
+    const cached = cacheKey ? historyCache.get(cacheKey) : undefined;
+    const before = cacheKey ? await readHistoryVersions(signal) : null;
+    if (signal.aborted) throw new Error("Descarga de inventario cancelada");
+    const histories: Partial<Record<HistoryCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown> }>> = {};
     await Promise.all(
       ESPECIFICACIONES.map(async (s) => {
-        const filas = await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined, signal);
+        const key = isHistory(s.coleccion) ? s.coleccion : undefined;
+        const entry = key && before ? cached?.[key] : undefined;
+        const reused = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
+        const filas = reused && entry ? entry.rows :
+          await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined, signal);
+        if (key && before) histories[key] = { rows: filas, reused, spec: s };
+        // Las filas crudas de la caché no se exponen: se crean objetos de dominio nuevos.
         destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
         completed += 1;
         report();
       }),
     );
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
+    if (cacheKey) {
+      const after = before ? await readHistoryVersions(signal) : null;
+      if (signal.aborted) throw new Error("Descarga de inventario cancelada");
+      const next: HistoryCache = {};
+      for (const key of ["movements", "serialesPrevios"] as const) {
+        const history = histories[key];
+        if (!history) continue;
+        const version = after?.[key];
+        const stable = Boolean(before && version && sameHistoryVersion(before[key], version));
+        if (!stable && history.reused) {
+          // Cambió durante la sincronización o no pudo comprobarse: volver a leerlo.
+          const rows = await leerColeccion(history.spec, undefined, signal);
+          destino[key] = rows.map((fila) => history.spec.desdeFila(fila as Fila));
+        } else if (stable && version && completeHistoryRows(history.rows, version)) {
+          next[key] = { version, rows: history.rows };
+        }
+      }
+      // No persistir al disco ni compartir entre usuarios o sesiones.
+      if (signal.aborted) throw new Error("Descarga de inventario cancelada");
+      historyCache.set(cacheKey, next);
+    }
     readingSettings = true;
     report();
     db.settings = await leerAjustes(signal);
