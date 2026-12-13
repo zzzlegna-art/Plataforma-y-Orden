@@ -775,7 +775,7 @@ const completeHistoryRows = (rows: unknown[], version: HistoryVersion): boolean 
   return true;
 };
 
-type SerialDelta = { version: HistoryVersion; buckets: BucketManifest; rows: unknown[] | null };
+type HistoryDelta = { version: HistoryVersion; buckets: BucketManifest; rows: unknown[] | null };
 
 const validVersion = (value: unknown): value is HistoryVersion => {
   if (!value || typeof value !== "object") return false;
@@ -784,11 +784,12 @@ const validVersion = (value: unknown): value is HistoryVersion => {
     typeof v.token === "string" && /^[a-f0-9]{64}$/.test(v.token);
 };
 
-const readSerialDelta = async (known: BucketManifest, expected: HistoryVersion, signal: AbortSignal): Promise<SerialDelta | null> => {
+const readHistoryDelta = async (collection: HistoryCollection, known: BucketManifest, expected: HistoryVersion, signal: AbortSignal): Promise<HistoryDelta | null> => {
   if (signal.aborted) return null;
   try {
     const p_known = Object.fromEntries(Object.entries(known).map(([key, value]) => [key, value.token]));
-    const request = nube.rpc("nexora_previous_serials_delta", { p_known });
+    const rpcName = collection === "movements" ? "nexora_movements_delta" : "nexora_previous_serials_delta";
+    const request = nube.rpc(rpcName, { p_known });
     const { data, error } = await (request.abortSignal?.(signal) ?? request);
     if (error || signal.aborted || !validVersion(data) || !sameHistoryVersion(data, expected)) return null;
     const result = data as HistoryVersion & { buckets?: unknown; rows?: unknown };
@@ -822,7 +823,19 @@ const rowsMatchBuckets = (rows: unknown[], buckets: BucketManifest, expected: Hi
   return Object.entries(buckets).every(([key, version]) => counts[key] === version.count);
 };
 
-const mergeSerialDelta = (entry: HistoryEntry, delta: SerialDelta): unknown[] | null => {
+// PostgreSQL conserva hasta seis decimales en timestamptz; Date.parse conserva tres.
+const movementTime = (row: unknown): { millis: number; remainder: number } | null => {
+  const value = (row as Fila).created_at;
+  if (typeof value !== "string") return null;
+  const match = value.match(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}(?::?\d{2})?)$/);
+  if (!match) return null;
+  const normalized = value.replace(/([+-]\d{2})$/, "$1:00");
+  const millis = Date.parse(normalized);
+  if (!Number.isFinite(millis)) return null;
+  return { millis, remainder: Number((match[1] ?? "").padEnd(6, "0").slice(3)) };
+};
+
+const mergeHistoryDelta = (collection: HistoryCollection, entry: HistoryEntry, delta: HistoryDelta): unknown[] | null => {
   if (!entry.buckets || !delta.rows || !rowsMatchBuckets(entry.rows, entry.buckets, entry.version)) return null;
   // Una partición que desaparece también se elimina; las demás se reemplazan enteras.
   const unchanged = (key: string) => sameHistoryVersion(entry.buckets?.[key], delta.buckets[key]);
@@ -830,8 +843,17 @@ const mergeSerialDelta = (entry: HistoryEntry, delta: SerialDelta): unknown[] | 
   if (delta.rows.some(row => { const key = bucketOf(row); return !key || !delta.buckets[key] || unchanged(key); })) return null;
   const merged = [...kept, ...delta.rows];
   if (!rowsMatchBuckets(merged, delta.buckets, delta.version)) return null;
-  // La colección original se ordena por UUID ascendente, no por fecha ni por serial.
-  return merged.sort((a, b) => String((a as Fila).id) < String((b as Fila).id) ? -1 : 1);
+  const compareId = (a: unknown, b: unknown) => {
+    const x = String((a as Fila).id), y = String((b as Fila).id);
+    return x < y ? -1 : x > y ? 1 : 0;
+  };
+  if (collection === "serialesPrevios") return merged.sort(compareId);
+  // Mantener exactamente el orden del servidor: fecha descendente y UUID ascendente.
+  const dated = merged.map(row => ({ row, time: movementTime(row) }));
+  if (dated.some(item => item.time === null)) return null;
+  dated.sort((a, b) => b.time!.millis - a.time!.millis ||
+    b.time!.remainder - a.time!.remainder || compareId(a.row, b.row));
+  return dated.map(item => item.row);
 };
 
 /** Progreso observado de la descarga, no estima el número total de filas ni el tiempo. */
@@ -874,10 +896,10 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
         const reused = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
         let partial: unknown[] | null = null;
         let buckets = reused ? entry?.buckets : undefined;
-        if (key === "serialesPrevios" && before && entry?.buckets && !reused) {
-          const delta = await readSerialDelta(entry.buckets, before[key], signal);
+        if (key && before && entry?.buckets && !reused) {
+          const delta = await readHistoryDelta(key, entry.buckets, before[key], signal);
           if (delta) {
-            partial = mergeSerialDelta(entry, delta);
+            partial = mergeHistoryDelta(key, entry, delta);
             if (partial) buckets = delta.buckets;
           }
         }
@@ -906,8 +928,8 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
           destino[key] = rows.map((fila) => history.spec.desdeFila(fila as Fila));
         } else if (stable && version && completeHistoryRows(history.rows, version)) {
           let buckets = history.buckets;
-          if (key === "serialesPrevios" && !buckets) {
-            const manifest = await readSerialDelta({}, version, signal);
+          if (!buckets && version.count > 0) {
+            const manifest = await readHistoryDelta(key, {}, version, signal);
             if (manifest && rowsMatchBuckets(history.rows, manifest.buckets, version)) buckets = manifest.buckets;
           }
           next[key] = { version, rows: history.rows, buckets };
