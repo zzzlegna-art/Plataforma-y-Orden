@@ -1235,3 +1235,67 @@ describe("pullDb · delta de seriales previos por partición", () => {
     expect(fixture.reads()).toBe(2);
   });
 });
+
+describe("pullDb · delta de movimientos por partición", () => {
+  const idA = "aa000000-0000-4000-8000-000000000001";
+  const idB = "bb000000-0000-4000-8000-000000000002";
+  const idC = "cc000000-0000-4000-8000-000000000003";
+  const idD = "dd000000-0000-4000-8000-000000000004";
+  const row = (id: string, created_at: string) => ({ id, product_id: "p1", type: "entrada", quantity: 1, created_at });
+  const version = (token: string, count = 1) => ({ count, token: token.repeat(64) });
+  const setup = () => {
+    let fullReads = 0;
+    let currentRows = [row(idB, "2026-09-21T12:00:00.000200+00:00"), row(idA, "2026-09-21T12:00:00.000100+00:00")];
+    let current = version("e", 2);
+    let manifest: Record<string, ReturnType<typeof version>> = { aa: version("a"), bb: version("b") };
+    let deltaRows: unknown[] | null = null;
+    mocks.from.mockImplementation((table: string) => {
+      const query = {
+        order: () => query, eq: () => query, abortSignal: () => query,
+        range: async () => {
+          if (table === "bodega_movements") fullReads++;
+          return { data: table === "bodega_movements" ? currentRows : [], error: null };
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return { select: () => query };
+    });
+    mocks.rpc.mockImplementation(async (name: string) => ({
+      data: name === "nexora_history_fingerprints"
+        ? { movements: current, serialesPrevios: version("f", 0) }
+        : name === "nexora_movements_delta" ? { ...current, buckets: manifest, rows: deltaRows } : null,
+      error: null,
+    }));
+    return {
+      reads: () => fullReads,
+      change: (kind: "valid" | "incomplete" | "invalidDate" | "tooLarge") => {
+        current = version("1", 3);
+        manifest = { bb: version("b"), cc: version("c"), dd: version("d") };
+        const c = row(idC, "2026-09-21T07:00:00.000200-05:00");
+        const d = row(idD, "2026-09-21T12:00:00.000300+00:00");
+        currentRows = [d, currentRows[0], c];
+        deltaRows = kind === "valid" ? [c, d] : kind === "incomplete" ? [c] :
+          kind === "invalidDate" ? [{ ...c, created_at: "invalid" }, d] : null;
+      },
+    };
+  };
+  it("mantiene orden descendente, microsegundos, empate UUID y bajas", async () => {
+    const fixture = setup();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    fixture.change("valid");
+    const result = await pullDb(undefined, session.signal);
+    expect(fixture.reads()).toBe(1);
+    expect(result.movements.map(m => m.id)).toEqual([idD, idB, idC]);
+    expect(mocks.rpc).toHaveBeenCalledWith("nexora_movements_delta", { p_known: { aa: "a".repeat(64), bb: "b".repeat(64) } });
+  });
+  it.each(["incomplete", "invalidDate", "tooLarge"] as const)("recupera historial completo ante %s", async kind => {
+    const fixture = setup();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    fixture.change(kind);
+    const result = await pullDb(undefined, session.signal);
+    expect(fixture.reads()).toBe(2);
+    expect(result.movements.map(m => m.id)).toEqual([idD, idB, idC]);
+  });
+});
