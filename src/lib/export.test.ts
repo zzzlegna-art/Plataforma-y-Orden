@@ -798,7 +798,12 @@ stock: "Existencias",
 describe("PDF Emerald · tablas abiertas", () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
   it.each([4, 9])("conserva encabezados, última fila y paginación con %i columnas", (columns) => {
-    vi.stubGlobal("URL", Object.assign(class extends URL {}, { createObjectURL: () => "blob:report-test", revokeObjectURL: () => undefined }));
+    class ReportURL extends URL {}
+    Object.defineProperties(ReportURL, {
+      createObjectURL: { configurable: true, writable: true, value: () => "blob:report-test" },
+      revokeObjectURL: { configurable: true, writable: true, value: () => undefined },
+    });
+    vi.stubGlobal("URL", ReportURL);
     const head = Array.from({ length: columns }, (_, i) => "Columna " + (i + 1));
     const body = Array.from({ length: 100 }, (_, row) => Array.from({ length: columns }, (_, col) => col === 0 ? "REF-" + (row + 1) : col === 1 ? "Producto " + (row + 1) : row));
     const doc = exportPdf({ title: "Reporte", subtitle: "100 registros", head, body, filename: "prueba.pdf", highlightColumns: [0] });
