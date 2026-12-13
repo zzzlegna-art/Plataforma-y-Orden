@@ -107,7 +107,10 @@ describe("Pedido rápido · visibilidad de seriales", () => {
   it("muestra cinco IMEI agrupados de forma compacta, permite copiar y quitar sin cambiar el flujo", async () => {
     const user = userEvent.setup();
     render(<I18nextProvider i18n={i18n}><Almacen /></I18nextProvider>);
-    await user.click(screen.getByRole("combobox"));
+    // Abrir el select real por teclado: evita la captura de puntero simulada de jsdom.
+    const clienteSelect = screen.getByRole("combobox");
+    clienteSelect.focus();
+    await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     const scanner = screen.getByPlaceholderText("Escanea IMEI y presiona Enter");
     for (const serial of seriales) {
@@ -138,7 +141,10 @@ describe("Pedido rápido · visibilidad de seriales", () => {
   it("solicita color y cantidad una vez, completa el lote y pregunta de nuevo", async () => {
     const user = userEvent.setup();
     render(<I18nextProvider i18n={i18n}><Almacen withColors /></I18nextProvider>);
-    await user.click(screen.getByRole("combobox"));
+    // Abrir el select real por teclado: evita la captura de puntero simulada de jsdom.
+    const clienteSelect = screen.getByRole("combobox");
+    clienteSelect.focus();
+    await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[0] + "{Enter}");
     const config = screen.getByLabelText("Configurar lote de color");
@@ -166,7 +172,10 @@ describe("Pedido rápido · autoguardado", () => {
   it("recupera cliente, IMEI y color tras desmontar y volver a abrir la pantalla", async () => {
     const user = userEvent.setup();
     const first = render(<I18nextProvider i18n={i18n}><Almacen withColors /></I18nextProvider>);
-    await user.click(screen.getByRole("combobox"));
+    // Abrir el select real por teclado: evita la captura de puntero simulada de jsdom.
+    const clienteSelect = screen.getByRole("combobox");
+    clienteSelect.focus();
+    await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", { name: "Iphone America" }));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[0] + "{Enter}");
     const config = screen.getByLabelText("Configurar lote de color");
@@ -219,7 +228,10 @@ describe("Pedido desde Excel · recepción automática", () => {
     render(<I18nextProvider i18n={i18n}><Almacen excel /></I18nextProvider>);
     expect(screen.getByLabelText("Recepción automática activada")).toBeTruthy();
     expect(screen.queryByRole("button", {name:/Tradicional/})).toBeNull();
-    await user.click(screen.getByRole("combobox"));
+    // Abrir el select real por teclado: evita la captura de puntero simulada de jsdom.
+    const clienteSelect = screen.getByRole("combobox");
+    clienteSelect.focus();
+    await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", {name:"Iphone America"}));
     const missing=Array.from({length:10},(_,digit)=>"35600000000001"+digit).find(luhnValido)!;
     const workbook=XLSX.utils.book_new();
