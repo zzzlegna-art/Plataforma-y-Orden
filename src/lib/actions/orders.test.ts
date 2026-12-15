@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DomainError, emptyDb } from "../db";
-import { pedidoDeSerialDesvinculado, recuperarSerialDesvinculado } from "./units";
+import { pedidoDeSerialDesvinculado, recuperarSerialDesvinculado, asignarColorUnit } from "./units";
 import type { Actor, Order, OrderItem, Product, Unit } from "../types";
 import { confirmarPreparacionPedido, confirmarDespachoPedido, editarCantidadReferencia, regresarPedidoASerializacion, serializarImeiPedido, quitarImeiPedido, cancelarPedido, quitarSerialDespachado, cancelarPedidoDespachado } from "./orders";
 
@@ -275,4 +275,12 @@ describe("color temporal durante la serialización", () => {
     expect(db.units[0].status).toBe("en_bodega");
     expect(db.units[0].color).toBeUndefined();
   });
+});
+
+it("impide asignar color manualmente a un IMEI sin pedido", () => {
+  const db=emptyDb();
+  db.products.push({...producto,colorVariants:[{color:"Negro"}]});
+  db.units.push({...unidad});
+  expect(()=>asignarColorUnit(db,actor,{id:unidad.id,color:"Negro"})).toThrow(/serializar el IMEI/);
+  expect(db.units[0].color).toBeUndefined();
 });
