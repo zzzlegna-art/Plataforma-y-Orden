@@ -298,15 +298,9 @@ export const serializarImeiPedido = (
     return !colorLinea || !colorUnidad || colorLinea === colorUnidad;
   }).filter(tieneCupo);
   const seleccionada = input.orderItemId ? compatibles.find(item => item.id === input.orderItemId) : undefined;
-  // Respetar la tarjeta seleccionada. Si el IMEI ya tiene color registrado,
-  // se puede orientar a otra línea compatible de la MISMA referencia/condición.
-  // Si falta color, nunca elegir otra tarjeta por suposición.
-  const otraCompatible = input.orderItemId && colorUnidad
-    ? compatibles.filter(item => normalizarColor(item.color).toLocaleLowerCase("es") === colorUnidad)
-    : [];
-  const linea = input.orderItemId
-    ? seleccionada ?? (otraCompatible.length === 1 ? otraCompatible[0] : undefined)
-    : compatibles[0];
+  // La tarjeta elegida expresa el color físico que está escaneando el operador.
+  // No redirigir a otro color automáticamente: el dato histórico puede estar equivocado.
+  const linea = input.orderItemId ? seleccionada : compatibles[0];
   if (!linea) {
     const nombre = product?.name ?? "esta referencia";
     if (!lineasProducto.length) throw new DomainError("El IMEI corresponde a " + nombre + ", referencia que no está en este pedido.");
