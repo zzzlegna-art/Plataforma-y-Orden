@@ -318,7 +318,7 @@ export const confirmReception = (
       // Reingreso: se reactiva la unidad existente conservando su historial.
       liberada.productId = item.productId;
       liberada.condition = item.condition;
-      liberada.color = item.color;
+      liberada.color = undefined;
       liberada.status = "en_bodega";
       liberada.receptionId = reception.id;
       liberada.location = undefined;
@@ -341,7 +341,7 @@ export const confirmReception = (
       productId: item.productId,
       serial: item.serial,
       condition: item.condition,
-      color: item.color,
+      color: undefined,
       status: "en_bodega",
       receptionId: reception.id,
       receivedAt: reception.receivedAt,

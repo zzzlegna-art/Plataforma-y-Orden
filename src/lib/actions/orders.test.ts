@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DomainError, emptyDb } from "../db";
-import { pedidoDeSerialDesvinculado, recuperarSerialDesvinculado } from "./units";
+import { pedidoDeSerialDesvinculado, recuperarSerialDesvinculado, asignarColorUnit } from "./units";
 import type { Actor, Order, OrderItem, Product, Unit } from "../types";
-import { confirmarPreparacionPedido, confirmarDespachoPedido, editarCantidadReferencia, regresarPedidoASerializacion, serializarImeiPedido } from "./orders";
+import { confirmarPreparacionPedido, confirmarDespachoPedido, editarCantidadReferencia, regresarPedidoASerializacion, serializarImeiPedido, quitarImeiPedido, cancelarPedido, quitarSerialDespachado, cancelarPedidoDespachado } from "./orders";
 
 const actor: Actor = { id: "admin-test", email: "admin@example.test", fullName: "Prueba", role: "admin" };
 const producto: Product = {
@@ -172,4 +172,115 @@ describe("recuperación administrativa de un IMEI desvinculado", () => {
     expect(db.units[0].status).toBe("vendido");
     expect(db.movements).toHaveLength(2);
   });
+});
+
+describe("serialización por color con líneas del mismo producto", () => {
+  const preparar = () => {
+    const db = emptyDb();
+    db.products.push({...producto, colorVariants:[{color:"Borgoña"},{color:"Negro"},{color:"Azul"}]});
+    db.orders.push({...pedido});
+    db.orderItems.push({...linea,id:"borgona",quantity:10,color:"Borgoña"},{...linea,id:"negro",quantity:5,color:"Negro"});
+    return db;
+  };
+  it("no redirige el IMEI a otro color si el operador eligió una línea distinta", () => {
+    const db=preparar();
+    db.units.push({...unidad,color:"Borgoña"});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/Borgoña, no Negro/);
+    expect(db.orderItemUnits).toHaveLength(0);
+    const result=serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"borgona"});
+    expect(result.orderItemId).toBe("borgona");
+    expect(result.color).toBe("Borgoña");
+  });
+  it("permite serializar sin color registrado en la línea elegida", () => {
+    const db=preparar();
+    db.units.push({...unidad});
+    const result=serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    expect(result.orderItemId).toBe("negro");
+    expect(db.units[0].color).toBe("Negro");
+  });
+  it("no modifica colores incompatibles ni registra movimientos", () => {
+    const db=preparar();
+    db.units.push({...unidad,color:"Azul"});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/Azul, no Negro/);
+    expect(db.units[0].color).toBe("Azul");
+    expect(db.orderItemUnits).toHaveLength(0);
+    expect(db.movements).toHaveLength(0);
+  });
+  it("no cambia de línea por suposición si el IMEI no tiene color y la elegida está completa", () => {
+    const db=preparar();
+    db.units.push({...unidad});
+    const black=db.orderItems.find(i=>i.id==="negro")!;
+    black.quantity=1;
+    db.orderItemUnits.push({id:"prev",orderItemId:"negro",unitId:"otro",createdAt:pedido.createdAt});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/ya está completa/);
+    expect(db.orderItemUnits).toHaveLength(1);
+    expect(db.units[0].color).toBeUndefined();
+  });
+  it("mantiene la restricción de IMEI ya reservado y de condición incorrecta", () => {
+    const db=preparar();
+    db.units.push({...unidad,color:"Negro",condition:"seminuevo"});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/seminuevo/);
+    db.units[0].condition="nuevo";
+    db.orderItemUnits.push({id:"prev",orderItemId:"borgona",unitId:unidad.id,createdAt:pedido.createdAt});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow("errors.unitAlreadyAssigned");
+    expect(db.orderItemUnits).toHaveLength(1);
+  });
+});
+
+describe("color temporal durante la serialización", () => {
+  const preparar = () => {
+    const db = emptyDb();
+    db.products.push({...producto,colorVariants:[{color:"Negro"},{color:"Borgoña"}]});
+    db.orders.push({...pedido});
+    db.orderItems.push({...linea,id:"negro",color:"Negro",quantity:1},{...linea,id:"borgona",color:"Borgoña",quantity:1});
+    db.units.push({...unidad});
+    return db;
+  };
+  it("retirar un IMEI borra el color y permite asignarlo a otro color", () => {
+    const db=preparar();
+    serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"borgona"});
+    expect(db.units[0].color).toBe("Borgoña");
+    quitarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial});
+    expect(db.units[0].color).toBeUndefined();
+    expect(db.units[0].status).toBe("en_bodega");
+    expect(db.orderItemUnits).toHaveLength(0);
+    serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    expect(db.units[0].color).toBe("Negro");
+  });
+  it("cancelar preparación quita el color de unidades devueltas", () => {
+    const db=preparar();
+    serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    cancelarPedido(db,actor,{orderId:pedido.id,motivo:"Prueba"});
+    expect(db.units[0].color).toBeUndefined();
+    expect(db.orderItemUnits).toHaveLength(0);
+  });
+  it("conserva el color al despachar y lo limpia al devolver por edición", () => {
+    const db=preparar();
+    db.orderItems=db.orderItems.filter(i=>i.id==="negro");
+    serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    confirmarPreparacionPedido(db,actor,{orderId:pedido.id});
+    confirmarDespachoPedido(db,actor,{orderId:pedido.id});
+    expect(db.units[0].color).toBe("Negro");
+    quitarSerialDespachado(db,actor,{orderId:pedido.id,imei:unidad.serial,observacion:"Prueba"});
+    expect(db.units[0].status).toBe("en_bodega");
+    expect(db.units[0].color).toBeUndefined();
+  });
+  it("anular un despacho devuelve el IMEI sin color", () => {
+    const db=preparar();
+    db.orderItems=db.orderItems.filter(i=>i.id==="negro");
+    serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    confirmarPreparacionPedido(db,actor,{orderId:pedido.id});
+    confirmarDespachoPedido(db,actor,{orderId:pedido.id});
+    cancelarPedidoDespachado(db,actor,{orderId:pedido.id,motivo:"Prueba"});
+    expect(db.units[0].status).toBe("en_bodega");
+    expect(db.units[0].color).toBeUndefined();
+  });
+});
+
+it("impide asignar color manualmente a un IMEI sin pedido", () => {
+  const db=emptyDb();
+  db.products.push({...producto,colorVariants:[{color:"Negro"}]});
+  db.units.push({...unidad});
+  expect(()=>asignarColorUnit(db,actor,{id:unidad.id,color:"Negro"})).toThrow(/serializar el IMEI/);
+  expect(db.units[0].color).toBeUndefined();
 });

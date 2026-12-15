@@ -33,11 +33,14 @@ const assertNotComprometida = (db: Db, unit: Unit) => {
   if (activeAssignment) throw new DomainError("errors.unitInOrder");
 };
 
-/** Permite clasificar IMEI ya recibidos, sin tocar ventas ni pedidos comprometidos. */
+/** No permite preclasificar por color unidades que aún no tienen pedido. */
 export const asignarColorUnit = (db: Db, actor: Actor, input: { id: string; color: string }): Unit => {
   requirePermission(actor, "inventory.manage");
   const unit = findUnit(db, input.id);
   assertNotComprometida(db, unit);
+  if (!db.orderItemUnits.some(row => row.unitId === unit.id)) {
+    throw new DomainError("El color se asigna al serializar el IMEI en un pedido.");
+  }
   const product = db.products.find((p) => p.id === unit.productId);
   const variant = variantePorColor(product, input.color);
   if (!variant) throw new DomainError("Selecciona un color registrado en la referencia.");
@@ -87,6 +90,7 @@ export const setUnitStatus = (
 
   const previous = unit.status;
   unit.status = input.status;
+  if (input.status === "en_bodega" && !db.orderItemUnits.some(row => row.unitId === unit.id)) unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId,
     unitId: unit.id,
@@ -145,6 +149,7 @@ export const recuperarSerialDesvinculado = (
   const order = pedidoDeSerialDesvinculado(db, unit);
   if (!order) throw new DomainError("No se puede recuperar este IMEI: revisa sus pedidos, garantías y movimientos.");
   unit.status = "en_bodega";
+  unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId, unitId: unit.id, type: "devolucion",
     referenceType: "pedido", referenceId: order.id,
@@ -202,6 +207,7 @@ export const reingresarUnit = (
   if (unit.status !== "liberado") throw new DomainError("errors.unitNotLiberada");
 
   unit.status = input.status;
+  if (!db.orderItemUnits.some(row => row.unitId === unit.id)) unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId,
     unitId: unit.id,

@@ -273,7 +273,7 @@ export const serializarImeiPedido = (
   db: Db,
   actor: Actor,
   input: { orderId: string; imei: string; orderItemId?: string },
-): { producto: string; condicion?: UnitCondition; orderItemId: string } => {
+): { producto: string; condicion?: UnitCondition; orderItemId: string; color?: string } => {
   requirePermission(actor, "orders.manage");
   const order = findOrder(db, input.orderId);
   assertEnPreparacion(order);
@@ -288,29 +288,40 @@ export const serializarImeiPedido = (
     throw new DomainError("errors.unitAlreadyAssigned");
   }
   const product = db.products.find((p) => p.id === unit.productId);
-  const lineas = db.orderItems.filter((item) => {
-    if (item.orderId !== order.id || item.productId !== unit.productId || item.condition !== unit.condition) return false;
-    // El color no tiene que haberse registrado en recepción: se define al serializar.
-    if (product?.colorVariants?.length && !item.color) return false;
-    return !item.color || !unit.color ||
-      normalizarColor(item.color).toLocaleLowerCase("es") === normalizarColor(unit.color).toLocaleLowerCase("es");
-  });
-  const candidatas = input.orderItemId
-    ? lineas.filter((item) => item.id === input.orderItemId)
-    : lineas;
-  const linea = candidatas.find((item) => {
-    const asignados = db.orderItemUnits.filter((row) => row.orderItemId === item.id).length;
-    return asignados < item.quantity;
-  });
+  const lineasProducto = db.orderItems.filter(item => item.orderId === order.id && item.productId === unit.productId);
+  const lineasCondicion = lineasProducto.filter(item => item.condition === unit.condition);
+  const colorUnidad = normalizarColor(unit.color).toLocaleLowerCase("es");
+  const tieneCupo = (item: OrderItem) => db.orderItemUnits.filter(row => row.orderItemId === item.id).length < item.quantity;
+  const compatibles = lineasCondicion.filter(item => {
+    const colorLinea = normalizarColor(item.color).toLocaleLowerCase("es");
+    if (product?.colorVariants?.length && !colorLinea) return false;
+    return !colorLinea || !colorUnidad || colorLinea === colorUnidad;
+  }).filter(tieneCupo);
+  const seleccionada = input.orderItemId ? compatibles.find(item => item.id === input.orderItemId) : undefined;
+  // La tarjeta elegida expresa el color físico que está escaneando el operador.
+  // No redirigir a otro color automáticamente: el dato histórico puede estar equivocado.
+  const linea = input.orderItemId ? seleccionada : compatibles[0];
   if (!linea) {
-    if (product?.colorVariants?.length &&
-        db.orderItems.some((item) => item.orderId === order.id &&
-          item.productId === unit.productId && item.condition === unit.condition && !item.color)) {
+    const nombre = product?.name ?? "esta referencia";
+    if (!lineasProducto.length) throw new DomainError("El IMEI corresponde a " + nombre + ", referencia que no está en este pedido.");
+    if (!lineasCondicion.length) throw new DomainError("El IMEI de " + nombre + " está registrado como " + unit.condition + "; el pedido solicita otra condición.");
+    const seleccion = lineasCondicion.find(item => item.id === input.orderItemId);
+    if (seleccion && colorUnidad && normalizarColor(seleccion.color) && normalizarColor(seleccion.color).toLocaleLowerCase("es") !== colorUnidad) {
+      throw new DomainError("El IMEI de " + nombre + " está registrado como " + unit.color + ", no " + seleccion.color + ". Revisa el color del equipo y la línea del pedido.");
+    }
+    if (product?.colorVariants?.length && lineasCondicion.some(item => !normalizarColor(item.color) && tieneCupo(item))) {
       throw new DomainError("Selecciona el color de esta referencia antes de asignar el IMEI.");
     }
-    throw new DomainError("errors.noLineaDisponible", {
-      producto: db.products.find((p) => p.id === unit.productId)?.name ?? "",
-    });
+    if (seleccion && !tieneCupo(seleccion)) {
+      throw new DomainError("La línea de " + nombre + (seleccion.color ? " (" + seleccion.color + ")" : "") + " ya está completa. Selecciona una línea con cupo.");
+    }
+    if (compatibles.length && input.orderItemId) {
+      throw new DomainError("Selecciona la línea compatible con la referencia, condición y color del IMEI.");
+    }
+    if (colorUnidad && !lineasCondicion.some(item => !normalizarColor(item.color) || normalizarColor(item.color).toLocaleLowerCase("es") === colorUnidad)) {
+      throw new DomainError("El IMEI de " + nombre + " está registrado como " + unit.color + " y no hay una línea de ese color en el pedido.");
+    }
+    throw new DomainError("errors.noLineaDisponible", { producto: nombre });
   }
   // El color se fija aquí, no en recepción. Nunca sobrescribir uno ya identificado.
   if (linea.color && !unit.color) {
@@ -333,7 +344,7 @@ export const serializarImeiPedido = (
     entityId: order.id,
     details: `${order.code} · ${imei}`,
   });
-  return { producto: product?.name ?? "", condicion: linea.condition, orderItemId: linea.id };
+  return { producto: product?.name ?? "", condicion: linea.condition, orderItemId: linea.id, color: linea.color };
 };
 
 /** Revierte una salida antigua de preparación si el pedido aún no fue despachado. */
@@ -380,6 +391,7 @@ export const quitarImeiPedido = (
   }
   restaurarSalidaPendiente(db, actor, order, unit);
   db.orderItemUnits = db.orderItemUnits.filter((r) => r.id !== row.id);
+  if (unit.status === "en_bodega" && !db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId,
     unitId: unit.id,
@@ -617,13 +629,18 @@ export const cancelarPedido = (
     throw new DomainError("errors.orderNotEditable");
   }
   const itemIds = orderItems(db, order.id).map((item) => item.id);
-  for (const row of db.orderItemUnits.filter((assignment) => itemIds.includes(assignment.orderItemId))) {
+  const retiradas = db.orderItemUnits.filter((assignment) => itemIds.includes(assignment.orderItemId));
+  for (const row of retiradas) {
     const unit = db.units.find((candidate) => candidate.id === row.unitId);
     if (unit) restaurarSalidaPendiente(db, actor, order, unit);
   }
   db.orderItemUnits = db.orderItemUnits.filter(
     (row) => !itemIds.includes(row.orderItemId),
   );
+  for (const row of retiradas) {
+    const unit = db.units.find(u => u.id === row.unitId);
+    if (unit?.status === "en_bodega" && !db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
+  }
   order.status = "cancelado";
   order.notes = input.motivo?.trim() || order.notes;
   order.updatedAt = nowIso();
@@ -749,6 +766,7 @@ export const quitarSerialDespachado = (
   if (unit.status !== "vendido") throw new DomainError("errors.unitComprometida");
   db.orderItemUnits = db.orderItemUnits.filter((r) => r.id !== row.id);
   unit.status = "en_bodega";
+  if (!db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId,
     unitId: unit.id,
@@ -787,6 +805,7 @@ export const cancelarPedidoDespachado = (
   // Solo vuelven a bodega las unidades que siguen "vendido"; una que ya entró a
   // garantía, se liberó, etc. conserva su estado.
   let conservadas = 0;
+  const devueltas: Unit[] = [];
   db.orderItemUnits
     .filter((row) => itemIds.includes(row.orderItemId))
     .forEach((row) => {
@@ -794,6 +813,7 @@ export const cancelarPedidoDespachado = (
       if (unit && unit.status !== "vendido") conservadas += 1;
       if (unit && unit.status === "vendido") {
         unit.status = "en_bodega";
+        devueltas.push(unit);
         logMovement(db, actor, {
           productId: unit.productId,
           unitId: unit.id,
@@ -805,6 +825,9 @@ export const cancelarPedidoDespachado = (
       }
     });
   db.orderItemUnits = db.orderItemUnits.filter((row) => !itemIds.includes(row.orderItemId));
+  for (const unit of devueltas) {
+    if (!db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
+  }
 
   const motivo = input.motivo?.trim();
   order.status = "cancelado";
