@@ -391,6 +391,7 @@ export const quitarImeiPedido = (
   }
   restaurarSalidaPendiente(db, actor, order, unit);
   db.orderItemUnits = db.orderItemUnits.filter((r) => r.id !== row.id);
+  if (unit.status === "en_bodega" && !db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId,
     unitId: unit.id,
@@ -628,13 +629,18 @@ export const cancelarPedido = (
     throw new DomainError("errors.orderNotEditable");
   }
   const itemIds = orderItems(db, order.id).map((item) => item.id);
-  for (const row of db.orderItemUnits.filter((assignment) => itemIds.includes(assignment.orderItemId))) {
+  const retiradas = db.orderItemUnits.filter((assignment) => itemIds.includes(assignment.orderItemId));
+  for (const row of retiradas) {
     const unit = db.units.find((candidate) => candidate.id === row.unitId);
     if (unit) restaurarSalidaPendiente(db, actor, order, unit);
   }
   db.orderItemUnits = db.orderItemUnits.filter(
     (row) => !itemIds.includes(row.orderItemId),
   );
+  for (const row of retiradas) {
+    const unit = db.units.find(u => u.id === row.unitId);
+    if (unit?.status === "en_bodega" && !db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
+  }
   order.status = "cancelado";
   order.notes = input.motivo?.trim() || order.notes;
   order.updatedAt = nowIso();
@@ -760,6 +766,7 @@ export const quitarSerialDespachado = (
   if (unit.status !== "vendido") throw new DomainError("errors.unitComprometida");
   db.orderItemUnits = db.orderItemUnits.filter((r) => r.id !== row.id);
   unit.status = "en_bodega";
+  if (!db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId,
     unitId: unit.id,
@@ -798,6 +805,7 @@ export const cancelarPedidoDespachado = (
   // Solo vuelven a bodega las unidades que siguen "vendido"; una que ya entró a
   // garantía, se liberó, etc. conserva su estado.
   let conservadas = 0;
+  const devueltas: Unit[] = [];
   db.orderItemUnits
     .filter((row) => itemIds.includes(row.orderItemId))
     .forEach((row) => {
@@ -805,6 +813,7 @@ export const cancelarPedidoDespachado = (
       if (unit && unit.status !== "vendido") conservadas += 1;
       if (unit && unit.status === "vendido") {
         unit.status = "en_bodega";
+        devueltas.push(unit);
         logMovement(db, actor, {
           productId: unit.productId,
           unitId: unit.id,
@@ -816,6 +825,9 @@ export const cancelarPedidoDespachado = (
       }
     });
   db.orderItemUnits = db.orderItemUnits.filter((row) => !itemIds.includes(row.orderItemId));
+  for (const unit of devueltas) {
+    if (!db.orderItemUnits.some(r => r.unitId === unit.id)) unit.color = undefined;
+  }
 
   const motivo = input.motivo?.trim();
   order.status = "cancelado";
