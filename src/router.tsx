@@ -33,6 +33,7 @@ const Panel = startupPage(() => import("./pages/panel"));
 const Pedidos = startupPage(() => import("./pages/pedidos"));
 const NuevoPedido = startupPage(() => import("./pages/pedidos/nuevo"));
 const PedidoRapido = startupPage(() => import("./pages/pedidos/rapido"));
+const PedidoImagen = startupPage(() => import("./pages/pedidos/imagen"));
 const PedidoDetalle = startupPage(() => import("./pages/pedidos/detalle"));
 const PedidoHistoricoDetalle = startupPage(() => import("./pages/pedidos/historial/detalle"));
 const Recepciones = startupPage(() => import("./pages/recepcion"));
@@ -132,6 +133,11 @@ export const routers = [
             path: "pedidos/rapido",
             name: "pedido-rapido",
             element: <RequirePermission permission="orders.manage"><PedidoRapido /></RequirePermission>,
+          },
+          {
+            path: "pedidos/imagen",
+            name: "pedido-imagen",
+            element: <RequirePermission permission="orders.manage"><PedidoImagen /></RequirePermission>,
           },
           {
             path: "pedidos/:orderId",
