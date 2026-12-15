@@ -4,8 +4,8 @@
   "version": "5.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/generate-brand-assets.mjs && vite",
-    "build": "node scripts/generate-brand-assets.mjs && vite build",
+    "dev": "node scripts/prepare-order-ocr.mjs && node scripts/generate-brand-assets.mjs && vite",
+    "build": "node scripts/prepare-order-ocr.mjs && node scripts/generate-brand-assets.mjs && vite build",
     "check": "node scripts/generate-brand-assets.mjs && pnpm lint && pnpm exec tsc --noEmit",
     "lint": "eslint .",
     "preview": "vite preview",
