@@ -27,3 +27,6 @@ backups/
 /public/favicon.ico
 /scripts/nexora-pdf-logo.b64
 /scripts/nexora-excel-logo.b64
+
+# Recursos OCR generados en compilación
+/public/nx-ocr/
