@@ -850,6 +850,7 @@ export const entregarGarantia = (
         const yaDisponible = unit.status === "en_bodega";
         const seguiaLigadaAVenta = db.orderItemUnits.some((row) => row.unitId === unit.id);
         unit.status = "en_bodega";
+        unit.color = undefined;
         unit.condition = "seminuevo";
         db.orderItemUnits = db.orderItemUnits.filter((row) => row.unitId !== unit.id);
         if (!yaDisponible || seguiaLigadaAVenta) {
@@ -1058,6 +1059,7 @@ export const devolverGarantiasABodega = (
       const yaDisponible = unidad.status === "en_bodega";
       const seguiaLigadaAVenta = db.orderItemUnits.some((row) => row.unitId === unidad!.id);
       unidad.status = "en_bodega";
+        unidad.color = undefined;
       unidad.condition = "seminuevo";
       db.orderItemUnits = db.orderItemUnits.filter((row) => row.unitId !== unidad!.id);
       if (pedido) {
@@ -1143,6 +1145,7 @@ export const devolverGarantia = (
     const pedido = pedidoDeUnidad(db, unit.id);
     db.orderItemUnits = db.orderItemUnits.filter((row) => row.unitId !== unit.id);
     unit.status = "en_bodega";
+        unit.color = undefined;
     unit.condition = "seminuevo";
 
     if (pedido) {
