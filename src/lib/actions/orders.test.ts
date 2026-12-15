@@ -173,3 +173,55 @@ describe("recuperación administrativa de un IMEI desvinculado", () => {
     expect(db.movements).toHaveLength(2);
   });
 });
+
+describe("serialización por color con líneas del mismo producto", () => {
+  const preparar = () => {
+    const db = emptyDb();
+    db.products.push({...producto, colorVariants:[{color:"Borgoña"},{color:"Negro"},{color:"Azul"}]});
+    db.orders.push({...pedido});
+    db.orderItems.push({...linea,id:"borgona",quantity:10,color:"Borgoña"},{...linea,id:"negro",quantity:5,color:"Negro"});
+    return db;
+  };
+  it("asigna el IMEI de color conocido a su única línea compatible aunque se escanee en otra", () => {
+    const db=preparar();
+    db.units.push({...unidad,color:"Borgoña"});
+    const result=serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    expect(result.orderItemId).toBe("borgona");
+    expect(result.color).toBe("Borgoña");
+    expect(db.units[0].color).toBe("Borgoña");
+  });
+  it("permite serializar sin color registrado en la línea elegida", () => {
+    const db=preparar();
+    db.units.push({...unidad});
+    const result=serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    expect(result.orderItemId).toBe("negro");
+    expect(db.units[0].color).toBe("Negro");
+  });
+  it("no modifica colores incompatibles ni registra movimientos", () => {
+    const db=preparar();
+    db.units.push({...unidad,color:"Azul"});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/Azul, no Negro/);
+    expect(db.units[0].color).toBe("Azul");
+    expect(db.orderItemUnits).toHaveLength(0);
+    expect(db.movements).toHaveLength(0);
+  });
+  it("no cambia de línea por suposición si el IMEI no tiene color y la elegida está completa", () => {
+    const db=preparar();
+    db.units.push({...unidad});
+    const black=db.orderItems.find(i=>i.id==="negro")!;
+    black.quantity=1;
+    db.orderItemUnits.push({id:"prev",orderItemId:"negro",unitId:"otro",createdAt:pedido.createdAt});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/ya está completa/);
+    expect(db.orderItemUnits).toHaveLength(1);
+    expect(db.units[0].color).toBeUndefined();
+  });
+  it("mantiene la restricción de IMEI ya reservado y de condición incorrecta", () => {
+    const db=preparar();
+    db.units.push({...unidad,color:"Negro",condition:"seminuevo"});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/seminuevo/);
+    db.units[0].condition="nuevo";
+    db.orderItemUnits.push({id:"prev",orderItemId:"borgona",unitId:unidad.id,createdAt:pedido.createdAt});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow("errors.unitAlreadyAssigned");
+    expect(db.orderItemUnits).toHaveLength(1);
+  });
+});
