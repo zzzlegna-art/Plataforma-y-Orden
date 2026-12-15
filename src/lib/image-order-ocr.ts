@@ -52,24 +52,34 @@ export async function prepareImageForOcr(file:File) {
       const value=gray>150?255:Math.min(255,gray*1.5);
       d[i]=d[i+1]=d[i+2]=value;
     }
-    const dark=(x:number,y:number)=>d[(y*w+x)*4]<135;
+    // Medir las líneas antes de borrar nada: las intersecciones y el JPEG
+    // pueden interrumpirlas, por lo que una secuencia continua no es fiable.
+    const rowCounts=new Uint32Array(h),colCounts=new Uint32Array(w);
+    for(let y=0;y<h;y++){
+      for(let x=0;x<w;x++){
+        if(d[(y*w+x)*4]<190){rowCounts[y]++;colCounts[x]++;}
+      }
+    }
     const clear=(x:number,y:number)=>{const i=(y*w+x)*4;d[i]=d[i+1]=d[i+2]=255;};
     for(let y=0;y<h;y++){
-      let start=-1;
-      for(let x=0;x<=w;x++){
-        if(x<w && dark(x,y)){if(start<0)start=x;}
-        else if(start>=0){if(x-start>w*.45)for(let i=start;i<x;i++)clear(i,y);start=-1;}
+      if(rowCounts[y]>w*.45){
+        for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)for(let x=0;x<w;x++)clear(x,yy);
       }
     }
     for(let x=0;x<w;x++){
-      let start=-1;
-      for(let y=0;y<=h;y++){
-        if(y<h && dark(x,y)){if(start<0)start=y;}
-        else if(start>=0){if(y-start>h*.35)for(let i=start;i<y;i++)clear(x,i);start=-1;}
+      if(colCounts[x]>h*.35){
+        for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++)for(let y=0;y<h;y++)clear(xx,y);
       }
     }
-    ctx.putImageData(pixels,0,0);
-    return canvas;
+    // El margen evita perder cabeceras o totales junto al borde de la captura.
+    const padded=document.createElement("canvas");
+    padded.width=w+48;padded.height=h+48;
+    const paddedCtx=padded.getContext("2d");
+    if(!paddedCtx)throw new Error("No se pudo preparar el margen de lectura.");
+    paddedCtx.fillStyle="#fff";paddedCtx.fillRect(0,0,padded.width,padded.height);
+    paddedCtx.putImageData(pixels,24,24);
+    canvas.width=0;canvas.height=0;
+    return padded;
   } finally { URL.revokeObjectURL(url); }
 }
 
