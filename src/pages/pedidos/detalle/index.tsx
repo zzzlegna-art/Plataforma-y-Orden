@@ -151,7 +151,13 @@ const PedidoDetalle = () => {
       return associated?.status === "en_preparacion" || associated?.status === "preparado";
     });
     // No rechazar por una copia local anterior a una recepción o devolución.
-    if (!unit || unit.status !== "en_bodega" || reservado) await refrescarSerial?.(serial);
+    const target = desdeLineaId ? db.orderItems.find(i => i.id === desdeLineaId && i.orderId === order.id) : undefined;
+    const colorKey = (color?: string) => (color ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase("es");
+    const discrepancia = unit && target && (unit.productId !== target.productId ||
+      unit.condition !== target.condition ||
+      (colorKey(unit.color) && colorKey(target.color) && colorKey(unit.color) !== colorKey(target.color)) ||
+      db.orderItemUnits.filter(a => a.orderItemId === target.id).length >= target.quantity);
+    if (!unit || unit.status !== "en_bodega" || reservado || discrepancia) await refrescarSerial?.(serial);
     const result = await runAction((db2, actor) =>
       serializarImeiPedido(db2, actor, { orderId: order.id, imei: serial, orderItemId: desdeLineaId }),
     );
@@ -160,7 +166,7 @@ const PedidoDetalle = () => {
       toast.success(t("order.unitAssigned"));
       return;
     }
-    const referencia = `${result.producto} · ${t(`condition.${result.condicion ?? "nuevo"}`)}`;
+    const referencia = `${result.producto} · ${t(`condition.${result.condicion ?? "nuevo"}`)}${result.color ? ` · ${result.color}` : ""}`;
     toast.warning(t("order.serialOtraReferencia", { serial, referencia }), { duration: 7000 });
     setLineaDestacada(result.orderItemId);
     if (temporizadorDestacada.current) window.clearTimeout(temporizadorDestacada.current);
