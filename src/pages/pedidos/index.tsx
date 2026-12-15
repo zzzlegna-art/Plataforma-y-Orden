@@ -2,7 +2,7 @@ import "./pedidos-premium.css";
 import "./pedidos-visual-v2.css";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ClipboardList, Download, Eye, FileSpreadsheet, FileText, Plus, Clock3, CircleDot, PackageCheck, Layers3, ScanLine, ChevronRight } from "lucide-react";
+import { ClipboardList, Download, Eye, FileSpreadsheet, FileText, Plus, Clock3, CircleDot, PackageCheck, Layers3, ScanLine, ImagePlus, ChevronRight } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -252,6 +252,7 @@ const Pedidos = () => {
               </Link>
             </Button>
             <Button variant="outline" asChild><Link to="/pedidos/rapido?excel=1"><FileSpreadsheet /> Pedido desde Excel</Link></Button>
+            <Button variant="outline" asChild><Link to="/pedidos/imagen"><ImagePlus /> Pedido desde imagen</Link></Button>
             <Button asChild className="nx-orders-create">
               <Link to="/pedidos/nuevo">
                 <Plus />
