@@ -182,13 +182,14 @@ describe("serialización por color con líneas del mismo producto", () => {
     db.orderItems.push({...linea,id:"borgona",quantity:10,color:"Borgoña"},{...linea,id:"negro",quantity:5,color:"Negro"});
     return db;
   };
-  it("asigna el IMEI de color conocido a su única línea compatible aunque se escanee en otra", () => {
+  it("no redirige el IMEI a otro color si el operador eligió una línea distinta", () => {
     const db=preparar();
     db.units.push({...unidad,color:"Borgoña"});
-    const result=serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"});
+    expect(()=>serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"negro"})).toThrow(/Borgoña, no Negro/);
+    expect(db.orderItemUnits).toHaveLength(0);
+    const result=serializarImeiPedido(db,actor,{orderId:pedido.id,imei:unidad.serial,orderItemId:"borgona"});
     expect(result.orderItemId).toBe("borgona");
     expect(result.color).toBe("Borgoña");
-    expect(db.units[0].color).toBe("Borgoña");
   });
   it("permite serializar sin color registrado en la línea elegida", () => {
     const db=preparar();
