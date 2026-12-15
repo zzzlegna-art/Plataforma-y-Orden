@@ -61,15 +61,16 @@ export default function PedidoImagen(){
   const scan=async(image:File)=>{
     if(busy.current)return;
     if(!["image/jpeg","image/png","image/webp"].includes(image.type)||image.size>15*1024*1024||!image.size){setError("Selecciona JPG, PNG o WEBP de hasta 15 MB.");return;}
-    busy.current=true;setReading(true);setProgress(0);setError("");setFile(image);setReviewed(false);setDuplicateOk(false);setDraft(empty);
+    busy.current=true;setReading(true);setProgress(0);setError("");setReviewed(false);setDuplicateOk(false);setReviewed(false);setDuplicateOk(false);setDraft(empty);
     try{
       const bytes=await crypto.subtle.digest("SHA-256",await image.arrayBuffer());
       const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
       const result=await readOrderImage(image,setProgress);
       if(!result.text.trim())throw new Error("No se encontró texto legible. Prueba otra imagen.");
+      setFile(image);
       interpret(result.text,hash);
       if(result.confidence<65)setError("Lectura poco nítida: revisa cuidadosamente todas las líneas.");
-    }catch(e){setError(e instanceof Error?e.message:"No se pudo leer la imagen.");}
+    }catch(e){setError((e instanceof Error?e.message:"No se pudo leer la imagen.")+" Se conserva el borrador anterior.");}
     finally{busy.current=false;setReading(false);}
   };
   const updateRow=(i:number,patch:Partial<ImageOrderRow>)=>change({rows:draft.rows.map((r,j)=>j===i?{...r,...patch}:r)});
