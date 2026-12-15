@@ -37,7 +37,7 @@ export function parseImageOrder(text: string, products: Product[] = []) {
     const line = raw.replace(/[|│]/g," ").trim().replace(/\s+/g," ");
     if (!line || /^[\W_]+$/.test(line)) continue;
     const key = normalizeImageOrderText(line);
-    const header = line.match(/^(?:referencias?[\s_-]*)?(usados?|seminuevos?|nuevos?)\b(.*)$/i);
+    const header = line.match(/\breferencias?[\s_-]*(usados?|seminuevos?|nuevos?)\b(.*)$/i) ?? line.match(/^(usados?|seminuevos?|nuevos?)\b(.*)$/i);
     if (header) {
       if (pending) { warnings.push("Sin cantidad: "+pending); pending=""; }
       condition = /^nuevo/i.test(header[1]) ? "nuevo" : "seminuevo";
