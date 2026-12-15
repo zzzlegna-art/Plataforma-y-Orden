@@ -54,11 +54,11 @@ export function parseImageOrder(text: string, products: Product[] = []) {
       continue;
     }
     const parsed = line.match(/^(.+?\D)\s+(\d+)\s*$/);
-    if (parsed && /\b(?:gb|tb)\b/i.test(parsed[1])) {
+    if (parsed && /\d+\s*(?:gb|tb)\b/i.test(parsed[1])) {
       if (pending) { warnings.push("Sin cantidad: "+pending); pending=""; }
       add(parsed[1].trim(), Number(parsed[2])); continue;
     }
-    if (/\b(?:gb|tb)\b/i.test(line)) {
+    if (/\d+\s*(?:gb|tb)\b/i.test(line)) {
       if (pending) warnings.push("Sin cantidad: "+pending);
       pending=line; continue;
     }
