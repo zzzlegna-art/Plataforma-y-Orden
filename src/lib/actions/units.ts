@@ -87,6 +87,7 @@ export const setUnitStatus = (
 
   const previous = unit.status;
   unit.status = input.status;
+  if (input.status === "en_bodega" && !db.orderItemUnits.some(row => row.unitId === unit.id)) unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId,
     unitId: unit.id,
@@ -145,6 +146,7 @@ export const recuperarSerialDesvinculado = (
   const order = pedidoDeSerialDesvinculado(db, unit);
   if (!order) throw new DomainError("No se puede recuperar este IMEI: revisa sus pedidos, garantías y movimientos.");
   unit.status = "en_bodega";
+  unit.color = undefined;
   logMovement(db, actor, {
     productId: unit.productId, unitId: unit.id, type: "devolucion",
     referenceType: "pedido", referenceId: order.id,
