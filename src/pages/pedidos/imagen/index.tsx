@@ -61,7 +61,7 @@ export default function PedidoImagen(){
   const scan=async(image:File)=>{
     if(busy.current)return;
     if(!["image/jpeg","image/png","image/webp"].includes(image.type)||image.size>15*1024*1024||!image.size){setError("Selecciona JPG, PNG o WEBP de hasta 15 MB.");return;}
-    busy.current=true;setReading(true);setProgress(0);setError("");setFile(image);
+    busy.current=true;setReading(true);setProgress(0);setError("");setFile(image);setReviewed(false);setDuplicateOk(false);setDraft(empty);
     try{
       const bytes=await crypto.subtle.digest("SHA-256",await image.arrayBuffer());
       const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
