@@ -32,12 +32,13 @@ import {
   pullSerialSnapshots,
   SERIAL_SNAPSHOT_BATCH_LIMIT,
   pushDb,
+  recuperarOperacionPendiente,
   suscribirCambios,
   type CambioRemoto,
   type InventoryLoadProgress,
 } from "@/lib/backend";
 import { cloneDb, DomainError, emptyDb } from "@/lib/db";
-import { currentOperationJournal, readOperationReceipt, type ReceiptStorage } from "@/lib/operation-receipts";
+import { acknowledgeOperationReceipt, currentOperationJournal, readOperationReceipt, type OperationReceipt, type ReceiptStorage } from "@/lib/operation-receipts";
 import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-refresh";
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
@@ -222,6 +223,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const refrescoPendienteRef = useRef(false);
   // No permitir nuevas escrituras sobre una copia cuyo guardado no fue confirmado.
   const guardadoSinConciliarRef = useRef(false);
+  const comprobanteRevisadoRef = useRef<{ session: number; key: string; id: string } | null>(null);
   const realtimeConectadoRef = useRef(false);
   // Turno para "leer inventario → ejecutar acción → aplicar en pantalla" y cola de guardados.
   const turnoAccionRef = useRef<Promise<void>>(Promise.resolve());
@@ -708,6 +710,62 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     [aplicarDb, liberarBloqueo, refrescar],
   );
 
+  /** Preparado para la interfaz de recuperación de la siguiente subfase.
+   * La revisión comparte el turno de escritura y no repite la captura. */
+  const leerOperacionPendiente = useCallback((): OperationReceipt | null => {
+    const actor = userRef.current;
+    if (!actor || sesionRef.current !== actor.id) return null;
+    const journal = currentOperationJournal(actor.id);
+    return readOperationReceipt(journal.storage, journal.key);
+  }, []);
+
+  const revisarOperacionPendiente = useCallback(async (): Promise<OperationReceipt | null> => {
+    const actor = userRef.current;
+    if (!actor || sesionRef.current !== actor.id) throw new DomainError("errors.notAuthenticated");
+    const session = intentoSesionRef.current;
+    const journal = currentOperationJournal(actor.id);
+    const vigente = () => intentoSesionRef.current === session && sesionRef.current === actor.id &&
+      userRef.current?.id === actor.id && currentOperationJournal(actor.id).key === journal.key;
+    let soltar: () => void = () => undefined;
+    const anterior = turnoAccionRef.current;
+    turnoAccionRef.current = new Promise<void>(resolve => { soltar = resolve; });
+    await anterior;
+    try {
+      comprobanteRevisadoRef.current = null;
+      if (!vigente()) throw new DomainError("errors.notAuthenticated");
+      if (!navigator.onLine) throw new DomainError("errors.saveFailed", { detalle: detalleTecnico("Reconecta para verificar el guardado.") });
+      const receipt = await recuperarOperacionPendiente(actor.id, journal);
+      if (!vigente()) throw new DomainError("errors.notAuthenticated");
+      if (!receipt) return null;
+      // Primero obtener una foto posterior a la resolución, nunca liberar la escritura
+      // por una descarga que pudo iniciarse antes de la confirmación/cancelación.
+      guardadoSinConciliarRef.current = true;
+      versionRef.current += 1;
+      await refrescar();
+      if (!vigente()) throw new DomainError("errors.notAuthenticated");
+      if (guardadoSinConciliarRef.current || refrescandoRef.current) {
+        throw new DomainError("errors.saveFailed", { detalle: detalleTecnico("El comprobante está resuelto, pero falta actualizar el inventario. Vuelve a revisar.") });
+      }
+      comprobanteRevisadoRef.current = { session, key: journal.key, id: receipt.operationId };
+      return receipt;
+    } finally {
+      soltar();
+    }
+  }, [refrescar]);
+
+  const reconocerOperacionPendiente = useCallback((operationId: string): boolean => {
+    const actor = userRef.current;
+    const revisado = comprobanteRevisadoRef.current;
+    if (!actor || sesionRef.current !== actor.id || !revisado ||
+      revisado.session !== intentoSesionRef.current || revisado.id !== operationId ||
+      guardadosRef.current > 0 || guardadoSinConciliarRef.current || refrescandoRef.current) return false;
+    const journal = currentOperationJournal(actor.id);
+    if (journal.key !== revisado.key) return false;
+    const acknowledged = acknowledgeOperationReceipt(journal.storage, journal.key, operationId);
+    if (acknowledged) comprobanteRevisadoRef.current = null;
+    return acknowledged;
+  }, []);
+
   const reintentarSesionOInventario = useCallback(async (motivo: "online" | "foreground" | "focus") => {
     if (userRef.current) {
       if (motivo === "online") await refrescar();
@@ -908,10 +966,13 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       aplicarCambios,
       refrescar,
       refrescarSerial,
+      leerOperacionPendiente,
+      revisarOperacionPendiente,
+      reconocerOperacionPendiente,
       login,
       logout,
     }),
-    [db, ready, user, run, aplicarCambios, refrescar, refrescarSerial, login, logout],
+    [db, ready, user, run, aplicarCambios, refrescar, refrescarSerial, leerOperacionPendiente, revisarOperacionPendiente, reconocerOperacionPendiente, login, logout],
   );
 
   // Solo se acepta la confirmación de la sesión que abrió el espacio actual.
