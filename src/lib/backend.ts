@@ -1265,8 +1265,7 @@ export const pushDb = async (previo: Db, siguiente: Db, operation?: { actorId: s
 };
 
 /** Review a saved operation for the currently authenticated actor. The RPC checks the actor. */
-export const recuperarOperacionPendiente = async (actorId: string) => {
-  const journal = currentOperationJournal(actorId);
+export const recuperarOperacionPendiente = async (actorId: string, journal = currentOperationJournal(actorId)) => {
   return recoverOperationReceipt((name, args) => nube.rpc(name, args), actorId, journal.storage, journal.key);
 };
 
