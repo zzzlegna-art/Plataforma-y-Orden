@@ -26,6 +26,7 @@ export interface AppValue {
   /** Consulta puntual del IMEI para recuperar cambios perdidos sin descargar todo. */
   refrescarSerial?: (serial: string) => Promise<Db | null>;
   /** Recuperación explícita: un comprobante pendiente no autoriza repetir la captura. */
+  estadoConexion?: { guardando: boolean; sincronizando: boolean; sincronizacionPendiente: boolean };
   leerOperacionPendiente?: () => OperationReceipt | null;
   revisarOperacionPendiente?: () => Promise<OperationReceipt | null>;
   reconocerOperacionPendiente?: (operationId: string) => boolean;
