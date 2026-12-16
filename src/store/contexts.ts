@@ -1,5 +1,6 @@
 import { createContext } from "react";
 import type { CambioRemoto } from "@/lib/backend";
+import type { OperationReceipt } from "@/lib/operation-receipts";
 import type { Actor, Role, Db } from "@/lib/types";
 
 export type RunAction = <T>(
@@ -24,6 +25,10 @@ export interface AppValue {
   refrescar: () => Promise<void>;
   /** Consulta puntual del IMEI para recuperar cambios perdidos sin descargar todo. */
   refrescarSerial?: (serial: string) => Promise<Db | null>;
+  /** Recuperación explícita: un comprobante pendiente no autoriza repetir la captura. */
+  leerOperacionPendiente?: () => OperationReceipt | null;
+  revisarOperacionPendiente?: () => Promise<OperationReceipt | null>;
+  reconocerOperacionPendiente?: (operationId: string) => boolean;
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
 }
