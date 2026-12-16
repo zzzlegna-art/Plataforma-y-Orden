@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, LogOut, Menu, Plus, Search, UserRound } from "lucide-react";
+import { ArchiveRestore, Copy, LogOut, Menu, Plus, Search, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useLocation, useMatch, useNavigate } from "react-router-dom";
 
@@ -85,7 +85,7 @@ export const Topbar = ({ onOpenMenu, nextSlot, nextFreeSlot, onOpenNext }: {
     (a, b) => b.to.length - a.to.length,
   )[0];
 
-  const title = location.pathname === "/pedidos/nuevo"
+  const title = location.pathname === "/recuperacion" ? "Centro de recuperación" : location.pathname === "/pedidos/nuevo"
     ? t("order.createTitle")
     : productMatch
       ? t("nav.productDetail")
@@ -161,6 +161,8 @@ export const Topbar = ({ onOpenMenu, nextSlot, nextFreeSlot, onOpenNext }: {
             <p className="truncate text-xs font-normal text-muted-foreground">{user?.email}</p>
           </DropdownMenuLabel>
           <div className="px-2 pb-2">{user ? <RoleBadge role={user.role} /> : null}</div>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild><Link to="/recuperacion"><ArchiveRestore className="mr-2 h-4 w-4"/>Centro de recuperación</Link></DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => void handleLogout()} className="text-destructive">
             <LogOut className="mr-2 h-4 w-4" />
