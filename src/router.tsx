@@ -1,6 +1,8 @@
 import { lazy, type ComponentType } from "react";
 import { Navigate, useRouteError } from "react-router-dom";
 import { StartupSettled } from "./store/startup-context";
+import { measureModule } from "./lib/monitor-session";
+import type { MonitorOperation } from "./lib/performance-monitor";
 
 import { RequireAuth, RequirePermission } from "./components/auth/require-auth";
 import { RequireSupplierReception } from "./components/auth/require-supplier-reception";
@@ -10,8 +12,8 @@ import PublicLanding from "./pages/public";
 import NotFound from "./pages/NotFound";
 
 // El marcador queda dentro de Suspense: no se monta mientras el import o la página suspendan.
-const startupPage = (load: () => Promise<{ default: ComponentType }>) => lazy(async () => {
-  const { default: Page } = await load();
+const startupPage = (operation: MonitorOperation, load: () => Promise<{ default: ComponentType }>) => lazy(async () => {
+  const { default: Page } = await measureModule(operation, load);
   return { default: function StartupPage() { return <><Page /><StartupSettled /></>; } };
 });
 
@@ -23,23 +25,23 @@ const StartupRouteError = () => {
 
 // Only load the pages needed for the current route. Keep authentication,
 // permission checks and the shared navigation shell available immediately.
-const Administracion = startupPage(() => import("./pages/administracion"));
-const Clientes = startupPage(() => import("./pages/clientes"));
-const Garantias = startupPage(() => import("./pages/garantias"));
-const GarantiaDetalle = startupPage(() => import("./pages/garantias/detalle"));
-const Inventario = startupPage(() => import("./pages/inventario"));
-const ProductoDetalle = startupPage(() => import("./pages/inventario/detalle"));
-const Panel = startupPage(() => import("./pages/panel"));
-const Pedidos = startupPage(() => import("./pages/pedidos"));
-const NuevoPedido = startupPage(() => import("./pages/pedidos/nuevo"));
-const PedidoRapido = startupPage(() => import("./pages/pedidos/rapido"));
-const PedidoImagen = startupPage(() => import("./pages/pedidos/imagen"));
-const PedidoDetalle = startupPage(() => import("./pages/pedidos/detalle"));
-const PedidoHistoricoDetalle = startupPage(() => import("./pages/pedidos/historial/detalle"));
-const RecoveryCenter = startupPage(() => import("./pages/recuperacion"));
-const Recepciones = startupPage(() => import("./pages/recepcion"));
-const NuevaRecepcion = startupPage(() => import("./pages/recepcion/nueva"));
-const TrazabilidadSeriales = startupPage(() => import("./pages/trazabilidad"));
+const Administracion = startupPage("module-administracion", () => import("./pages/administracion"));
+const Clientes = startupPage("module-clientes", () => import("./pages/clientes"));
+const Garantias = startupPage("module-garantias", () => import("./pages/garantias"));
+const GarantiaDetalle = startupPage("module-garantia-detalle", () => import("./pages/garantias/detalle"));
+const Inventario = startupPage("module-inventario", () => import("./pages/inventario"));
+const ProductoDetalle = startupPage("module-producto-detalle", () => import("./pages/inventario/detalle"));
+const Panel = startupPage("module-panel", () => import("./pages/panel"));
+const Pedidos = startupPage("module-pedidos", () => import("./pages/pedidos"));
+const NuevoPedido = startupPage("module-pedido-nuevo", () => import("./pages/pedidos/nuevo"));
+const PedidoRapido = startupPage("module-pedido-rapido", () => import("./pages/pedidos/rapido"));
+const PedidoImagen = startupPage("module-pedido-imagen", () => import("./pages/pedidos/imagen"));
+const PedidoDetalle = startupPage("module-pedido-detalle", () => import("./pages/pedidos/detalle"));
+const PedidoHistoricoDetalle = startupPage("module-pedido-historico", () => import("./pages/pedidos/historial/detalle"));
+const RecoveryCenter = startupPage("module-recuperacion", () => import("./pages/recuperacion"));
+const Recepciones = startupPage("module-recepciones", () => import("./pages/recepcion"));
+const NuevaRecepcion = startupPage("module-recepcion-nueva", () => import("./pages/recepcion/nueva"));
+const TrazabilidadSeriales = startupPage("module-seriales", () => import("./pages/trazabilidad"));
 
 export const routers = [
   {
