@@ -43,7 +43,7 @@ import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
 import { StartupContext } from "./startup-context";
-import { beginMonitoringSession, endMonitoringSession, startMeasurement } from "@/lib/monitor-session";
+import { beginMonitoringSession, endMonitoringSession, startMeasurement, startIncident } from "@/lib/monitor-session";
 
 /** Inventario vacío mientras no hay sesión: las rutas privadas no se muestran. */
 const DB_VACIA = emptyDb();
@@ -464,6 +464,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         const sesionInicial = intentoSesionRef.current;
         bloqueosRef.current += 1;
         let aplicada = false;
+        const incident = startIncident("synchronization");
         try {
           ultimoIntentoCompletoRef.current = Date.now();
           const servidor = await pullDb(undefined, descargaSesionRef.current?.signal);
@@ -483,6 +484,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           refrescoPendienteRef.current = true;
           fallosDescargaRef.current = Math.min(5, fallosDescargaRef.current + 1);
           setSincronizacionPendiente(true);
+          incident("operation");
           console.error("No se pudo resincronizar el inventario", error);
           return;
         } finally {
@@ -681,6 +683,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         }
 
         let fallo: DomainError | null = null;
+        const saveIncident = startIncident("server-write");
         try {
           // Los guardados salen de uno en uno y en orden.
           const tarea = colaGuardadoRef.current.then(() => {
@@ -700,6 +703,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
             } catch { /* Realtime y la consulta puntual siguen disponibles. */ }
           }
         } catch (error) {
+          if (vigente()) saveIncident("operation");
           console.error("No se pudo guardar en el servidor", error);
           fallo =
             error instanceof DomainError
@@ -755,6 +759,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     if (!actor || sesionRef.current !== actor.id) throw new DomainError("errors.notAuthenticated");
     const session = intentoSesionRef.current;
     const journal = currentOperationJournal(actor.id);
+    const recoveryIncident = startIncident("recovery");
     const vigente = () => intentoSesionRef.current === session && sesionRef.current === actor.id &&
       userRef.current?.id === actor.id && currentOperationJournal(actor.id).key === journal.key;
     let soltar: () => void = () => undefined;
@@ -780,6 +785,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       }
       comprobanteRevisadoRef.current = { session, key: journal.key, id: receipt.operationId };
       return receipt;
+    } catch (error) {
+      if (intentoSesionRef.current === session && sesionRef.current === actor.id) recoveryIncident(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "operation");
+      throw error;
     } finally {
       soltar();
     }
