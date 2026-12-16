@@ -29,6 +29,7 @@ import {
 } from "./backend";
 import { cloneDb, DomainError, emptyDb } from "./db";
 import type { Db } from "./types";
+import { readOperationReceipt, recoverOperationReceipt, type ReceiptStorage } from "./operation-receipts";
 
 const ahora = "2026-09-21T12:00:00.000Z";
 
@@ -161,6 +162,47 @@ describe("consultarPerfilSesion", () => {
   });
 });
 
+/** Model a committed RPC whose first response is lost. SQL locking is tested separately. */
+const receiptFixture = () => {
+  const actorId = "10000000-0000-4000-8000-000000000001";
+  const key = "test:operation:next-1";
+  const values = new Map<string, string>();
+  const storage: ReceiptStorage = { getItem: k => values.get(k) ?? null,
+    setItem: (k,v) => { values.set(k,v); }, removeItem: k => { values.delete(k); } };
+  const committed = new Map<string,string>();
+  let connected = true;
+  let dropResponses = 1;
+  mocks.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
+    expect(args.p_actor).toBe(actorId);
+    const id = String(args.p_operacion);
+    if (!connected) return { data: null, error: { message: "Failed to fetch" } };
+    if (name === "nexora_resolver_operacion") return {
+      data: { operation_id: id, status: committed.has(id) ? "confirmed" : "cancelled" }, error: null,
+    };
+    expect(name).toBe("nexora_guardar_operacion");
+    const payload = JSON.stringify(args.p_cambios);
+    const previous = committed.get(id);
+    if (previous !== undefined) expect(payload).toBe(previous);
+    else committed.set(id, payload);
+    if (dropResponses > 0) {
+      dropResponses -= 1;
+      return { data: null, error: { message: "Failed to fetch" } };
+    }
+    return { data: { ok: true, operation_id: id, status: "confirmed", replayed: previous !== undefined }, error: null };
+  });
+  return { actorId, key, storage, committed,
+    disconnectAfterCommit: () => {
+      const original = mocks.rpc.getMockImplementation()!;
+      mocks.rpc.mockImplementationOnce(async (name: string,args: Record<string,unknown>) => {
+        const result = await original(name,args);
+        connected = false;
+        return result;
+      });
+    },
+    reconnect: () => { connected = true; },
+  };
+};
+
 describe("recepción de 1.350 seriales sin guardados parciales", () => {
   const fixture = (cantidad = 1350) => {
     const previo = emptyDb();
@@ -225,6 +267,25 @@ describe("recepción de 1.350 seriales sin guardados parciales", () => {
     expect(mocks.registro).toEqual([]);
     expect(mocks.rpc.mock.calls[0][1].p_cambios.pasos.find(
       (p: { tabla: string }) => p.tabla === "bodega_units").filas).toHaveLength(8573);
+  });
+
+  it("una recepción de 1.350 equipos conserva el paquete completo y su ID al perder la respuesta", async () => {
+    const { previo, siguiente } = fixture();
+    const journal = receiptFixture();
+    await pushDb(previo, siguiente, journal);
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc.mock.calls[0]).toEqual(mocks.rpc.mock.calls[1]);
+    const pasos = mocks.rpc.mock.calls[0][1].p_cambios.pasos as ReturnType<typeof calcularPasos>;
+    expect(pasos.find(p => p.tabla === "bodega_units")).toMatchObject({ nuevos: expect.any(Array) });
+    expect(pasos.find(p => p.tabla === "bodega_units" && p.op === "upsert")?.op).toBe("upsert");
+    const units = pasos.find(p => p.tabla === "bodega_units");
+    const items = pasos.find(p => p.tabla === "bodega_reception_items");
+    expect(units?.op === "upsert" && units.filas.length).toBe(1350);
+    expect(items?.op === "borrar" && items.ids.length).toBe(1350);
+    expect(journal.committed.size).toBe(1);
+    expect(readOperationReceipt(journal.storage, journal.key)).toBeNull();
+    expect(mocks.registro).toEqual([]);
+    expect(previo.receptionItems).toHaveLength(1350);
   });
 
   it("no amplía el límite para una recepción con cambios ajenos", async () => {
@@ -1347,5 +1408,63 @@ describe("pullDb · delta de movimientos por partición", () => {
     const result = await pullDb(undefined, session.signal);
     expect(fixture.reads()).toBe(2);
     expect(result.movements.map(m => m.id)).toEqual([idD, idB, idC]);
+  });
+});
+
+describe("guardados de negocio con comprobante persistente", () => {
+  it("el despacho de un pedido no duplica movimientos si la respuesta se pierde", async () => {
+    const previo = antesDeDespachar();
+    const siguiente = despachado(previo);
+    const journal = receiptFixture();
+    await pushDb(previo, siguiente, journal);
+    expect(mocks.rpc.mock.calls[1]).toEqual(mocks.rpc.mock.calls[0]);
+    const pasos = mocks.rpc.mock.calls[0][1].p_cambios.pasos as ReturnType<typeof calcularPasos>;
+    expect(pasos.map(p => p.tabla)).toEqual(["bodega_orders","bodega_units","bodega_movements","bodega_audit_logs"]);
+    expect(journal.committed.size).toBe(1);
+    expect(mocks.registro).toEqual([]);
+  });
+
+  it("una garantía confirmada se recupera después de perder la red y no se vuelve a enviar", async () => {
+    const previo = antesDeDespachar();
+    const siguiente = cloneDb(previo);
+    siguiente.warranties.push({ id: "w1", code: "GAR-1", unitId: "u1", productId: "", reason: "no enciende", status: "recibido", receivedAt: ahora, createdBy: "" });
+    siguiente.warrantyEvents.push({ id: "we1", warrantyId: "w1", status: "recibido", createdBy: "", createdAt: ahora });
+    const journal = receiptFixture();
+    journal.disconnectAfterCommit();
+    await expect(pushDb(previo, siguiente, journal)).rejects.toMatchObject({ key: "errors.saveFailed" });
+    const receipt = readOperationReceipt(journal.storage, journal.key);
+    expect(receipt?.status).toBe("pending");
+    expect(journal.committed.size).toBe(1);
+    const requests = mocks.rpc.mock.calls.length;
+    journal.reconnect();
+    await expect(pushDb(previo, siguiente, journal)).rejects.toMatchObject({ key: "errors.saveFailed" });
+    expect(mocks.rpc).toHaveBeenCalledTimes(requests);
+    await expect(recoverOperationReceipt(mocks.rpc, journal.actorId, journal.storage, journal.key))
+      .resolves.toMatchObject({ operationId: receipt?.operationId, status: "confirmed" });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("nexora_resolver_operacion", { p_actor: journal.actorId, p_operacion: receipt?.operationId });
+    expect(journal.committed.size).toBe(1);
+    expect(mocks.registro).toEqual([]);
+  });
+
+  it("la eliminación de una asignación conserva el mismo comprobante y no reenvía por tablas", async () => {
+    const previo = antesDeDespachar();
+    const siguiente = cloneDb(previo);
+    siguiente.orderItemUnits = [];
+    const journal = receiptFixture();
+    await pushDb(previo, siguiente, journal);
+    expect(mocks.rpc.mock.calls[1]).toEqual(mocks.rpc.mock.calls[0]);
+    expect(mocks.rpc.mock.calls[0][1].p_cambios.pasos).toEqual([
+      expect.objectContaining({ op: "borrar", tabla: "bodega_order_item_units", ids: ["oiu1"] }),
+    ]);
+    expect(journal.committed.size).toBe(1);
+    expect(mocks.registro).toEqual([]);
+  });
+
+  it("no crea comprobantes ni llamadas al servidor cuando no hay cambios", async () => {
+    const db = antesDeDespachar();
+    const journal = receiptFixture();
+    await pushDb(db, cloneDb(db), journal);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(readOperationReceipt(journal.storage, journal.key)).toBeNull();
   });
 });
