@@ -36,6 +36,7 @@ const PedidoRapido = startupPage(() => import("./pages/pedidos/rapido"));
 const PedidoImagen = startupPage(() => import("./pages/pedidos/imagen"));
 const PedidoDetalle = startupPage(() => import("./pages/pedidos/detalle"));
 const PedidoHistoricoDetalle = startupPage(() => import("./pages/pedidos/historial/detalle"));
+const RecoveryCenter = startupPage(() => import("./pages/recuperacion"));
 const Recepciones = startupPage(() => import("./pages/recepcion"));
 const NuevaRecepcion = startupPage(() => import("./pages/recepcion/nueva"));
 const TrazabilidadSeriales = startupPage(() => import("./pages/trazabilidad"));
@@ -64,6 +65,11 @@ export const routers = [
             path: "panel",
             name: "panel",
             element: <RequirePermission permission="dashboard.view"><Panel /></RequirePermission>,
+          },
+          {
+            path: "recuperacion",
+            name: "recuperacion",
+            element: <RequirePermission permission="workspace.view"><RecoveryCenter /></RequirePermission>,
           },
           {
             path: "recepcion",
