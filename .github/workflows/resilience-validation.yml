@@ -48,3 +48,5 @@ jobs:
           for file in supabase/tests/operation_receipts_setup.sql supabase/pending/nexora_operation_receipts.sql supabase/tests/operation_receipts_test.sql; do
             docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d nexora_test -v ON_ERROR_STOP=1 < "$file" || exit 1
           done
+      - name: Verify overlapping transactions and delayed responses
+        run: python3 supabase/tests/operation_receipts_concurrency.py ${{ job.services.postgres.id }}
