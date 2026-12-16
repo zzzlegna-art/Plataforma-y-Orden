@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useContext, useState } from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -118,6 +118,58 @@ describe("AppProvider · confirmación sin estado optimista de recepción", () =
 
     resolver(undefined);
     await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("confirmada"));
+  });
+
+  it("sin conexión rechaza la confirmación antes de modificar o enviar la captura", async () => {
+    iniciar();
+    mocks.pushDb.mockResolvedValue(undefined);
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      render(<AppProvider><Harness /></AppProvider>);
+      await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("captura"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+      await waitFor(() => expect(screen.getByTestId("run-error").textContent).toContain("errors.saveFailed"));
+      expect(mocks.pushDb).not.toHaveBeenCalled();
+      expect(screen.getByTestId("receptions").textContent).toBe("captura");
+      online.mockReturnValue(true);
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+      await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("confirmada"));
+      expect(mocks.pushDb).toHaveBeenCalledTimes(1);
+    } finally { online.mockRestore(); }
+  });
+
+  it("no encadena un segundo guardado sobre el primero fallido y exige reconciliación", async () => {
+    const inicial = iniciar();
+    let rechazar!: (reason: Error) => void;
+    let recuperar = false;
+    mocks.pushDb.mockImplementationOnce(() => new Promise((_resolve, reject) => { rechazar = reject; }))
+      .mockResolvedValue(undefined);
+    mocks.pullDb.mockImplementation(async () => {
+      if (mocks.pushDb.mock.calls.length && !recuperar) throw new Error("network unavailable");
+      return inicial;
+    });
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<AppProvider><Harness /></AppProvider>);
+      await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("captura"));
+      fireEvent.click(screen.getByRole("button", { name: "Guardar cambio" }));
+      await waitFor(() => expect(mocks.pushDb).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId("products").textContent).toContain("optimistic");
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+      await act(async () => { rechazar(new Error("network unavailable")); });
+      await waitFor(() => expect(screen.getByTestId("run-error").textContent).toContain("errors.saveFailed"));
+      expect(mocks.pushDb).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("products").textContent).not.toContain("optimistic");
+      expect(screen.getByTestId("receptions").textContent).toBe("captura");
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" })); });
+      expect(mocks.pushDb).toHaveBeenCalledTimes(1);
+      recuperar = true;
+      await act(async () => { fireEvent(window, new Event("online")); });
+      await waitFor(() => expect(mocks.pullDb.mock.calls.length).toBeGreaterThanOrEqual(3));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+      await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("confirmada"));
+      expect(mocks.pushDb).toHaveBeenCalledTimes(2);
+    } finally { consoleSpy.mockRestore(); }
   });
 
   it("al fallar el servidor no muestra confirmación fantasma ni retira la captura", async () => {
