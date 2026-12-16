@@ -43,10 +43,18 @@ import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
 import { StartupContext } from "./startup-context";
-import { beginMonitoringSession, endMonitoringSession, startMeasurement, startIncident } from "@/lib/monitor-session";
+import { beginMonitoringSession, endMonitoringSession, startMeasurement, startIncident, startSyncMeasurement, observeConnection, observeRealtime, observeSyncPending, observeReceiptPending } from "@/lib/monitor-session";
 
 /** Inventario vacío mientras no hay sesión: las rutas privadas no se muestran. */
 const DB_VACIA = emptyDb();
+
+// Solo se inspecciona el comprobante local del espacio actual; no consulta el servidor.
+const observeLocalReceipt = (actorId: string) => {
+  try {
+    const journal = currentOperationJournal(actorId);
+    observeReceiptPending(Boolean(readOperationReceipt(journal.storage, journal.key)));
+  } catch { observeReceiptPending(null); }
+};
 
 /** Las bitácoras se muestran con lo más reciente primero. */
 const AL_INICIO = new Set(["auditLogs", "movements"]);
@@ -301,8 +309,11 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       if (sesionRef.current === id) return;
       startupMeasurementRef.current?.("cancelled");
       startupMeasurementRef.current = null;
-      if (id) beginMonitoringSession();
-      else endMonitoringSession();
+      if (id) {
+        beginMonitoringSession();
+        if (typeof navigator !== "undefined") observeConnection(navigator.onLine);
+        observeSyncPending(false);
+      } else endMonitoringSession();
       sesionRef.current = id;
       const intento = ++intentoSesionRef.current;
       descargaSesionRef.current?.abort();
@@ -349,6 +360,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           role: perfil.role === "admin" ? "admin" : "bodeguero",
         };
 
+        const finishInventory = startSyncMeasurement("inventory");
         try {
           setLoadingPhase("inventory");
           ultimoIntentoCompletoRef.current = Date.now();
@@ -358,9 +370,11 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           if (intentoSesionRef.current !== intento) return;
           setLoadingPhase("modules");
           aplicarDb(cargada);
+          finishInventory("success");
           guardadoSinConciliarRef.current = false;
         } catch (error) {
           if (intentoSesionRef.current !== intento) return;
+          finishInventory(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
           // Entrar con un inventario vacío o incompleto permitiría duplicar seriales:
           // mejor volver al login con un aviso.
           console.error("No se pudo cargar el inventario", error);
@@ -380,6 +394,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           setStartupPending(true);
         }
         aplicarUsuario(actor);
+        observeLocalReceipt(actor.id);
         if (!trackWorkspace) setLoadingPhase("finish");
       } catch (error) {
         // Si el perfil no se pudo consultar por un fallo temporal, deja la sesión
@@ -452,11 +467,15 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     if (!userRef.current || refrescandoRef.current) return;
     refrescandoRef.current = true;
     setSincronizando(true);
+    const finishSync = startSyncMeasurement("inventory");
+    let syncResult: Parameters<typeof finishSync>[0] = "cancelled";
+    const syncSession = intentoSesionRef.current;
     try {
       for (let intento = 0; intento < 3; intento += 1) {
         if (guardadosRef.current > 0) {
           // Se repetirá solo cuando termine el último guardado (ver run).
           refrescoPendienteRef.current = true;
+          syncResult = "deferred";
           return;
         }
         refrescoPendienteRef.current = false;
@@ -475,6 +494,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
             fallosDescargaRef.current = 0;
             setSincronizacionPendiente(false);
             aplicada = true;
+            syncResult = "success";
           }
         } catch (error) {
           // La copia local puede estar adelantada si el guardado anterior falló.
@@ -484,6 +504,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           refrescoPendienteRef.current = true;
           fallosDescargaRef.current = Math.min(5, fallosDescargaRef.current + 1);
           setSincronizacionPendiente(true);
+          syncResult = typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error";
           incident("operation");
           console.error("No se pudo resincronizar el inventario", error);
           return;
@@ -494,7 +515,10 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       }
       refrescoPendienteRef.current = true;
       setSincronizacionPendiente(true);
+      syncResult = "deferred";
     } finally {
+      finishSync(syncSession === intentoSesionRef.current ? syncResult : "cancelled");
+      if (syncSession === intentoSesionRef.current) observeSyncPending(refrescoPendienteRef.current || guardadoSinConciliarRef.current);
       refrescandoRef.current = false;
       setSincronizando(false);
     }
@@ -684,6 +708,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
         let fallo: DomainError | null = null;
         const saveIncident = startIncident("server-write");
+        const finishSave = startSyncMeasurement("save");
         try {
           // Los guardados salen de uno en uno y en orden.
           const tarea = colaGuardadoRef.current.then(() => {
@@ -694,6 +719,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           colaGuardadoRef.current = tarea.catch(() => undefined);
           await tarea;
           if (!vigente()) throw new DomainError("errors.notAuthenticated");
+          finishSave("success");
           // La notificación solo sale después del COMMIT, jamás al editar un borrador.
           if (canalLocalRef.current && userRef.current?.id === actor.id) {
             try {
@@ -703,6 +729,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
             } catch { /* Realtime y la consulta puntual siguen disponibles. */ }
           }
         } catch (error) {
+          finishSave(!vigente() ? "cancelled" : typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
           if (vigente()) saveIncident("operation");
           console.error("No se pudo guardar en el servidor", error);
           fallo =
@@ -723,6 +750,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
               } else if (liberarDespuesDeGuardar) {
                 aplicarDb(borrador);
               }
+              observeLocalReceipt(actor.id);
+              observeSyncPending(refrescoPendienteRef.current || guardadoSinConciliarRef.current);
             }
             guardadosRef.current -= 1;
             versionRef.current += 1;
@@ -760,6 +789,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     const session = intentoSesionRef.current;
     const journal = currentOperationJournal(actor.id);
     const recoveryIncident = startIncident("recovery");
+    const finishReceipt = startSyncMeasurement("receipt");
     const vigente = () => intentoSesionRef.current === session && sesionRef.current === actor.id &&
       userRef.current?.id === actor.id && currentOperationJournal(actor.id).key === journal.key;
     let soltar: () => void = () => undefined;
@@ -772,7 +802,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       if (!navigator.onLine) throw new DomainError("errors.saveFailed", { detalle: detalleTecnico("Reconecta para verificar el guardado.") });
       const receipt = await recuperarOperacionPendiente(actor.id, journal);
       if (!vigente()) throw new DomainError("errors.notAuthenticated");
-      if (!receipt) return null;
+      if (!receipt) { finishReceipt("deferred"); observeLocalReceipt(actor.id); return null; }
       // Primero obtener una foto posterior a la resolución, nunca liberar la escritura
       // por una descarga que pudo iniciarse antes de la confirmación/cancelación.
       guardadoSinConciliarRef.current = true;
@@ -784,8 +814,12 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         throw new DomainError("errors.saveFailed", { detalle: detalleTecnico("El comprobante está resuelto, pero falta actualizar el inventario. Vuelve a revisar.") });
       }
       comprobanteRevisadoRef.current = { session, key: journal.key, id: receipt.operationId };
+      finishReceipt("success");
+      observeLocalReceipt(actor.id);
       return receipt;
     } catch (error) {
+      finishReceipt(intentoSesionRef.current !== session ? "cancelled" : typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
+      if (intentoSesionRef.current === session && sesionRef.current === actor.id) observeLocalReceipt(actor.id);
       if (intentoSesionRef.current === session && sesionRef.current === actor.id) recoveryIncident(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "operation");
       throw error;
     } finally {
@@ -803,6 +837,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     if (journal.key !== revisado.key) return false;
     const acknowledged = acknowledgeOperationReceipt(journal.storage, journal.key, operationId);
     if (acknowledged) comprobanteRevisadoRef.current = null;
+    observeLocalReceipt(actor.id);
     return acknowledged;
   }, []);
 
@@ -830,13 +865,16 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     const alEnfocar = () => {
       if (document.visibilityState === "visible") void reintentarSesionOInventario("focus");
     };
-    const alRecuperarConexion = () => void reintentarSesionOInventario("online");
+    const alRecuperarConexion = () => { observeConnection(true); void reintentarSesionOInventario("online"); };
+    const alPerderConexion = () => observeConnection(false);
     document.addEventListener("visibilitychange", alVolver);
     window.addEventListener("online", alRecuperarConexion);
+    window.addEventListener("offline", alPerderConexion);
     window.addEventListener("focus", alEnfocar);
     return () => {
       document.removeEventListener("visibilitychange", alVolver);
       window.removeEventListener("online", alRecuperarConexion);
+      window.removeEventListener("offline", alPerderConexion);
       window.removeEventListener("focus", alEnfocar);
     };
   }, [reintentarSesionOInventario]);
@@ -943,6 +981,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     let desuscribir: (() => void) | undefined;
     let conectado = false;
     realtimeConectadoRef.current = false;
+    observeRealtime("connecting");
     const respaldo = window.setInterval(() => {
       if (!cancelado && !conectado && document.visibilityState === "visible") void refrescarAutomaticamente("fallback");
     }, 30_000);
@@ -973,12 +1012,13 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           const estabaConectado = conectado;
           conectado = estado === "SUBSCRIBED";
           realtimeConectadoRef.current = conectado;
+          observeRealtime(conectado ? "connected" : estado === "CLOSED" ? "closed" : estado === "CHANNEL_ERROR" || estado === "TIMED_OUT" ? "degraded" : "connecting");
           // Realtime no reproduce eventos perdidos antes de reconectar.
           if (conectado && !estabaConectado) void refrescar();
         },
       });
     })().catch((error: unknown) => {
-      if (!cancelado) console.warn("No se pudo iniciar tiempo real autenticado.", error);
+      if (!cancelado) { observeRealtime("degraded"); console.warn("No se pudo iniciar tiempo real autenticado.", error); }
     });
 
     return () => {
