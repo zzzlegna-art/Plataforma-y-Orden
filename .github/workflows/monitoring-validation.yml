@@ -18,7 +18,7 @@ jobs:
       - run: npm install --global pnpm@8.6.12
       - run: pnpm install --frozen-lockfile
       - run: node scripts/generate-brand-assets.mjs
-      - run: pnpm exec vitest run src/lib/performance-monitor.test.ts
+      - run: pnpm exec vitest run src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/store/app-provider.test.tsx
       - run: pnpm check
         if: always()
       - run: pnpm test
