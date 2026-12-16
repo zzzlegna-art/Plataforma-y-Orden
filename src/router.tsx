@@ -1,7 +1,7 @@
-import { lazy, type ComponentType } from "react";
+import { lazy, useEffect, useRef, type ComponentType } from "react";
 import { Navigate, useRouteError } from "react-router-dom";
 import { StartupSettled } from "./store/startup-context";
-import { measureModule } from "./lib/monitor-session";
+import { measureModule, startIncident } from "./lib/monitor-session";
 import type { MonitorOperation } from "./lib/performance-monitor";
 
 import { RequireAuth, RequirePermission } from "./components/auth/require-auth";
@@ -19,6 +19,12 @@ const startupPage = (operation: MonitorOperation, load: () => Promise<{ default:
 
 const StartupRouteError = () => {
   const error = useRouteError();
+  const reported = useRef(false);
+  useEffect(() => {
+    if (reported.current) return;
+    reported.current = true;
+    startIncident("ui-error")("render");
+  }, [error]);
   // No declarar módulos listos si falló la carga; dejar visible una salida recuperable.
   return <main className="flex min-h-screen items-center justify-center bg-background p-6"><StartupSettled outcome="blocked" /><section className="max-w-md space-y-4 text-center"><h1 className="text-xl font-semibold">No se pudo abrir esta sección</h1><p className="text-sm text-muted-foreground">Comprueba tu conexión y vuelve a intentar.</p><button type="button" className="rounded-lg bg-primary px-4 py-2 text-primary-foreground" onClick={() => window.location.reload()}>Reintentar</button>{error instanceof Error && import.meta.env.DEV ? <p className="text-xs">{error.message}</p> : null}</section></main>;
 };
