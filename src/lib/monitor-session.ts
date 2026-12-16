@@ -1,14 +1,31 @@
 import { createPerformanceMonitor, type MonitorOperation, type MonitorOutcome } from "./performance-monitor";
+import { createSyncMonitor, type SyncKind, type SyncResult, type RealtimeState } from "./sync-monitor";
 import { classifyHttpIncident, createIncidentJournal, moduleForPath, type IncidentKind } from "./incident-journal";
 
 /** Only memory for the active authenticated session in this browser tab. */
 const monitor = createPerformanceMonitor();
 const incidents = createIncidentJournal();
+const sync = createSyncMonitor();
 let active = false;
-export const beginMonitoringSession = () => { monitor.reset(); incidents.reset(); active = true; };
-export const endMonitoringSession = () => { active = false; monitor.reset(); incidents.reset(); };
+export const beginMonitoringSession = () => { monitor.reset(); incidents.reset(); sync.reset(); active = true; };
+export const endMonitoringSession = () => { active = false; monitor.reset(); incidents.reset(); sync.reset(); };
 export const monitoringSummary = () => monitor.summary();
 export const incidentSummary = () => incidents.summary();
+export const synchronizationSummary = () => sync.summary();
+export const observeConnection = (online: boolean) => { if(active) sync.connection(online); };
+export const observeRealtime = (state: RealtimeState) => { if(active) sync.channel(state); };
+export const observeSyncPending = (pending: boolean) => { if(active) sync.setPending(pending); };
+export const observeReceiptPending = (pending: boolean | null) => { if(active) sync.setReceipt(pending); };
+export const startSyncMeasurement = (kind: SyncKind) => {
+  if(!active) return (_result: SyncResult) => false;
+  const finish = sync.begin(kind);
+  const metric = startMeasurement(kind === "inventory" ? "synchronization" : kind === "save" ? "server-write" : "recovery");
+  return (result: SyncResult) => {
+    if(!finish(result)) return false;
+    metric(result === "deferred" ? "cancelled" : result);
+    return true;
+  };
+};
 const currentModule = () => typeof window === "undefined" ? null : moduleForPath(window.location.pathname);
 export const startIncident = (source: MonitorOperation, module: MonitorOperation | null = currentModule()) =>
   active ? incidents.begin(source, module) : (_kind: IncidentKind) => false;
