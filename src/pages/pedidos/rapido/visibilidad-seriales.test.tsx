@@ -21,6 +21,8 @@ import type { Db, Unit } from "@/lib/types";
 import { AppContext, type AppValue } from "@/store/contexts";
 import PedidoRapido from "./index";
 import { NEXT_SESSION_KEY } from "@/lib/next-workspaces";
+import { createOperationDraft, currentDraftScope } from "@/lib/operation-drafts";
+import { isRapidExcelCapture, type RapidExcelCapture } from "@/lib/order-recovery";
 import { quickOrderDraftKey, readQuickOrderDraft, writeQuickOrderDraft, clearConfirmedQuickOrderDraft } from "@/lib/quick-order-draft";
 
 const seriales = Array.from({ length: 5 }, (_, i) => "35000000000000" + i);
@@ -76,7 +78,15 @@ beforeAll(async () => {
   Element.prototype.hasPointerCapture = vi.fn().mockReturnValue(false);
   Element.prototype.releasePointerCapture = vi.fn();
 });
+const readCapture = () => {
+  const scope = currentDraftScope("admin", "quick-order", "new")!;
+  const journal=createOperationDraft({scope,validate:(v:unknown):v is {orderId:string;data:RapidExcelCapture}=>!!v&&typeof v==="object"&&typeof (v as {orderId?:unknown}).orderId==="string"&&isRapidExcelCapture((v as {data?:unknown}).data)});
+  const result=journal.read();
+  if(result.status!=="restored")throw Error("Expected recovered capture");
+  return result.snapshot.payload.data;
+};
 beforeEach(() => {
+  vi.stubEnv("VITE_SUPABASE_URL","https://fixture.supabase.co");
   window.localStorage.clear();
   window.sessionStorage.setItem(NEXT_SESSION_KEY, "1");
 });
@@ -84,6 +94,7 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
   window.sessionStorage.clear();
+  vi.unstubAllEnvs();
 });
 
 describe("Pedido rápido · visibilidad de seriales", () => {
@@ -158,7 +169,7 @@ describe("Pedido rápido · visibilidad de seriales", () => {
     expect(screen.getByText("Faltan 1 IMEI de este color.")).toBeTruthy();
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[1] + "{Enter}");
     expect(screen.queryByLabelText("Lote de color activo")).toBeNull();
-    expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.serials).toEqual(
+    expect(readCapture().quick.serials).toEqual(
       seriales.slice(0, 2).map(serial => ({ serial, color: "Negro" })));
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[2] + "{Enter}");
     const next = screen.getByLabelText("Configurar lote de color");
@@ -166,7 +177,7 @@ describe("Pedido rápido · visibilidad de seriales", () => {
     await user.keyboard("{ArrowDown}");
     await user.click(await screen.findByRole("option", { name: "Azul" }));
     await user.click(within(next).getByRole("button", { name: "Iniciar lote" }));
-    expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.serials[2]).toEqual({ serial: seriales[2], color: "Azul" });
+    expect(readCapture().quick.serials[2]).toEqual({ serial: seriales[2], color: "Azul" });
   });
 });
 
@@ -188,13 +199,13 @@ describe("Pedido rápido · autoguardado", () => {
     await user.clear(qty);
     await user.type(qty, "3");
     await user.click(within(config).getByRole("button", { name: "Iniciar lote" }));
-    expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.serials).toEqual([{ serial: seriales[0], color: "Negro" }]);
+    expect(readCapture().quick.serials).toEqual([{ serial: seriales[0], color: "Negro" }]);
     first.unmount();
     render(<I18nextProvider i18n={i18n}><Almacen withColors /></I18nextProvider>);
     expect(screen.queryByText("Borrador recuperado")).toBeNull();
     expect(screen.getByRole("button", { name: "Descartar borrador" })).toBeTruthy();
     expect(screen.getByText(seriales[0])).toBeTruthy();
-    expect(readQuickOrderDraft(quickOrderDraftKey("admin", 1)).draft.customerId).toBe("buyer");
+    expect(readCapture().quick.customerId).toBe("buyer");
     expect(screen.getByText("Faltan 2 IMEI de este color.")).toBeTruthy();
     await user.type(screen.getByPlaceholderText("Escanea IMEI y presiona Enter"), seriales[1] + "{Enter}");
     expect(screen.getByText("Faltan 1 IMEI de este color.")).toBeTruthy();
@@ -253,6 +264,12 @@ describe("Pedido desde Excel · recepción automática", () => {
     expect(confirm.disabled).toBe(true);
     await user.click(screen.getByRole("checkbox",{name:/Confirmo que los equipos están físicamente/}));
     expect(confirm.disabled).toBe(false);
+    expect(readCapture().excel.rows).toHaveLength(2);
+    cleanup();
+    render(<I18nextProvider i18n={i18n}><Almacen excel /></I18nextProvider>);
+    expect(await screen.findByText("pedido-prueba.xlsx")).toBeTruthy();
+    expect(screen.queryByRole("checkbox",{name:/Confirmo que los equipos están físicamente/})).toBeNull();
+    expect(readCapture().excel.rows.map(r=>r.serial)).toEqual([missing,seriales[0]]);
   });
   it("no limita la comprobación de equipos ausentes a 40",()=>{
     const source=readFileSync("src/pages/pedidos/rapido/index.tsx","utf8");
