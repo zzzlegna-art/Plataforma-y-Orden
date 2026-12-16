@@ -61,9 +61,10 @@ const reservedInActiveOrder = (db: Db, unitId: string): boolean =>
 export const crearPedidoRapidoPorSeriales = (
   db: Db,
   actor: Actor,
-  input: { customerId: string; serials: QuickOrderSerialInput[] },
+  input: { customerId: string; serials: QuickOrderSerialInput[]; recoveryOrderId?: string },
 ): Order => {
   requirePermission(actor, "orders.manage");
+  if (input.recoveryOrderId && db.orders.some(o => o.id === input.recoveryOrderId)) throw new DomainError("Este borrador ya tiene un pedido. Abre el pedido existente.");
   const customer = db.customers.find((candidate) => candidate.id === input.customerId);
   if (!customer) throw new DomainError("Selecciona el cliente del pedido.");
   if (!customer.isActive) throw new DomainError("El cliente seleccionado está inactivo.");
@@ -131,6 +132,7 @@ export const crearPedidoRapidoPorSeriales = (
   const order = createOrder(db, actor, {
     customerId: customer.id,
     lineas: [...lines.values()],
+    recoveryOrderId: input.recoveryOrderId,
   });
   for (const entry of resolved) {
     // Dos unidades del mismo modelo pueden tener distintos colores. La línea
