@@ -18,7 +18,7 @@ jobs:
       - run: npm install --global pnpm@8.6.12
       - run: pnpm install --frozen-lockfile
       - run: node scripts/generate-brand-assets.mjs
-      - run: pnpm exec vitest run src/lib/operation-drafts.test.ts src/lib/reception-recovery.test.ts src/lib/actions/receptions.test.ts src/pages/recepcion/nueva/codigo-interno-manual.test.tsx src/pages/recepcion/reception-premium.test.tsx src/lib/operation-receipts.test.ts src/store/app-provider.test.tsx src/components/layout/connection-indicator.test.tsx src/pages/pedidos/rapido/visibilidad-seriales.test.tsx
+      - run: pnpm exec vitest run src/lib/operation-drafts.test.ts src/hooks/use-order-capture.test.tsx src/pages/pedidos/nuevo/cantidad.test.tsx src/lib/actions/orders-quick.test.ts src/lib/actions/orders-excel.test.ts src/lib/image-order.test.ts src/lib/reception-recovery.test.ts src/lib/actions/receptions.test.ts src/pages/recepcion/nueva/codigo-interno-manual.test.tsx src/pages/recepcion/reception-premium.test.tsx src/lib/operation-receipts.test.ts src/store/app-provider.test.tsx src/components/layout/connection-indicator.test.tsx src/pages/pedidos/rapido/visibilidad-seriales.test.tsx
       - run: pnpm check
         if: always()
       - run: pnpm test
