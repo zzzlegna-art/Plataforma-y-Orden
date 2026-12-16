@@ -37,6 +37,7 @@ import {
   type InventoryLoadProgress,
 } from "@/lib/backend";
 import { cloneDb, DomainError, emptyDb } from "@/lib/db";
+import { currentOperationJournal, readOperationReceipt, type ReceiptStorage } from "@/lib/operation-receipts";
 import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-refresh";
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
@@ -581,6 +582,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       const sesionInicial = intentoSesionRef.current;
       const vigente = () => intentoSesionRef.current === sesionInicial &&
         userRef.current?.id === actor.id && sesionRef.current === actor.id;
+      let operation: { actorId: string; key: string; storage: ReceiptStorage } | undefined;
       const verificarEscritura = () => {
         if (!vigente()) throw new DomainError("errors.notAuthenticated");
         if (guardadoSinConciliarRef.current) throw new DomainError("errors.saveFailed", {
@@ -589,6 +591,18 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         if (typeof navigator !== "undefined" && navigator.onLine === false) throw new DomainError("errors.saveFailed", {
           detalle: detalleTecnico("Sin conexión. No se envió ninguna operación; conserva la captura y vuelve a intentarlo al reconectar."),
         });
+        try {
+          const journal = currentOperationJournal(actor.id);
+          if (operation && operation.key !== journal.key) throw new Error("Cambió el espacio de trabajo.");
+          if (readOperationReceipt(journal.storage, journal.key)) {
+            throw new Error("Hay una operación pendiente de revisar en este espacio de trabajo.");
+          }
+          operation = { actorId: actor.id, ...journal };
+        } catch (error) {
+          throw new DomainError("errors.saveFailed", {
+            detalle: detalleTecnico(error instanceof Error ? error.message : "No se pudo acceder al comprobante local."),
+          });
+        }
       };
 
       setGuardando((n) => n + 1);
@@ -639,7 +653,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           // Los guardados salen de uno en uno y en orden.
           const tarea = colaGuardadoRef.current.then(() => {
             verificarEscritura();
-            return pushDb(actual, borrador);
+            if (!operation) throw new DomainError("errors.saveFailed");
+            return pushDb(actual, borrador, operation);
           });
           colaGuardadoRef.current = tarea.catch(() => undefined);
           await tarea;
