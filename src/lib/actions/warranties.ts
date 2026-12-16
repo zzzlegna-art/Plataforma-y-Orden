@@ -200,15 +200,21 @@ const assertNoOpenWarranty = (db: Db, unit: Unit) => {
   if (open) throw new DomainError("errors.warrantyOpen", { code: open.code });
 };
 
+const assertNewRecoveryId = (db: Db, id?: string) => {
+  if (id && db.warranties.some(w => w.id === id)) throw new DomainError("Esta captura ya tiene una garantía registrada. Revisa el expediente existente.");
+};
+
 const receiveUnit = (
   db: Db,
   actor: Actor,
   unit: Unit,
   reason: string,
   saleOrder?: ReturnType<typeof findSaleForUnit>,
+  recoveryWarrantyId?: string,
 ): Warranty => {
+  assertNewRecoveryId(db, recoveryWarrantyId);
   const warranty: Warranty = {
-    id: createId(),
+    id: recoveryWarrantyId ?? createId(),
     code: newCode(db),
     unitId: unit.id,
     productId: unit.productId,
@@ -242,6 +248,7 @@ const receiveUnit = (
 export interface WarrantyItemInput {
   imei: string;
   observacion: string;
+  recoveryWarrantyId?: string;
 }
 
 export interface WarrantyItemResult {
@@ -267,7 +274,7 @@ const resultadoConError = (imei: string, error: unknown): WarrantyItemResult =>
 export const createWarrantyByImei = (
   db: Db,
   actor: Actor,
-  input: { imei: string; observacion: string },
+  input: WarrantyItemInput,
 ): Warranty => {
   requirePermission(actor, "warranties.manage");
   const unit = findUnitBySerial(db, input.imei);
@@ -277,7 +284,7 @@ export const createWarrantyByImei = (
   }
   assertNoOpenWarranty(db, unit);
   const reason = requireText(input.observacion, "errors.warrantyReasonRequired");
-  return receiveUnit(db, actor, unit, reason, findSaleForUnit(db, unit.id));
+  return receiveUnit(db, actor, unit, reason, findSaleForUnit(db, unit.id), input.recoveryWarrantyId);
 };
 
 /** Recibe varios equipos en garantía; devuelve el resultado por IMEI. */
@@ -303,7 +310,7 @@ export const createWarrantiesByImeis = (
 export const createWarrantySinImei = (
   db: Db,
   actor: Actor,
-  input: { codigoTemporal: string; referenciaManual: string; clienteManual: string; observacion: string },
+  input: { codigoTemporal: string; referenciaManual: string; clienteManual: string; observacion: string; recoveryWarrantyId?: string },
 ): Warranty => {
   requirePermission(actor, "warranties.manage");
   if (!esCodigoInterno(input.codigoTemporal)) {
@@ -312,6 +319,7 @@ export const createWarrantySinImei = (
   // Valida modelo, cliente, observación, colisiones y permisos como la recepción manual.
   const warranty = createWarrantyPrevia(db, actor, {
     imeiManual: input.codigoTemporal,
+    recoveryWarrantyId: input.recoveryWarrantyId,
     referenciaManual: input.referenciaManual,
     clienteManual: input.clienteManual,
     observacion: input.observacion,
@@ -339,11 +347,12 @@ export const createWarrantiesByImeisYSinSerial = (
     const warranty = item.sinImei
       ? createWarrantySinImei(db, actor, {
           codigoTemporal: item.imei,
+          recoveryWarrantyId: item.recoveryWarrantyId,
           referenciaManual: item.referenciaManual ?? "",
           clienteManual: item.clienteManual ?? "",
           observacion: item.observacion,
         })
-      : createWarrantyByImei(db, actor, { imei: item.imei, observacion: item.observacion });
+      : createWarrantyByImei(db, actor, item);
     return { imei: item.imei, ok: true, warrantyId: warranty.id };
   } catch (error) {
     return resultadoConError(item.imei, error);
@@ -443,6 +452,7 @@ export const createWarrantyPrevia = (
     clienteManual: string;
     fechaVentaManual?: string;
     observacion: string;
+    recoveryWarrantyId?: string;
   },
 ): Warranty => {
   requirePermission(actor, "warranties.manage");
@@ -467,8 +477,9 @@ export const createWarrantyPrevia = (
       isOpenWarranty(item.status),
   );
   if (abierta) throw new DomainError("errors.warrantyOpen", { code: abierta.code });
+  assertNewRecoveryId(db, input.recoveryWarrantyId);
   const warranty: Warranty = {
-    id: createId(),
+    id: input.recoveryWarrantyId ?? createId(),
     code: newCode(db),
     reason: requireText(input.observacion, "errors.warrantyReasonRequired"),
     status: "recibido",
@@ -492,6 +503,7 @@ export const createWarrantyPrevia = (
 };
 
 export interface WarrantyPreviaItemInput {
+  recoveryWarrantyId?: string;
   imeiManual: string;
   referenciaManual: string;
   clienteManual: string;
@@ -535,6 +547,7 @@ export const createWarrantiesPorImeiDesdePrevias = (
       const warranty = createWarrantyByImei(db, actor, {
         imei: item.imeiManual,
         observacion: item.observacion,
+        recoveryWarrantyId: item.recoveryWarrantyId,
       });
       warranty.clienteManual = clienteManual;
       warranty.referenciaManual = referenciaManual;
@@ -566,7 +579,7 @@ export const createWarrantyFallaInventario = (
       }
       assertNoOpenWarranty(db, unit);
       const reason = requireText(item.observacion, "errors.warrantyReasonRequired");
-      const warranty = receiveUnit(db, actor, unit, reason);
+      const warranty = receiveUnit(db, actor, unit, reason, undefined, item.recoveryWarrantyId);
       return { imei: item.imei, ok: true, warrantyId: warranty.id };
     } catch (error) {
       return resultadoConError(item.imei, error);
