@@ -1,6 +1,6 @@
 -- Pending migration for phase 1.2. Apply only with the validated phase 1 release.
 -- Receipts and inventory changes share one PostgreSQL transaction.
-create schema nexora_internal;
+create schema if not exists nexora_internal;
 revoke all on schema nexora_internal from public, anon, authenticated;
 grant usage on schema nexora_internal to authenticated;
 
