@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/backend", () => ({}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({ imprimirEtiquetas: vi.fn() }));
 vi.mock("@/lib/print-labels", () => ({ imprimirEtiquetas: mocks.imprimirEtiquetas }));
 
 import { emptyDb } from "@/lib/db";
+import { NEXT_SESSION_KEY } from "@/lib/next-workspaces";
 import type { Db } from "@/lib/types";
 import { esCodigoInterno } from "@/lib/imei";
 import { AppContext, type AppValue } from "@/store/contexts";
@@ -89,6 +90,8 @@ beforeAll(async () => {
   Object.defineProperty(Element.prototype, "setPointerCapture", { configurable: true, value: vi.fn() });
   Object.defineProperty(Element.prototype, "releasePointerCapture", { configurable: true, value: vi.fn() });
 });
+beforeEach(() => { vi.stubEnv("VITE_SUPABASE_URL","https://fixture.supabase.co"); localStorage.clear(); sessionStorage.setItem(NEXT_SESSION_KEY,"1"); });
+afterEach(() => { vi.unstubAllEnvs(); localStorage.clear(); sessionStorage.removeItem(NEXT_SESSION_KEY); });
 afterEach(cleanup);
 
 describe("Garantía previa · celular apagado, sin IMEI legible", () => {
