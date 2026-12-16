@@ -55,7 +55,7 @@ function RecoveryPage(){
     </header>
     {listing.error?<div role="alert" className="flex gap-2 text-sm text-destructive"><AlertTriangle className="size-5 shrink-0"/>No se pudo leer el almacenamiento local. No borres los datos del navegador.</div>:null}
     {blocked&&!listing.error?<div role="status" className="flex items-start gap-2 rounded-lg border border-amber-500/30 p-3 text-sm"><AlertTriangle className="size-5 shrink-0 text-amber-600 dark:text-amber-300"/><div><p className="font-medium">Revisión de guardados pendiente</p><p className="text-xs text-muted-foreground">Abre el indicador de conexión de la barra superior y verifica el resultado. Por seguridad, no se permite descartar capturas hasta completar la revisión.</p></div></div>:null}
-    <div className="flex items-baseline justify-between gap-2"><h2 className="text-base font-semibold">Capturas locales</h2><span className="text-sm tabular-nums text-muted-foreground">{listing.entries.length} pendientes de revisar</span></div>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><h2 className="text-base font-semibold">Capturas locales</h2><span className="text-sm tabular-nums text-muted-foreground">{listing.entries.length} pendientes de revisar</span></div>
     {!listing.error&&!listing.entries.length?<div className="grid justify-items-center gap-2 border-y py-14 text-center"><ShieldCheck className="size-9 text-primary" aria-hidden="true"/><p className="font-semibold">No hay capturas pendientes</p><p className="max-w-sm text-sm text-muted-foreground">Los borradores de este espacio aparecerán aquí cuando registres información sin terminar.</p><Button variant="outline" asChild size="sm" className="mt-3"><Link to="/panel">Volver al panel</Link></Button></div>:null}
     <div className="divide-y border-y">
       {listing.entries.map(entry=>{
@@ -72,7 +72,7 @@ function RecoveryPage(){
           <div className="ml-auto flex shrink-0 flex-wrap items-center gap-1.5">
             {entry.to?<Button asChild size="sm" variant="outline"><Link to={entry.to}>Continuar <ArrowRight className="size-4"/></Link></Button>:null}
             <ConfirmDialog trigger={<Button variant="ghost" size="sm" className="text-destructive" disabled={blocked||entry.locked||!entry.revision} aria-label={"Descartar "+entry.title}>Descartar</Button>}
-              title={"Descartar "+entry.title.toLowerCase()} description="Se eliminará únicamente esta copia local. Los pedidos, recepciones, garantías y movimientos ya guardados seguirán intactos. Revisa cualquier operación confirmada antes de continuar." confirmLabel="Descartar copia local" destructive onConfirm={()=>discard(entry)}/>
+              title={"Descartar "+entry.title.toLowerCase()} description="Se eliminará únicamente esta copia local. Los pedidos, recepciones, garantías y movimientos ya guardados seguirán intactos. Revisa cualquier operación confirmada antes de continuar." confirmLabel="Descartar copia local" contentClassName="nx-emerald-dialog" destructive onConfirm={()=>discard(entry)}/>
           </div>
         </article>;
       })}
