@@ -6,6 +6,12 @@
 export const MONITOR_OPERATIONS = [
   "startup", "module-load", "server-read", "server-write",
   "synchronization", "recovery", "connection", "ui-error",
+  "server-request", "login",
+  "module-administracion", "module-clientes", "module-garantias", "module-garantia-detalle",
+  "module-inventario", "module-producto-detalle", "module-panel", "module-pedidos",
+  "module-pedido-nuevo", "module-pedido-rapido", "module-pedido-imagen", "module-pedido-detalle",
+  "module-pedido-historico", "module-recuperacion", "module-recepciones", "module-recepcion-nueva",
+  "module-seriales",
 ] as const;
 export type MonitorOperation = typeof MONITOR_OPERATIONS[number];
 export const MONITOR_OUTCOMES = ["success", "error", "cancelled", "offline"] as const;
