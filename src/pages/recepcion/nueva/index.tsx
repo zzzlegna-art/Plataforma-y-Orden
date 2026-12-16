@@ -22,15 +22,17 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useRunAction } from "@/hooks/use-run-action";
 import { useStore } from "@/hooks/use-store";
 import {
-  addReceptionItem,
   confirmReception,
-  createReception,
   discardReception,
   removeReceptionItem,
   updateReception,
   updateReceptionItem,
 } from "@/lib/actions/receptions";
 import { todayIso } from "@/lib/format";
+import { createId } from "@/lib/db";
+import { useApp } from "@/hooks/use-app";
+import { createOperationDraft, currentDraftScope } from "@/lib/operation-drafts";
+import { applyReceptionJob, emptyReceptionDraft, isReceptionDraft, receptionJob, receptionPartsJob, type ReceptionDraft, type ReceptionHeader, type ReceptionJob } from "@/lib/reception-recovery";
 import { errorDeSerialCelular, esCodigoInterno, generarCodigoInterno } from "@/lib/imei";
 import { esProductoRepuesto, etiquetaTipoProducto, tiposProductoOrdenados } from "@/lib/products";
 import type { Product, ProductCategory, UnitCondition } from "@/lib/types";
@@ -52,19 +54,62 @@ const IconoSeccion = ({ children }: { children: ReactNode }) => (
   </span>
 );
 
-type LecturaRecepcion = { serial: string; productId: string; condition: UnitCondition };
-type LecturaRechazada = LecturaRecepcion & { motivo: string };
-
-const NuevaRecepcion = () => {
+const NuevaRecepcionCapture = () => {
   const { t } = useTranslation();
   const { db } = useStore();
   const runAction = useRunAction();
   const navigate = useNavigate();
   const { receptionId: routeId } = useParams();
 
-  const [receptionId, setReceptionId] = useState<string | null>(routeId ?? null);
-  const [productId, setProductId] = useState("");
-  const [catFilter, setCatFilter] = useState<"" | ProductCategory>("");
+  const app = useApp();
+  // AppLayout mounts this page only after acquiring its Next workspace.
+  const [local] = useState(() => {
+    const make = (operation: string) => {
+      const scope = currentDraftScope(app.user?.id, "reception", operation);
+      return scope ? createOperationDraft({ scope, validate: isReceptionDraft }) : null;
+    };
+    // An existing reception opened from the list may have started at /nueva.
+    // Reuse that journal only when the exact reception ID matches.
+    const fresh = make("new");
+    const freshRead = fresh?.read();
+    const engine = routeId && !(freshRead?.status === "restored" && freshRead.snapshot.payload.receptionId === routeId)
+      ? make("id:" + routeId) : fresh;
+    const result = engine?.read();
+    const restored = result?.status === "restored" ? result.snapshot : null;
+    return { engine, restored, blocked: !result || result.status === "corrupt" || result.status === "unavailable",
+      initial: restored?.payload ?? emptyReceptionDraft(db.receptions.find(r => r.id === routeId), todayIso(), routeId) };
+  });
+  const [draft, setDraft] = useState<ReceptionDraft>(local.initial);
+  const draftRef = useRef(draft);
+  const revisionRef = useRef<string | null>(local.restored?.revision ?? null);
+  const [draftError, setDraftError] = useState(local.blocked);
+  const saveDraft = (next: ReceptionDraft) => {
+    const result = local.engine?.save(next, revisionRef.current);
+    if (result?.status !== "saved") {
+      setDraftError(true);
+      toast.error("No se pudo proteger la captura local. No se envió esta lectura. Revisa el almacenamiento del dispositivo.");
+      return false;
+    }
+    revisionRef.current = result.snapshot.revision;
+    draftRef.current = result.snapshot.payload;
+    setDraft(result.snapshot.payload);
+    setDraftError(false);
+    return true;
+  };
+  const patchDraft = (patch: Partial<ReceptionDraft>) => saveDraft({ ...draftRef.current, ...patch });
+  const setHeader = (patch: Partial<ReceptionHeader>) => patchDraft({ header: { ...draftRef.current.header, ...patch } });
+  const actualReception = db.receptions.find(r => r.id === draft.receptionId);
+  const receptionId = actualReception?.id ?? (draft.created ? draft.receptionId : null);
+  const { productId, condition, quantity: repuestoQty, category: catFilter } = draft;
+  const { reference, supplierId, receivedAt, notes } = draft.header;
+  const setProductId = (value: string) => patchDraft({ productId: value });
+  const setCatFilter = (value: string) => patchDraft({ category: value });
+  const setCondition = (value: UnitCondition) => patchDraft({ condition: value });
+  const setRepuestoQty = (value: string) => patchDraft({ quantity: value });
+  const setReference = (value: string) => setHeader({ reference: value });
+  const setSupplierId = (value: string) => setHeader({ supplierId: value });
+  const setReceivedAt = (value: string) => setHeader({ receivedAt: value });
+  const setNotes = (value: string) => setHeader({ notes: value });
   const categoriaFiltros = useMemo(
     () => [
       { value: "" as const, label: t("common.all") },
@@ -72,14 +117,8 @@ const NuevaRecepcion = () => {
     ],
     [db, t],
   );
-  const [condition, setCondition] = useState<UnitCondition>("nuevo");
-  const [repuestoQty, setRepuestoQty] = useState("1");
-  const [reference, setReference] = useState("");
-  const [supplierId, setSupplierId] = useState("");
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [suppliersLoading, setSuppliersLoading] = useState(true);
-  const [receivedAt, setReceivedAt] = useState(todayIso());
-  const [notes, setNotes] = useState("");
   const [expectedInvoice,setExpectedInvoice]=useState<{
     number:string;lines:InvoiceLineSuggestion[];
   }|null>(null);
@@ -107,29 +146,20 @@ const NuevaRecepcion = () => {
   const [busy, setBusy] = useState(false);
   const [ultimoSerialAgregado, setUltimoSerialAgregado] = useState("");
   const busyRef = useRef(false);
-  const receptionIdRef = useRef(receptionId);
-  // No sobrescribir con null el ID recién creado mientras React actualiza el estado.
-  if (receptionId) receptionIdRef.current = receptionId;
-  const colaSerialesRef = useRef<LecturaRecepcion[]>([]);
+  const colaSerialesRef = useRef<ReceptionJob[]>([]);
   const procesandoColaRef = useRef(false);
-  const procesarSerialRef = useRef<(lectura: LecturaRecepcion) => Promise<void>>(async () => {});
+  const procesarSerialRef = useRef<(job: ReceptionJob) => Promise<boolean>>(async () => false);
   const [pendientes, setPendientes] = useState(0);
-  const [rechazados, setRechazados] = useState<LecturaRechazada[]>([]);
   const lecturasTerminadasRef = useRef(new Set<string>());
-
+  const activeRef = useRef(true);
+  useEffect(() => {
+    activeRef.current = true;
+    return () => { activeRef.current = false; };
+  }, []);
   const reception = useMemo(
     () => db.receptions.find((item) => item.id === receptionId),
     [db.receptions, receptionId],
   );
-
-  // Al continuar una recepción en captura se cargan sus datos en el formulario.
-  useEffect(() => {
-    if (!reception) return;
-    setReference(reception.reference ?? "");
-    setSupplierId(reception.supplierId ?? "");
-    setReceivedAt(reception.receivedAt.slice(0, 10));
-    setNotes(reception.notes ?? "");
-  }, [reception?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Los proveedores se cargan del directorio real: clientes y proveedores no se mezclan.
   useEffect(() => {
@@ -159,6 +189,9 @@ const NuevaRecepcion = () => {
   const newCount = items.filter((item) => item.condition === "nuevo").length;
   const usedCount = items.length - newCount;
   const confirmed = reception?.status === "confirmada";
+  const rechazados = draft.jobs.filter(job => !colaSerialesRef.current.some(queued => queued.id === job.id));
+  const closedOrMissing = Boolean(draft.created && (!reception || reception.status !== "captura"));
+  const captureDisabled = confirmed || closedOrMissing || local.blocked;
 
   /** Al cambiar de categoría se limpia el producto si ya no aplica al filtro. */
   const cambiarCategoria = (value: "" | ProductCategory) => {
@@ -172,17 +205,12 @@ const NuevaRecepcion = () => {
     if (!sigueVisible) { setProductId(""); }
   };
 
-  const persistHeader = async (selectedSupplierId = supplierId) => {
-    if (!receptionId || procesandoColaRef.current) return;
-    await runAction((db2, actor) =>
-      updateReception(db2, actor, {
-        id: receptionId,
-        supplierId: selectedSupplierId,
-        reference,
-        receivedAt: `${receivedAt}T09:00:00.000Z`,
-        notes,
-      }),
-    );
+  const persistHeader = async () => {
+    if (!receptionId || procesandoColaRef.current || captureDisabled || draftError) return;
+    const header = draftRef.current.header;
+    await runAction((db2, actor) => updateReception(db2, actor, {
+      id: receptionId, ...header, receivedAt: header.receivedAt + "T09:00:00.000Z",
+    }));
   };
 
   /**
@@ -201,119 +229,78 @@ const NuevaRecepcion = () => {
     }
   };
 
-  const registrarRechazo = (lectura: LecturaRecepcion, motivo: string) => {
-    setRechazados((actuales) => [...actuales, { ...lectura, motivo }]);
-  };
-
-  const procesarSerial = async (lectura: LecturaRecepcion) => {
-    // Una operación de repuestos/edición en curso no debe descartar silenciosamente el escaneo.
-    if (busyRef.current) {
-      registrarRechazo(lectura, "Otra operación estaba en curso al recibir esta lectura.");
-      toast.error("Lectura pendiente de revisión: vuelve a intentarla.");
-      return;
-    }
+  const procesarSerial = async (job: ReceptionJob): Promise<boolean> => {
+    if (busyRef.current || !activeRef.current || captureDisabled) return false;
+    let success = false;
     await runExclusivo(async () => {
-      const { serial } = lectura;
-      if (!lectura.productId || (receptionIdRef.current && confirmed)) {
-        registrarRechazo(lectura, "Recepción cerrada o producto no seleccionado.");
-        return;
-      }
-      const serialNormalizado = serial.trim().toUpperCase();
-      // Las recepciones confirmadas de años anteriores no bloquean un reingreso liberado.
-      // La acción de dominio vuelve a validar el inventario y los duplicados reales.
-      const duplicado = lecturasTerminadasRef.current.has(serialNormalizado) ||
-        db.units.some((unit) => unit.status !== "liberado" && unit.serial.trim().toUpperCase() === serialNormalizado) ||
-        db.receptionItems.some((item) => item.receptionId === receptionIdRef.current && item.serial.trim().toUpperCase() === serialNormalizado);
-      if (duplicado) {
-        registrarRechazo(lectura, "Serial ya agregado a esta recepción o presente en inventario activo.");
-        toast.error("Este serial ya está registrado. No se agregó otra vez.");
-        return;
-      }
-      let targetId = receptionIdRef.current;
-      if (!targetId) {
-        const created = await runAction((db2, actor) =>
-          createReception(db2, actor, {
-            supplierId,
-            reference,
-            receivedAt: `${receivedAt}T09:00:00.000Z`,
-            notes,
-          }),
-        );
-        if (!created) {
-          registrarRechazo(lectura, "No se pudo crear la recepción. Comprueba conexión y permisos.");
-          return;
-        }
-        targetId = created.id;
-        receptionIdRef.current = created.id;
-        setReceptionId(created.id);
-      }
-      const result = await runAction((db2, actor) =>
-        addReceptionItem(db2, actor, {
-          receptionId: targetId as string,
-          productId: lectura.productId,
-          serial,
-          condition: lectura.condition,
-        }),
-      );
-      if (result) {
-        lecturasTerminadasRef.current.add(serialNormalizado);
-        setRechazados((anteriores) => anteriores.filter((item) => item.serial.trim().toUpperCase() !== serialNormalizado));
-        setUltimoSerialAgregado(serial.trim());
+      const submitted = draftRef.current;
+      const result = await runAction((db2, actor) => applyReceptionJob(db2, actor, submitted, job), { deferOptimistic: true });
+      if (!result || !activeRef.current) return;
+      const latest = draftRef.current;
+      // Never remove another job or a newer capture after an old reply.
+      if (latest.receptionId !== result.id) return;
+      success = saveDraft({ ...latest, created: true, jobs: latest.jobs.filter(j => j.id !== job.id) });
+      if (success && job.serial) {
+        lecturasTerminadasRef.current.add(job.serial.trim().toUpperCase());
+        setUltimoSerialAgregado(job.serial);
         toast.success("Equipo agregado correctamente.", { id: "recepcion-lectura" });
-      } else {
-        registrarRechazo(lectura, "No se guardó el equipo. Revisa el aviso de error y vuelve a intentar.");
       }
     });
+    return success;
   };
 
-  // Una lectura nueva entra en cola incluso mientras se guarda la anterior.
-  // La referencia y la condición se capturan al procesar cada lectura; el operador
-  // debe esperar a que la cola se vacíe antes de cambiarlas o confirmar.
   procesarSerialRef.current = procesarSerial;
-  const encolarLectura = async (lectura: LecturaRecepcion) => {
-    const valor = lectura.serial.trim();
-    if (!valor || confirmed || !lectura.productId) return;
-    const normalizado = valor.toUpperCase();
-    if (colaSerialesRef.current.some((pendiente) => pendiente.serial.toUpperCase() === normalizado)) {
-      toast.warning("Este serial ya está esperando para registrarse.");
-      return;
-    }
-    colaSerialesRef.current.push({ ...lectura, serial: valor });
+  const encolarTrabajo = async (job: ReceptionJob, retry = false) => {
+    if (!activeRef.current || captureDisabled) return;
+    const current = draftRef.current;
+    if (!retry) {
+      if (job.serial && current.jobs.some(j => j.serial?.trim().toUpperCase() === job.serial?.trim().toUpperCase())) {
+        toast.warning("Este serial ya está pendiente de revisión.");
+        return;
+      }
+      // Persist every accepted reading before sending any request, including the first.
+      if (!saveDraft({ ...current, receptionId: current.receptionId ?? createId(), jobs: [...current.jobs, job] })) return;
+    } else if (!current.jobs.some(j => j.id === job.id)) return;
+    if (colaSerialesRef.current.some(j => j.id === job.id)) return;
+    colaSerialesRef.current.push(job);
     setPendientes(colaSerialesRef.current.length);
     if (procesandoColaRef.current) return;
     procesandoColaRef.current = true;
     try {
-      while (colaSerialesRef.current.length > 0) {
-        const siguiente = colaSerialesRef.current[0];
-        try {
-          await procesarSerialRef.current(siguiente);
-        } catch {
-          registrarRechazo(siguiente, "Error inesperado al procesar la lectura.");
-          toast.error("No se pudo procesar la lectura. Revisa la recepción.");
-        } finally {
-          colaSerialesRef.current.shift();
-          setPendientes(colaSerialesRef.current.length);
-        }
+      while (colaSerialesRef.current.length && activeRef.current) {
+        const next = colaSerialesRef.current[0];
+        let completed = false;
+        try { completed = await procesarSerialRef.current(next); }
+        catch { toast.error("Lectura conservada. Revisa la recepción antes de reintentar."); }
+        colaSerialesRef.current.shift();
+        if (!completed) break;
+        if (activeRef.current) setPendientes(colaSerialesRef.current.length);
       }
     } finally {
+      // A failed or interrupted request leaves every unsent job in local storage.
+      colaSerialesRef.current = [];
       procesandoColaRef.current = false;
+      if (activeRef.current) setPendientes(0);
     }
   };
 
-  /**
-   * Cada lectura conserva la referencia y condición con que se escaneó.
-   * Los reintentos reaprovechan esos valores, aunque el formulario haya cambiado.
-   */
-  const handleScan = (serial: string) => encolarLectura({ serial, productId, condition });
-  const reintentarLectura = (registro: LecturaRechazada) => {
-    const serial = registro.serial.trim().toUpperCase();
-    if (procesandoColaRef.current ||
-      colaSerialesRef.current.some((item) => item.serial.trim().toUpperCase() === serial)) {
-      toast.warning("Espera a que termine la lectura pendiente.");
-      return;
-    }
-    setRechazados((actuales) => actuales.filter((item) => item !== registro));
-    void encolarLectura(registro);
+  const handleScan = (serial: string) => {
+    if (!serial.trim() || !productId || captureDisabled) return;
+    return encolarTrabajo(receptionJob({ serial, productId, condition }));
+  };
+  const reintentarLectura = (job: ReceptionJob) => {
+    if (procesandoColaRef.current || busyRef.current) return;
+    void encolarTrabajo(job, true);
+  };
+  const descartarLectura = (job: ReceptionJob) => {
+    if (busyRef.current || procesandoColaRef.current) return;
+    try {
+      if (app.leerOperacionPendiente?.()) {
+        toast.error("Verifica primero la operación en el indicador de conexión.");
+        return;
+      }
+    } catch { return; }
+    patchDraft({ jobs: draftRef.current.jobs.filter(j => j.id !== job.id) });
   };
 
   /** Mantiene sincronizada la protección de duplicados cuando se edita un serial. */
@@ -364,50 +351,39 @@ const NuevaRecepcion = () => {
   };
 
   /** Los repuestos entran por cantidad: se genera un serial interno por unidad. */
-  const handleAgregarRepuesto = () =>
-    runExclusivo(async () => {
-      if (!productId || procesandoColaRef.current) return;
-      if (receptionId && confirmed) return;
-      const quantity = Math.min(Math.max(Math.trunc(Number(repuestoQty) || 1), 1), 500);
-      let targetId = receptionId;
-      if (!targetId) {
-        const created = await runAction((db2, actor) =>
-          createReception(db2, actor, {
-            supplierId,
-            reference,
-            receivedAt: `${receivedAt}T09:00:00.000Z`,
-            notes,
-          }),
-        );
-        if (!created) return;
-        targetId = created.id;
-        receptionIdRef.current = created.id;
-        setReceptionId(created.id);
-      }
-      const result = await runAction((db2, actor) =>
-        addReceptionItem(db2, actor, {
-          receptionId: targetId as string,
-          productId,
-          condition,
-          quantity,
-        }),
-      );
-      if (result) {
-        setRepuestoQty("1");
-      }
-    });
+  const handleAgregarRepuesto = async () => {
+    if (!productId || captureDisabled || busyRef.current || procesandoColaRef.current) return;
+    if (draftRef.current.jobs.some(j => j.serial === undefined)) {
+      toast.warning("Revisa primero la cantidad pendiente de repuestos.");
+      return;
+    }
+    await encolarTrabajo(receptionPartsJob(productId, condition, Number(repuestoQty)));
+    if (!draftRef.current.jobs.some(j => j.serial === undefined)) setRepuestoQty("1");
+  };
+
+  const clearLocal = (revision: string | null, confirmedSave: boolean) => {
+    if (!revision) return;
+    const result = confirmedSave ? local.engine?.clearConfirmed(revision) : local.engine?.discard(revision);
+    if (result !== "removed" && result !== "empty") toast.warning("El borrador local no pudo eliminarse; revisa su estado antes de repetir la operación.");
+    else revisionRef.current = null;
+  };
 
   const handleConfirm = () =>
     runExclusivo(async () => {
-      if (!receptionId || procesandoColaRef.current) return;
+      if (!receptionId || procesandoColaRef.current || draftRef.current.jobs.length || captureDisabled || draftError) return;
+      const revision = revisionRef.current;
+      const header = draftRef.current.header;
       setTotalConfirmando(items.length);
       setSaving(true);
       try {
         const result = await runAction(
-          (db2, actor) => confirmReception(db2, actor, { id: receptionId }),
+          (db2, actor) => {
+            updateReception(db2, actor, { id: receptionId, ...header, receivedAt: header.receivedAt + "T09:00:00.000Z" });
+            return confirmReception(db2, actor, { id: receptionId });
+          },
           { success: "receptions.confirmed", deferOptimistic: true, key: `confirmar-${receptionId}` },
         );
-        if (result) navigate("/recepcion");
+        if (result && activeRef.current) { clearLocal(revision, true); navigate("/recepcion"); }
       } finally {
         setSaving(false);
       }
@@ -415,8 +391,11 @@ const NuevaRecepcion = () => {
 
   const handleDiscard = () =>
     runExclusivo(async () => {
-      if (procesandoColaRef.current) return;
+      if (procesandoColaRef.current || local.blocked) return;
+      try { if (app.leerOperacionPendiente?.()) { toast.error("Verifica primero la operación pendiente."); return; } } catch { return; }
+      const revision = revisionRef.current;
       if (!receptionId) {
+        clearLocal(revision, false);
         navigate("/recepcion");
         return;
       }
@@ -424,7 +403,7 @@ const NuevaRecepcion = () => {
         (db2, actor) => discardReception(db2, actor, { id: receptionId }),
         { success: "receptions.discarded" },
       );
-      if (result !== null) navigate("/recepcion");
+      if (result !== null && activeRef.current) { clearLocal(revision, true); navigate("/recepcion"); }
     });
 
   /** Una única barra de cierre, adaptable y sin duplicar diálogos. */
@@ -447,7 +426,7 @@ const NuevaRecepcion = () => {
         type="button"
         loading={saving}
         className="nx-entry-confirm"
-        disabled={items.length === 0 || saving || busy || procesandoColaRef.current || pendientes > 0}
+        disabled={items.length === 0 || saving || busy || procesandoColaRef.current || pendientes > 0 || draft.jobs.length > 0 || captureDisabled || draftError}
         onClick={() => void handleConfirm()}
       >
         {!saving ? <Check /> : null}
@@ -506,6 +485,8 @@ const NuevaRecepcion = () => {
         }
       />
 
+      {draftError ? <p role="alert" className="text-sm text-destructive">Autoguardado no disponible. No borres los datos del navegador; revisa el almacenamiento antes de continuar.</p> : null}
+      {local.restored && !draftError ? <p role="status" className="text-xs text-primary">Captura local recuperada. Revisa las lecturas pendientes antes de confirmar.</p> : null}
       {expectedInvoice?<section aria-label="Factura de referencia" className="space-y-2 rounded-xl border bg-card p-4">
         <h2 className="font-semibold">Factura {expectedInvoice.number} · Comparación de recepción</h2>
         <div className="flex flex-wrap gap-2">
@@ -605,7 +586,7 @@ const NuevaRecepcion = () => {
                   />
                   <Button
                     type="button"
-                    disabled={confirmed || !productId || busy || pendientes > 0}
+                    disabled={captureDisabled || !productId || busy || pendientes > 0}
                     onClick={() => void handleAgregarRepuesto()}
                   >
                     <Plus />
@@ -628,25 +609,11 @@ const NuevaRecepcion = () => {
                     const errorImei = errorDeSerialCelular(serial);
                     return errorImei ? t(errorImei) : null;
                   }}
-                  disabled={confirmed || !productId}
+                  disabled={captureDisabled || !productId}
                   placeholder={t("receptions.serialPlaceholder")}
                   hint={productId ? undefined : t("receptions.selectProductFirst")}
                 />
                 {(items.length > 0 || rechazados.length > 0 || pendientes > 0) ? <div className="nx-entry-scan-summary grid grid-cols-3 gap-2 text-center text-xs"><div><strong className="block text-lg text-primary">{items.length}</strong>Registrados</div><div><strong className="block text-lg text-destructive">{rechazados.length}</strong>Rechazados</div><div><strong className="block text-lg">{pendientes}</strong>Pendientes</div></div> : null}
-                {rechazados.length > 0 ? (
-                  <div className="space-y-2 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs">
-                    <p className="font-medium text-destructive">Lecturas sin registrar: revisa el motivo y reintenta.</p>
-                    <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
-                    {rechazados.map((registro, index) => (
-                      <div key={`${registro.serial}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background p-2">
-                        <div className="min-w-0 flex-1"><p className="break-all font-semibold">{registro.serial}</p><p className="mt-1 text-muted-foreground">{registro.motivo}</p></div>
-                        <Button type="button" size="sm" variant="outline" disabled={confirmed || procesandoColaRef.current} onClick={() => reintentarLectura(registro)}>Reintentar</Button>
-                      </div>
-                    ))}
-                    </div>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setRechazados([])}>Descartar avisos</Button>
-                  </div>
-                ) : null}
                 {pendientes > 0 ? <p role="status" aria-live="polite" className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-sm font-medium text-primary">Procesando {pendientes} {pendientes === 1 ? "lectura" : "lecturas"}… Puedes seguir escaneando; espera antes de confirmar.</p> : null}
                 {ultimoSerialAgregado ? <p role="status" className="nx-entry-last-scan flex flex-wrap items-center gap-1.5 text-xs text-primary"><Check className="h-4 w-4 shrink-0" /> Último equipo registrado: <strong className="break-all">{ultimoSerialAgregado}</strong></p> : null}
                 {selectedProduct?.categoria === "celular" ? (
@@ -664,6 +631,20 @@ const NuevaRecepcion = () => {
               </div>
             )}
 
+            {rechazados.length > 0 ? (
+              <div className="space-y-2 rounded-lg border border-amber-500/25 p-3 text-xs">
+                <p className="font-medium">Lecturas pendientes guardadas en este dispositivo. No se reenvían automáticamente.</p>
+                <div className="max-h-72 space-y-2 overflow-y-auto">
+                  {rechazados.map(job => (
+                    <div key={job.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1"><p className="break-all font-semibold">{job.serial ?? (job.itemIds.length + " repuestos")}</p><p className="text-muted-foreground">{products.find(p => p.id === job.productId)?.name ?? "Referencia no disponible"} · {job.condition}</p></div>
+                      <Button type="button" size="sm" variant="outline" disabled={captureDisabled || busy || pendientes > 0} onClick={() => reintentarLectura(job)}>Reintentar</Button>
+                      <ConfirmDialog trigger={<Button type="button" size="sm" variant="ghost" disabled={busy || pendientes > 0}>Descartar lectura</Button>} title="Descartar lectura local" description="No elimina unidades guardadas en el servidor. ¿Descartar esta captura pendiente?" confirmLabel="Descartar" destructive onConfirm={() => descartarLectura(job)} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <p className="border-t pt-3 text-xs text-muted-foreground">
               {t(esRepuesto ? "receptions.repuestoHint" : "receptions.serialNote")}
             </p>
@@ -687,7 +668,7 @@ const NuevaRecepcion = () => {
                         [...current.filter((item) => item.id !== created.id), created]
                           .sort((a, b) => a.name.localeCompare(b.name)));
                       setSupplierId(created.id);
-                      if (receptionId) void persistHeader(created.id);
+                      if (receptionId) void persistHeader();
                     }}
                     trigger={
                       <Button type="button" size="sm" variant="outline" disabled={saving || busy}>
@@ -705,7 +686,7 @@ const NuevaRecepcion = () => {
                 onChange={(event) => {
                   const next = event.target.value;
                   setSupplierId(next);
-                  if (receptionId) void persistHeader(next);
+                  if (receptionId) void persistHeader();
                 }}
               >
                 <option value="">{suppliersLoading ? "Cargando proveedores..." : "Selecciona un proveedor (opcional)"}</option>
@@ -854,4 +835,9 @@ const NuevaRecepcion = () => {
   );
 };
 
+const NuevaRecepcion = () => {
+  const { receptionId } = useParams();
+  const { user } = useApp();
+  return <NuevaRecepcionCapture key={(user?.id ?? "no-user") + ":" + (receptionId ?? "new")} />;
+};
 export default NuevaRecepcion;
