@@ -95,3 +95,40 @@ describe("Centro de recuperación local",()=>{
     expect(listRecovery(ctx())).toMatchObject({entries:[],error:true,receiptBlocked:true});
   });
 });
+
+describe("Fase 2.6 · seguridad de recuperación",()=>{
+  it("rechaza el descarte de una captura seleccionada antes de cambiar de usuario, permisos o proyecto",()=>{
+    const {engine}=save(scope("order"),envelope(isNormalOrderCapture),normal);
+    const entry=listRecovery(ctx()).entries[0];
+    expect(discardRecovery({...ctx(),userId:"user-b"},entry)).toBe("changed");
+    expect(discardRecovery({...ctx(),role:undefined},entry)).toBe("changed");
+    vi.stubEnv("VITE_SUPABASE_URL","https://other.supabase.co");
+    expect(discardRecovery(ctx(),entry)).toBe("changed");
+    expect(engine.read()).toMatchObject({status:"restored",snapshot:{payload:normal}});
+  });
+  it("conserva el borrador si se bloquea el almacenamiento justo antes del descarte",()=>{
+    const {engine}=save(scope("order"),envelope(isNormalOrderCapture),normal);
+    const entry=listRecovery(ctx()).entries[0];
+    const local={
+      get length(){return localStorage.length;},
+      key:(i:number)=>localStorage.key(i),
+      getItem:(k:string)=>localStorage.getItem(k),
+      setItem:(k:string,v:string)=>localStorage.setItem(k,v),
+      removeItem:()=>{throw new DOMException("Blocked","SecurityError");}
+    };
+    expect(discardRecovery(ctx(),entry,local)).toBe("unavailable");
+    expect(engine.read()).toMatchObject({status:"restored",snapshot:{payload:normal}});
+  });
+  it("no consulta la red al listar, recuperar el enlace o descartar una copia local",()=>{
+    const {engine}=save(scope("order"),envelope(isNormalOrderCapture),normal);
+    const fetchSpy=vi.fn(()=>Promise.reject(new Error("Unexpected network request")));
+    vi.stubGlobal("fetch",fetchSpy);
+    try{
+      const entry=listRecovery(ctx()).entries[0];
+      expect(entry.to).toBe("/pedidos/nuevo");
+      expect(discardRecovery(ctx(),entry)).toBe("removed");
+      expect(engine.read().status).toBe("empty");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    }finally{vi.unstubAllGlobals();}
+  });
+});
