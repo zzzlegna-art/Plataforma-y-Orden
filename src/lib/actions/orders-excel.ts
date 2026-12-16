@@ -42,8 +42,9 @@ export const assertExistingExcelRow=(db:Db,row:OrderExcelRow):QuickOrderSerialIn
 };
 
 /** Called only within AppProvider.run's isolated copy; one atomic server save. */
-export const createIntelligentExcelOrder=(db:Db,actor:Actor,input:{customerId:string;rows:OrderExcelRow[];newSerials:string[];physicalConfirmed:boolean}):Order=>{
+export const createIntelligentExcelOrder=(db:Db,actor:Actor,input:{customerId:string;rows:OrderExcelRow[];newSerials:string[];physicalConfirmed:boolean;recoveryOrderId?:string}):Order=>{
   requirePermission(actor,"orders.manage");requirePermission(actor,"receptions.manage");
+  if(input.recoveryOrderId && db.orders.some(o=>o.id===input.recoveryOrderId)) throw new DomainError("Este borrador ya tiene un pedido. Abre el pedido existente.");
   if(!input.physicalConfirmed || !input.rows.length || input.rows.length>500) throw new DomainError("Confirma la existencia física y revisa el archivo.");
   const requestedNew=new Set(input.newSerials);
   if(!requestedNew.size) throw new DomainError("Usa la importación tradicional para equipos existentes.");
@@ -58,7 +59,7 @@ export const createIntelligentExcelOrder=(db:Db,actor:Actor,input:{customerId:st
   const receipt=createReception(db,actor,{reference:"Pedido desde Excel",notes:"Recepción por importación inteligente. Existencia física confirmada por el operador."});
   for(const item of incoming)addReceptionItem(db,actor,{receptionId:receipt.id,productId:item.product.id,serial:item.serial,condition:item.condition,color:item.color});
   confirmReception(db,actor,{id:receipt.id});
-  const order=crearPedidoRapidoPorSeriales(db,actor,{customerId:input.customerId,serials:entries});
+  const order=crearPedidoRapidoPorSeriales(db,actor,{customerId:input.customerId,serials:entries,recoveryOrderId:input.recoveryOrderId});
   receipt.reference=order.code;receipt.notes=(receipt.notes??"")+" · Pedido "+order.code;
   return order;
 };
