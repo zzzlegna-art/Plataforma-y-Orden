@@ -316,8 +316,6 @@ const GarantiasEditor = () => {
   // Garantía previa: primero elegir tipo de equipo y después modelo.
   // El tipo es una preferencia de presentación: solo se persiste el modelo elegido.
   const {type:previaTipo,lotType:previaLoteTipo,single:previa,formMode:previaMode,lot:lotePrevias,convert:previasPendientesPorImei,row:previaLoteDraft}=capture.data.previa;
-  const setPreviaTipo = (value:PreviousCapture["type"])=>setPreviousField("type",value);
-  const setPreviaLoteTipo = (value:PreviousCapture["lotType"])=>setPreviousField("lotType",value);
   const referenciasPrevia = useMemo(
     () => referenciasGarantiaPrevia(db.products, previaTipo),
     [db.products, previaTipo],
@@ -682,12 +680,12 @@ const GarantiasEditor = () => {
     const valor = serial.trim();
     if (lote.some((item) => item.imei.toLowerCase() === valor.toLowerCase())) {
       setAviso({ tone: "info", text: t("warranty.notice.duplicate", { serial: valor }) });
-      return;
+      return false;
     }
     const evaluacion = evaluarSerial(valor, modoDeSerial);
     if (evaluacion.tipo === "aviso") {
       setAviso(evaluacion.aviso);
-      return;
+      return false;
     }
     setAviso(null);
     const unit = evaluacion.unit;
@@ -732,7 +730,7 @@ const GarantiasEditor = () => {
     setHistoricoPrevia({ serial: buscado, trace: null, buscando: true, aviso: null });
     try {
       const trace = await getArchivedImeiTrace(buscado);
-      if (secuencia !== consultaHistRef.current) return;
+      if (!activeRef.current || secuencia !== consultaHistRef.current || capture.latest().pending) return;
       if (!trace) {
         setHistoricoPrevia({ serial: buscado, trace: null, buscando: false, aviso: "Este IMEI no tiene pedido importado. Puedes registrar una garantía previa manualmente." });
         return;
@@ -748,23 +746,16 @@ const GarantiasEditor = () => {
       );
       const modelo = matches.length === 1 ? matches[0] : undefined;
       const tipo = trace.product.category;
-      if (modelo && TIPOS_EQUIPOS_GARANTIA_PREVIA.some((categoria) => categoria === tipo)) {
-        setPreviaTipo(tipo as TipoEquipoGarantiaPrevia);
+      if(capture.latest().previa.single.imei.trim().toLowerCase()===buscado.toLowerCase()){
+        patchPrevious(p=>({...p,type:modelo&&TIPOS_EQUIPOS_GARANTIA_PREVIA.some(categoria=>categoria===tipo)?tipo as TipoEquipoGarantiaPrevia:p.type,
+          single:{...p.single,referencia:modelo?.name??p.single.referencia,cliente:trace.customer.name||p.single.cliente,fecha:trace.order.orderDate?.slice(0,10)||p.single.fecha}}));
       }
-      setPrevia((actual) => actual.imei.trim().toLocaleLowerCase() === buscado.toLocaleLowerCase()
-        ? {
-            ...actual,
-            referencia: modelo?.name ?? actual.referencia,
-            cliente: trace.customer.name || actual.cliente,
-            fecha: trace.order.orderDate?.slice(0, 10) || actual.fecha,
-          }
-        : actual);
       setHistoricoPrevia({
         serial: buscado, trace, buscando: false,
         aviso: modelo ? null : "Pedido reconocido, pero la referencia no coincide de forma única con el catálogo. Selecciona la referencia correcta antes de continuar.",
       });
     } catch (error) {
-      if (secuencia !== consultaHistRef.current) return;
+      if (!activeRef.current || secuencia !== consultaHistRef.current || capture.latest().pending) return;
       setHistoricoPrevia({
         serial: buscado, trace: null, buscando: false,
         aviso: error instanceof Error ? `No se pudo consultar Techrez: ${error.message}` : "No se pudo consultar el historial importado.",
@@ -827,7 +818,7 @@ const GarantiasEditor = () => {
   };
 
   const startSubmission=async(kind:IntakeKind,source:IntakeSource,rows:Omit<IntakeRow,"id">[],archivo:File|null)=>{
-    if(capture.latest().pending||!rows.length)return;
+    if(!activeRef.current||capture.latest().pending||!rows.length)return;
     if(rows.some(r=>!r.imei.trim()||!r.reason.trim())){toast.error("Completa los seriales y las observaciones.");return;}
     try{if(app.leerOperacionPendiente?.()){toast.error("Verifica primero la operación pendiente en el indicador de conexión.");return;}}catch{return;}
     const submission=prepareWarrantySubmission(kind,source,rows,Boolean(archivo));
@@ -1712,8 +1703,10 @@ const GarantiasEditor = () => {
             <p className="text-xs text-muted-foreground">No se reenvía automáticamente. Verifica primero el indicador de conexión. Al reintentar, se reconocen los expedientes ya registrados y solo se envían los restantes con sus identificadores originales.</p>
             {pending.hadAttachment?<p className="text-xs text-muted-foreground">Los documentos no se guardan en el borrador. Revisa los archivos en cada expediente.</p>:null}
             {pending.rows.flatMap(row=>{const existing=db.warranties.find(w=>w.id===row.id&&w.createdBy===app.user?.id);return existing?[<Link key={row.id} className="mr-2 text-xs underline" to={"/garantias/"+existing.id}>{existing.code}</Link>]:[];})}
-            <Button type="button" size="sm" variant="outline" disabled={sending||runAction.pending} onClick={()=>void recibirSinDuplicar(()=>sendSubmission(pending,null))}>Verificar y reintentar recepción</Button>
+            <Button type="button" size="sm" variant="outline" disabled={sending||runAction.pending} onClick={()=>void recibirSinDuplicar(()=>sendSubmission(pending,pending.kind==="previa"||pending.kind==="convert"?(pending.source==="lot"?archivoLotePrevias:null):pending.source==="single"?archivoUno:archivoLote))}>Verificar y reintentar recepción</Button>
           </div>:null}
+          {!pending&&(archivoUno||archivoLote||archivoLotePrevias)?<p className="text-xs text-muted-foreground">Los archivos adjuntos no se guardan localmente. Si cierras la aplicación, deberás seleccionarlos de nuevo.</p>:null}
+          {!pending&&group.unitId&&!unidadEncontrada&&modo!=="previa"?<p role="alert" className="text-xs text-destructive">El equipo de la captura individual ya no figura en los datos cargados. Revisa su serial antes de recibirlo.</p>:null}
           <fieldset disabled={Boolean(pending)||sending} className="contents">
           <div className="nx-service-intake-modes flex flex-wrap gap-2">
             {(["imei", "previa", "falla"] as const).map((option) => {
@@ -2011,11 +2004,7 @@ const GarantiasEditor = () => {
                   onClick={() =>
                     setPrevia({
                       ...previa,
-                      imei: generarCodigoInterno(
-                        (serial) =>
-                          db.units.some((unit) => unit.serial === serial) ||
-                          db.warranties.some((warranty) => warranty.imeiManual === serial),
-                      ),
+                      imei: nuevoCodigoSinSerial(),
                     })
                   }
                 >
@@ -2028,8 +2017,7 @@ const GarantiasEditor = () => {
                 <OptionSelect
                   value={previaTipo || undefined}
                   onChange={(tipo) => {
-                    setPreviaTipo(tipo as TipoEquipoGarantiaPrevia | "");
-                    setPrevia((actual) => ({ ...actual, referencia: "" }));
+                    patchPrevious(p=>({...p,type:tipo as TipoEquipoGarantiaPrevia|"",single:{...p.single,referencia:""}}));
                   }}
                   options={TIPOS_EQUIPOS_GARANTIA_PREVIA.map((tipo) => ({
                     value: tipo, label: t(`productCat.${tipo}`),
@@ -2119,12 +2107,7 @@ const GarantiasEditor = () => {
                         onClick={() =>
                           setPreviaLoteDraft({
                             ...previaLoteDraft,
-                            imei: generarCodigoInterno(
-                              (serial) =>
-                                db.units.some((unit) => unit.serial === serial) ||
-                                db.warranties.some((warranty) => warranty.imeiManual === serial) ||
-                                lotePrevias.some((item) => item.imei === serial),
-                            ),
+                            imei: nuevoCodigoSinSerial(),
                           })
                         }
                       >
@@ -2137,8 +2120,7 @@ const GarantiasEditor = () => {
                       <OptionSelect
                         value={previaLoteTipo || undefined}
                         onChange={(tipo) => {
-                          setPreviaLoteTipo(tipo as TipoEquipoGarantiaPrevia | "");
-                          setPreviaLoteDraft((actual) => ({ ...actual, referencia: "" }));
+                          patchPrevious(p=>({...p,lotType:tipo as TipoEquipoGarantiaPrevia|"",row:{...p.row,referencia:""}}));
                         }}
                         options={TIPOS_EQUIPOS_GARANTIA_PREVIA.map((tipo) => ({
                           value: tipo, label: t(`productCat.${tipo}`),
