@@ -43,6 +43,7 @@ import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
 import { StartupContext } from "./startup-context";
+import { beginMonitoringSession, endMonitoringSession, startMeasurement } from "@/lib/monitor-session";
 
 /** Inventario vacío mientras no hay sesión: las rutas privadas no se muestran. */
 const DB_VACIA = emptyDb();
@@ -200,6 +201,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const [inventoryProgress, setInventoryProgress] = useState<InventoryLoadProgress>();
   const [startupPending, setStartupPending] = useState(false);
   const startupAttemptRef = useRef<number | null>(null);
+  const startupMeasurementRef = useRef<ReturnType<typeof startMeasurement> | null>(null);
   // Guardados en curso en el servidor (para el aviso global "Guardando…").
   const [guardando, setGuardando] = useState(0);
   const [sincronizando, setSincronizando] = useState(false);
@@ -297,6 +299,10 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       const id = sesion?.user?.id ?? null;
       if (id && cierreLocalRef.current) return;
       if (sesionRef.current === id) return;
+      startupMeasurementRef.current?.("cancelled");
+      startupMeasurementRef.current = null;
+      if (id) beginMonitoringSession();
+      else endMonitoringSession();
       sesionRef.current = id;
       const intento = ++intentoSesionRef.current;
       descargaSesionRef.current?.abort();
@@ -321,6 +327,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       setInventoryProgress(undefined);
       setLoadingPhase("connection");
       setAbriendo(true);
+      const finishStartup = startMeasurement("startup");
+      startupMeasurementRef.current = finishStartup;
       try {
         const perfil = await buscarPerfil(id);
         if (intentoSesionRef.current !== intento) return;
@@ -382,7 +390,14 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           toast.error(t("errors.loadFailed"));
         }
       } finally {
-        if (intentoSesionRef.current === intento) setAbriendo(false);
+        if (intentoSesionRef.current === intento) {
+          if (!trackWorkspace || startupAttemptRef.current !== intento) {
+            finishStartup(userRef.current?.id === id && dbRef.current ? "success" : "error");
+            startupMeasurementRef.current = null;
+          }
+          if (!userRef.current || sesionRef.current !== id) endMonitoringSession();
+          setAbriendo(false);
+        }
       }
     },
     [aplicarDb, aplicarUsuario, t, trackWorkspace],
@@ -839,6 +854,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const logout = useCallback(async () => {
     // Una carga de sesión pendiente ya no debe poder volver a autenticar la interfaz.
     cierreLocalRef.current = true;
+    startupMeasurementRef.current?.("cancelled");
+    startupMeasurementRef.current = null;
+    endMonitoringSession();
     intentoSesionRef.current += 1;
     descargaSesionRef.current?.abort();
     descargaSesionRef.current = null;
@@ -1003,6 +1021,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   // Solo se acepta la confirmación de la sesión que abrió el espacio actual.
   const startupSettled = useCallback((outcome: "mounted" | "blocked") => {
     if (startupAttemptRef.current !== intentoSesionRef.current) return;
+    startupMeasurementRef.current?.(outcome === "mounted" ? "success" : "error");
+    startupMeasurementRef.current = null;
     if (outcome === "blocked") {
       startupAttemptRef.current = null;
       setStartupPending(false);
