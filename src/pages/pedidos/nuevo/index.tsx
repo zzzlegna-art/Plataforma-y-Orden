@@ -12,6 +12,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRunAction } from "@/hooks/use-run-action";
 import { useStore } from "@/hooks/use-store";
+import { useApp } from "@/hooks/use-app";
+import { useOrderCapture } from "@/hooks/use-order-capture";
+import { isNormalOrderCapture, type NormalOrderCapture } from "@/lib/order-recovery";
 import { createOrder, condicionParaProducto, type PedidoLineaInput } from "@/lib/actions/orders";
 import type { CustomerCategoriaMayorista, ProductCategory, UnitCondition } from "@/lib/types";
 import { compararProductos } from "@/lib/product-order";
@@ -58,17 +61,29 @@ const ProductMiniThumb = ({ imageUrl, name, className }: ProductMiniThumbProps) 
 };
 
 /** Creación de pedidos a clientes mayoristas por referencias y cantidades. */
-const NuevoPedido = () => {
+const NuevoPedidoEditor = () => {
   const { t } = useTranslation();
   const { db } = useStore();
   const runAction = useRunAction();
   const navigate = useNavigate();
 
-  const [customerId, setCustomerId] = useState("");
+  const app = useApp();
+  const capture = useOrderCapture(app.user?.id, "order", (): NormalOrderCapture => ({ customerId: "", lines: [] }), isNormalOrderCapture);
+  const { customerId, lines: lineas } = capture.data;
+  const existing = db.orders.find(o => o.id === capture.orderId);
+  const setCustomerId = (value: string | ((previous: string) => string)) => {
+    if (creandoRef.current || existing) return;
+    const current = capture.latest();
+    capture.write({ ...current, customerId: typeof value === "function" ? value(current.customerId) : value });
+  };
   const [categoria, setCategoria] = useState<ProductCategory>("celular");
   const [condicion, setCondicion] = useState<UnitCondition>("nuevo");
   const [busqueda, setBusqueda] = useState("");
-  const [lineas, setLineas] = useState<Array<{ productId: string; quantity: number; condition: UnitCondition; color?: string }>>([]);
+  const setLineas = (value: NormalOrderCapture["lines"] | ((previous: NormalOrderCapture["lines"]) => NormalOrderCapture["lines"])) => {
+    if (creandoRef.current || existing) return;
+    const current = capture.latest();
+    capture.write({ ...current, lines: typeof value === "function" ? value(current.lines) : value });
+  };
   // Mientras se escribe la cantidad a mano, se guarda el texto tal cual (puede estar vacío o
   // fuera de rango a medio escribir) para no interrumpir al usuario; se ajusta al salir del
   // campo o al pulsar Enter.
@@ -267,21 +282,24 @@ const NuevoPedido = () => {
 
   const confirmar = async () => {
     // El ref se bloquea al instante, antes del siguiente render de React.
-    if (creandoRef.current) return;
+    if (creandoRef.current || existing) return;
+    const prepared = capture.prepare(capture.latest());
+    if (!prepared) { toast.error("No se pudo proteger el borrador local. Revisa el almacenamiento antes de confirmar."); return; }
     creandoRef.current = true;
     setCreando(true);
     try {
-      const lineasPedido: PedidoLineaInput[] = lineas.map((l) => ({
+      const submitted = capture.latest();
+      const lineasPedido: PedidoLineaInput[] = submitted.lines.map((l) => ({
         productId: l.productId,
         quantity: l.quantity,
         condition: l.condition,
         color: l.color,
       }));
       const order = await runAction(
-        (db2, actor) => createOrder(db2, actor, { customerId, lineas: lineasPedido }),
-        { success: "order.created", weighty: true, key: "pedido-nuevo-confirmar" },
+        (db2, actor) => createOrder(db2, actor, { customerId: submitted.customerId, lineas: lineasPedido, recoveryOrderId: prepared.orderId }),
+        { success: "order.created", weighty: true, key: "pedido-nuevo-confirmar", deferOptimistic: true },
       );
-      if (order) navigate(`/pedidos/${order.id}`);
+      if (order) { capture.clear(prepared.revision, true); navigate(`/pedidos/${order.id}`); }
     } finally {
       creandoRef.current = false;
       setCreando(false);
@@ -291,6 +309,9 @@ const NuevoPedido = () => {
   return (
     <>
       <div className="nx-order-builder nx-order-builder-compact nx-order-builder-emerald flex min-h-0 flex-col gap-3 stagger lg:h-[calc(100dvh-11.5rem)] lg:min-h-[34rem]" data-mobile-cart={lineas.length > 0 && vistaMovil === "catalogo"}>
+        {capture.status === "unavailable" && <p role="alert" className="text-xs text-destructive">Autoguardado no disponible. Revisa el almacenamiento antes de confirmar.</p>}
+        {capture.status === "restored" && !existing && <p role="status" className="text-xs text-primary">Captura local recuperada. Revisa las cantidades antes de confirmar.</p>}
+        {existing && <div className="text-sm flex flex-wrap items-center gap-2"><span>Este borrador corresponde a un pedido existente.</span><Button asChild variant="outline" size="sm"><Link to={`/pedidos/${existing.id}`}>Abrir {existing.code}</Link></Button><Button variant="ghost" size="sm" onClick={() => { try { if(app.leerOperacionPendiente?.()) { toast.error("Verifica primero la operación pendiente."); return; } } catch { return; } const revision=capture.revision(); if(revision) capture.clear(revision,true); }}>Cerrar copia local</Button></div>}
         <Button variant="ghost" size="sm" asChild className="nx-builder-back w-fit">
           <Link to="/pedidos">
             <ArrowLeft />
@@ -654,7 +675,7 @@ const NuevoPedido = () => {
               type="button"
               className="nx-order-submit w-full shrink-0"
               loading={creando}
-              disabled={!customerId || lineas.length === 0 || !clienteCompatible()}
+              disabled={!customerId || lineas.length === 0 || !clienteCompatible() || Boolean(existing)}
               onClick={() => void confirmar()}
             >
               <Check />
@@ -685,4 +706,5 @@ const NuevoPedido = () => {
   );
 };
 
+const NuevoPedido = () => { const { user } = useApp(); return <NuevoPedidoEditor key={user?.id ?? "no-user"}/>; };
 export default NuevoPedido;
