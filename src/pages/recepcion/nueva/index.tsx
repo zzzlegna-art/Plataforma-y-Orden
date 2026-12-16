@@ -246,7 +246,7 @@ const NuevaRecepcionCapture = () => {
       const latest = draftRef.current;
       // Never remove another job or a newer capture after an old reply.
       if (latest.receptionId !== result.id) return;
-      success = saveDraft({ ...latest, ...reconciledHeader(submitted, result), created: true, jobs: latest.jobs.filter(j => j.id !== job.id) });
+      success = saveDraft({ ...latest, ...reconciledHeader(submitted, result), created: true, jobs: latest.jobs.filter(j => j.id !== job.id), ...(job.serial === undefined ? { quantity: "1" } : {}) });
       if (success && job.serial) {
         setUltimoSerialAgregado(job.serial);
         toast.success("Equipo agregado correctamente.", { id: "recepcion-lectura" });
@@ -256,21 +256,8 @@ const NuevaRecepcionCapture = () => {
   };
 
   procesarSerialRef.current = procesarSerial;
-  const encolarTrabajo = async (job: ReceptionJob, retry = false) => {
-    if (!activeRef.current || captureDisabled) return;
-    const current = draftRef.current;
-    if (!retry) {
-      if (job.serial && current.jobs.some(j => j.serial?.trim().toUpperCase() === job.serial?.trim().toUpperCase())) {
-        toast.warning("Este serial ya está pendiente de revisión.");
-        return;
-      }
-      // Persist every accepted reading before sending any request, including the first.
-      if (!saveDraft({ ...current, receptionId: current.receptionId ?? createId(), jobs: [...current.jobs, job] })) return;
-    } else if (!current.jobs.some(j => j.id === job.id)) return;
-    if (colaSerialesRef.current.some(j => j.id === job.id)) return;
-    colaSerialesRef.current.push(job);
-    setPendientes(colaSerialesRef.current.length);
-    if (procesandoColaRef.current) return;
+  const drenarCola = async () => {
+    if (procesandoColaRef.current || busyRef.current) return;
     procesandoColaRef.current = true;
     try {
       while (colaSerialesRef.current.length && activeRef.current) {
@@ -283,20 +270,38 @@ const NuevaRecepcionCapture = () => {
         if (activeRef.current) setPendientes(colaSerialesRef.current.length);
       }
     } finally {
-      // A failed or interrupted request leaves every unsent job in local storage.
       colaSerialesRef.current = [];
       procesandoColaRef.current = false;
       if (activeRef.current) setPendientes(0);
     }
   };
 
+  const encolarTrabajo = (job: ReceptionJob, retry = false): boolean => {
+    if (!activeRef.current || captureDisabled) return false;
+    const current = draftRef.current;
+    if (!retry) {
+      if (job.serial && current.jobs.some(j => j.serial?.trim().toUpperCase() === job.serial?.trim().toUpperCase())) {
+        toast.warning("Este serial ya está pendiente de revisión.");
+        return false;
+      }
+      if (!saveDraft({ ...current, receptionId: current.receptionId ?? createId(), jobs: [...current.jobs, job] })) return false;
+    } else if (!current.jobs.some(j => j.id === job.id)) return false;
+    if (colaSerialesRef.current.some(j => j.id === job.id)) return true;
+    // If a header edit is in flight, leave the newly persisted job for explicit review.
+    if (busyRef.current && !procesandoColaRef.current) return true;
+    colaSerialesRef.current.push(job);
+    setPendientes(colaSerialesRef.current.length);
+    void drenarCola();
+    return true;
+  };
+
   const handleScan = (serial: string) => {
-    if (!serial.trim() || !productId || captureDisabled) return;
+    if (!serial.trim() || !productId || captureDisabled) return false;
     return encolarTrabajo(receptionJob({ serial: selectedProduct?.categoria === "celular" ? normalizarImei(serial) : serial, productId, condition }));
   };
   const reintentarLectura = (job: ReceptionJob) => {
     if (procesandoColaRef.current || busyRef.current) return;
-    void encolarTrabajo(job, true);
+    encolarTrabajo(job, true);
   };
   const descartarLectura = (job: ReceptionJob) => {
     if (busyRef.current || procesandoColaRef.current) return;
@@ -351,14 +356,13 @@ const NuevaRecepcionCapture = () => {
   };
 
   /** Los repuestos entran por cantidad: se genera un serial interno por unidad. */
-  const handleAgregarRepuesto = async () => {
+  const handleAgregarRepuesto = () => {
     if (!productId || captureDisabled || busyRef.current || procesandoColaRef.current) return;
     if (draftRef.current.jobs.some(j => j.serial === undefined)) {
       toast.warning("Revisa primero la cantidad pendiente de repuestos.");
       return;
     }
-    await encolarTrabajo(receptionPartsJob(productId, condition, Number(repuestoQty)));
-    if (!draftRef.current.jobs.some(j => j.serial === undefined)) setRepuestoQty("1");
+    encolarTrabajo(receptionPartsJob(productId, condition, Number(repuestoQty)));
   };
 
   const clearLocal = (revision: string | null, confirmedSave: boolean) => {
