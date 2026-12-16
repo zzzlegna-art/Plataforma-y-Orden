@@ -45,6 +45,27 @@ export const draftKey = (scope: DraftScope): string => {
     .map(encodeURIComponent).join(":");
 };
 
+/** Enumerate only keys in the authenticated user's currently claimed workspace.
+ * Never parse or read payloads belonging to another project, user or Next. */
+export const listDraftScopes = (
+  scope: Pick<DraftScope,"backend"|"userId"|"slot">,
+  storage: Pick<Storage,"length"|"key"> = window.localStorage,
+): DraftScope[] => {
+  const prefix = PREFIX + [scope.backend,scope.userId,String(scope.slot)].map(encodeURIComponent).join(":") + ":";
+  const found: DraftScope[] = [];
+  for(let i=0;i<storage.length;i++){
+    const key=storage.key(i);
+    if(!key?.startsWith(prefix))continue;
+    try{
+      const parts=key.slice(prefix.length).split(":").map(decodeURIComponent);
+      if(parts.length!==2 || !DRAFT_MODULES.includes(parts[0] as DraftModule))continue;
+      const candidate:DraftScope={...scope,module:parts[0] as DraftModule,operation:parts[1]};
+      if(draftKey(candidate)===key)found.push(candidate);
+    }catch{/* Ignore noncanonical or malformed keys. */}
+  }
+  return found;
+};
+
 /** Never choose a default user or workspace when the context is missing. */
 export const currentDraftScope = (
   userId: string | undefined, module: DraftModule, operation: string,
