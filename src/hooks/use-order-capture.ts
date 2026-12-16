@@ -7,7 +7,7 @@ export type OrderCaptureStatus = "empty" | "restored" | "saved" | "unavailable";
 
 /** Stable order identity survives an ambiguous save; only a confirmed revision can be cleared. */
 export function useOrderCapture<T>(userId: string | undefined, module: DraftModule, initial: () => T,
-  validate: (value: unknown) => value is T) {
+  validate: (value: unknown) => value is T, reset?: () => T) {
   const [session] = useState(() => {
     const scope = currentDraftScope(userId, module, "new");
     const engine = scope ? createOperationDraft<Envelope<T>>({ scope, validate: (value): value is Envelope<T> => {
@@ -32,8 +32,10 @@ export function useOrderCapture<T>(userId: string | undefined, module: DraftModu
       ref.current = next; setValue(next); setStatus("saved");
       return true;
     }
-    // Keep unsaved edits visible but never overwrite a corrupt/stale durable copy.
-    ref.current = next; setValue(next); setStatus("unavailable");
+    // No mutation of a previously protected capture on quota or revision failure.
+    // With no workspace, allow in-memory editing but never submit.
+    if (!session.engine) { ref.current = next; setValue(next); }
+    setStatus("unavailable");
     return false;
   };
   const prepare = (data: T) => write(data) ? { orderId: ref.current.orderId, revision: rev.current! } : null;
@@ -41,7 +43,7 @@ export function useOrderCapture<T>(userId: string | undefined, module: DraftModu
     const result = confirmed ? session.engine?.clearConfirmed(revision) : session.engine?.discard(revision);
     if (result !== "removed" && result !== "empty") { setStatus("unavailable"); return false; }
     rev.current = null;
-    const next = { orderId: createId(), data: initial() };
+    const next = { orderId: createId(), data: (reset ?? initial)() };
     ref.current = next; setValue(next); setStatus("empty");
     return true;
   };
