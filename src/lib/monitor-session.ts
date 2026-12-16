@@ -1,5 +1,5 @@
 import { createPerformanceMonitor, type MonitorOperation, type MonitorOutcome } from "./performance-monitor";
-import { createEgressMonitor, declaredResponseBytes } from "./egress-monitor";
+import { assessOfficialUsage, createEgressMonitor, declaredResponseBytes, type UsageReading } from "./egress-monitor";
 import { createSyncMonitor, type SyncKind, type SyncResult, type RealtimeState } from "./sync-monitor";
 import { classifyHttpIncident, createIncidentJournal, moduleForPath, type IncidentKind } from "./incident-journal";
 
@@ -9,12 +9,29 @@ const incidents = createIncidentJournal();
 const sync = createSyncMonitor();
 const egress = createEgressMonitor();
 let active = false;
-export const beginMonitoringSession = () => { monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); active = true; };
-export const endMonitoringSession = () => { active = false; monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); };
+let officialReading: UsageReading | null = null;
+export const beginMonitoringSession = () => { monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; active = true; };
+export const endMonitoringSession = () => { active = false; monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; };
 export const monitoringSummary = () => monitor.summary();
 export const incidentSummary = () => incidents.summary();
 export const synchronizationSummary = () => sync.summary();
 export const egressSummary = () => egress.summary();
+
+/** Manual provider reading; kept only in the active session, never persisted. */
+export const setOfficialUsageReading = (reading: UsageReading): boolean => {
+  if (!active || assessOfficialUsage(reading).status !== "current") return false;
+  officialReading = { ...reading };
+  return true;
+};
+export const clearOfficialUsageReading = () => { officialReading = null; };
+export const monitoringSnapshot = (now = Date.now()) => ({
+  capturedAt: now,
+  performance: monitoringSummary(),
+  incidents: incidentSummary(),
+  synchronization: synchronizationSummary(),
+  egress: egressSummary(),
+  usage: assessOfficialUsage(officialReading, now),
+});
 export const observeConnection = (online: boolean) => { if(active) sync.connection(online); };
 export const observeRealtime = (state: RealtimeState) => { if(active) sync.channel(state); };
 export const observeSyncPending = (pending: boolean) => { if(active) sync.setPending(pending); };

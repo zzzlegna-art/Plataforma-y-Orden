@@ -3,7 +3,7 @@ import "./administracion-premium.css";
 import "./administracion-executive.css";
 import "./administracion-catalog-suppliers-v2.css";
 import "./administracion-emerald.css";
-import { BookOpenCheck, Building2, Database, FileClock, KeyRound, UsersRound } from "lucide-react";
+import { Activity, BookOpenCheck, Building2, Database, FileClock, KeyRound, UsersRound } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { PageHeader } from "@/components/shared/page-header";
@@ -15,6 +15,7 @@ import { CatalogsTab } from "./CatalogsTab";
 import { DataTab } from "./DataTab";
 import { UsersTab } from "./UsersTab";
 import { RolesTab } from "./RolesTab";
+import { MonitoringTab } from "./MonitoringTab";
 
 /**
  * Administración unificada. Personal de bodega administra proveedores sin acceder
@@ -26,7 +27,7 @@ const Administracion = () => {
   const [params, setParams] = useSearchParams();
   const selected = params.get("tab");
   const validTabs = isAdmin
-    ? ["users", "roles", "catalogs", "suppliers", "audit", "data"]
+    ? ["users", "roles", "catalogs", "suppliers", "audit", "data", "monitoring"]
     : ["suppliers"];
   const activeTab = selected && validTabs.includes(selected)
     ? selected
@@ -38,6 +39,7 @@ const Administracion = () => {
     catalogs: { title: "Catálogos maestros", description: "Organiza marcas y tipos de producto." },
     suppliers: { title: "Red de proveedores", description: "Consulta y gestiona las fichas de abastecimiento." },
     audit: { title: "Registro de actividad", description: "Revisa las operaciones registradas en el sistema." },
+    monitoring: { title: "Monitoreo del sistema", description: "Rendimiento, sincronización y presupuesto de tráfico." },
     data: { title: "Configuración y datos", description: "Datos de empresa y resumen del almacenamiento." },
   };
   const currentSection = sections[activeTab];
@@ -72,6 +74,7 @@ const Administracion = () => {
             <TabsTrigger value="suppliers" aria-label={t("admin.tabSuppliers")}><Building2 aria-hidden="true" />{t("admin.tabSuppliers")}</TabsTrigger>
             {isAdmin ? <TabsTrigger value="audit" aria-label={t("admin.tabAudit")}><FileClock aria-hidden="true" />{t("admin.tabAudit")}</TabsTrigger> : null}
             {isAdmin ? <TabsTrigger value="data" aria-label={t("admin.tabData")}><Database aria-hidden="true" />{t("admin.tabData")}</TabsTrigger> : null}
+            {isAdmin ? <TabsTrigger value="monitoring" aria-label="Monitoreo"><Activity aria-hidden="true" />Monitoreo</TabsTrigger> : null}
           </TabsList>
         </aside>
 
@@ -91,6 +94,7 @@ const Administracion = () => {
               <TabsContent value="catalogs"><CatalogsTab /></TabsContent>
               <TabsContent value="audit"><AuditTab /></TabsContent>
               <TabsContent value="data"><DataTab /></TabsContent>
+              <TabsContent value="monitoring">{activeTab === "monitoring" ? <MonitoringTab /> : null}</TabsContent>
             </>
           ) : null}
           <TabsContent value="suppliers"><Proveedores embedded /></TabsContent>

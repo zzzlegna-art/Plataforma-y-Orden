@@ -43,7 +43,7 @@ describe("Administración unifica el directorio de proveedores", () => {
     render(<MemoryRouter initialEntries={["/administracion?tab=users"]}><Administracion /></MemoryRouter>);
     expect(screen.getByRole("tab", { name: "admin.tabSuppliers" }).getAttribute("data-state")).toBe("active");
     expect(screen.getByText("Directorio real de proveedores")).toBeTruthy();
-    for (const tab of ["admin.tabUsers", "Roles y permisos", "Ciudades y sedes", "admin.tabCatalogs", "admin.tabAudit", "admin.tabData"]) {
+    for (const tab of ["admin.tabUsers", "Roles y permisos", "Ciudades y sedes", "admin.tabCatalogs", "admin.tabAudit", "admin.tabData", "Monitoreo"]) {
       expect(screen.queryByRole("tab", { name: tab })).toBeNull();
     }
     expect(screen.queryByText("Panel de usuarios")).toBeNull();
@@ -82,10 +82,10 @@ describe("Matriz multisede informativa", () => {
 
 
 describe("Administración Emerald", () => {
-  it("conserva las seis secciones administrativas y elimina el encabezado repetido", () => {
+  it("conserva las siete secciones administrativas y elimina el encabezado repetido", () => {
     isAdmin = true;
     const { container } = render(<MemoryRouter initialEntries={["/administracion"]}><Administracion /></MemoryRouter>);
-    expect(screen.getAllByRole("tab")).toHaveLength(6);
+    expect(screen.getAllByRole("tab")).toHaveLength(7);
     expect(container.querySelector(".nx-admin-emerald")).toBeTruthy();
     expect(container.querySelector(".nx-admin-masthead-rail")).toBeNull();
     expect(container.querySelector(".nx-admin-masthead-footer")).toBeNull();
@@ -93,5 +93,20 @@ describe("Administración Emerald", () => {
     expect(css).toContain("#176b40");
     expect(css).toContain("#79d99a");
     expect(css).toContain("overflow-x:auto");
+  });
+});
+
+describe("Centro de monitoreo", () => {
+  it("permite al administrador abrir Monitoreo desde su enlace", () => {
+    isAdmin = true;
+    render(<MemoryRouter initialEntries={["/administracion?tab=monitoring"]}><Administracion /></MemoryRouter>);
+    expect(screen.getByRole("tab", { name: "Monitoreo" }).getAttribute("data-state")).toBe("active");
+    expect(screen.getByRole("region", { name: "Presupuesto mensual de tráfico" })).toBeTruthy();
+  });
+  it("no admite el enlace de monitoreo para el bodeguero", () => {
+    render(<MemoryRouter initialEntries={["/administracion?tab=monitoring"]}><Administracion /></MemoryRouter>);
+    expect(screen.queryByRole("tab", { name: "Monitoreo" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Presupuesto mensual de tráfico" })).toBeNull();
+    expect(screen.getByText("Directorio real de proveedores")).toBeTruthy();
   });
 });
