@@ -219,6 +219,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const ultimoIntentoCompletoRef = useRef<number | null>(null);
   const fallosDescargaRef = useRef(0);
   const refrescoPendienteRef = useRef(false);
+  // No permitir nuevas escrituras sobre una copia cuyo guardado no fue confirmado.
+  const guardadoSinConciliarRef = useRef(false);
   const realtimeConectadoRef = useRef(false);
   // Turno para "leer inventario → ejecutar acción → aplicar en pantalla" y cola de guardados.
   const turnoAccionRef = useRef<Promise<void>>(Promise.resolve());
@@ -339,6 +341,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           if (intentoSesionRef.current !== intento) return;
           setLoadingPhase("modules");
           aplicarDb(cargada);
+          guardadoSinConciliarRef.current = false;
         } catch (error) {
           if (intentoSesionRef.current !== intento) return;
           // Entrar con un inventario vacío o incompleto permitiría duplicar seriales:
@@ -439,6 +442,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           if (intentoSesionRef.current !== sesionInicial || !userRef.current) return;
           if (versionRef.current === versionInicial && guardadosRef.current === 0) {
             aplicarDb(servidor);
+            guardadoSinConciliarRef.current = false;
             fallosDescargaRef.current = 0;
             aplicada = true;
           }
@@ -574,6 +578,18 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       if (!dbRef.current) throw new DomainError("errors.notReady");
       const actor = userRef.current;
       if (!actor) throw new DomainError("errors.notAuthenticated");
+      const sesionInicial = intentoSesionRef.current;
+      const vigente = () => intentoSesionRef.current === sesionInicial &&
+        userRef.current?.id === actor.id && sesionRef.current === actor.id;
+      const verificarEscritura = () => {
+        if (!vigente()) throw new DomainError("errors.notAuthenticated");
+        if (guardadoSinConciliarRef.current) throw new DomainError("errors.saveFailed", {
+          detalle: detalleTecnico("Hay un guardado pendiente de verificar. Reconecta y actualiza el inventario antes de continuar."),
+        });
+        if (typeof navigator !== "undefined" && navigator.onLine === false) throw new DomainError("errors.saveFailed", {
+          detalle: detalleTecnico("Sin conexión. No se envió ninguna operación; conserva la captura y vuelve a intentarlo al reconectar."),
+        });
+      };
 
       setGuardando((n) => n + 1);
       try {
@@ -592,13 +608,16 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         // Recepciones grandes no deben desaparecer de la pantalla ANTES
         // de que la base confirme sus 1.350 unidades.
         let liberarDespuesDeGuardar = false;
+        let turnoOcupado = false;
         try {
+          verificarEscritura();
           const base = dbRef.current;
           if (!base) throw new DomainError("errors.notReady");
           actual = base;
           borrador = cloneDb(base);
           // La acción valida el negocio aquí mismo; si falla, no se toca nada.
           resultado = await action(borrador, actor);
+          verificarEscritura();
 
           // Para recepciones de muchas unidades, esperar la confirmación real
           // del servidor antes de retirar las capturas o mostrar "confirmada".
@@ -609,16 +628,22 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           }
           guardadosRef.current += 1;
           bloqueosRef.current += 1;
+          // Mantener el turno hasta resolver el guardado, incluso si la vista es optimista.
+          turnoOcupado = true;
         } finally {
-          if (!liberarDespuesDeGuardar) soltarTurno();
+          if (!turnoOcupado) soltarTurno();
         }
 
         let fallo: DomainError | null = null;
         try {
           // Los guardados salen de uno en uno y en orden.
-          const tarea = colaGuardadoRef.current.then(() => pushDb(actual, borrador));
+          const tarea = colaGuardadoRef.current.then(() => {
+            verificarEscritura();
+            return pushDb(actual, borrador);
+          });
           colaGuardadoRef.current = tarea.catch(() => undefined);
           await tarea;
+          if (!vigente()) throw new DomainError("errors.notAuthenticated");
           // La notificación solo sale después del COMMIT, jamás al editar un borrador.
           if (canalLocalRef.current && userRef.current?.id === actor.id) {
             try {
@@ -636,27 +661,26 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
                   detalle: detalleTecnico(error instanceof Error ? error.message : String(error)),
                 });
         } finally {
-          if (liberarDespuesDeGuardar) {
-            try {
-              if (!fallo) {
+          try {
+            if (vigente()) {
+              if (fallo) {
+                guardadoSinConciliarRef.current = true;
+                // Nunca conservar una confirmación optimista tras un rechazo.
+                if (!liberarDespuesDeGuardar) aplicarDb(actual);
+                refrescoPendienteRef.current = true;
+              } else if (liberarDespuesDeGuardar) {
                 aplicarDb(borrador);
-                versionRef.current += 1;
               }
-            } finally {
-              // Mientras se confirmaba, no se permitieron acciones basadas
-              // en una foto de inventario que todavía no estaba confirmada.
-              soltarTurno();
             }
-          }
-          guardadosRef.current -= 1;
-          versionRef.current += 1;
-          if (fallo) refrescoPendienteRef.current = true;
-          // Al soltar el último bloqueo se aplica lo que llegó en vivo mientras se guardaba.
-          liberarBloqueo();
-          if (guardadosRef.current === 0 && refrescoPendienteRef.current) {
-            // El estado local quedó adelantado (o una descarga anterior se descartó):
-            // se recupera la versión del servidor cuando ya no hay nada por guardar.
-            void refrescar();
+            guardadosRef.current -= 1;
+            versionRef.current += 1;
+            // Aplicar cambios remotos acumulados antes de liberar el siguiente turno.
+            liberarBloqueo();
+            if (guardadosRef.current === 0 && refrescoPendienteRef.current) {
+              void refrescar();
+            }
+          } finally {
+            soltarTurno();
           }
         }
 
