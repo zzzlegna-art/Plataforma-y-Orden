@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   pullDb: vi.fn(),
   pullSerialSnapshots: vi.fn(),
   pushDb: vi.fn(),
+  recuperarOperacionPendiente: vi.fn(),
   leerPerfil: vi.fn(),
   consultarPerfilSesion: vi.fn(),
   suscribirCambios: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/backend", () => ({
   SERIAL_SNAPSHOT_BATCH_LIMIT: 12,
   pullSerialSnapshots: mocks.pullSerialSnapshots,
   pushDb: mocks.pushDb,
+  recuperarOperacionPendiente: mocks.recuperarOperacionPendiente,
   suscribirCambios: mocks.suscribirCambios,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -45,6 +47,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { emptyDb } from "@/lib/db";
+import { currentOperationJournal, readOperationReceipt, type OperationReceipt } from "@/lib/operation-receipts";
 import { AppProvider } from "@/store/app-provider";
 import { AppContext } from "@/store/contexts";
 import { StartupSettled } from "@/store/startup-context";
@@ -55,12 +58,16 @@ const perfil = { id: "user-1", email: "admin@example.com", full_name: "Admin", r
 const Harness = () => {
   const app = useContext(AppContext);
   const [runError, setRunError] = useState("");
+  const [receipt, setReceipt] = useState<OperationReceipt | null>(null);
   if (!app) return null;
   return (
     <div>
       <div data-testid="user">{app.user?.id ?? ""}</div>
       <div data-testid="ready">{String(app.ready)}</div>
       <div data-testid="run-error">{runError}</div>
+      <div data-testid="receipt">{receipt?.status ?? ""}</div>
+      <button onClick={() => { void app.revisarOperacionPendiente?.().then(setReceipt).catch((error: unknown) => setRunError(String(error))); }}>Revisar comprobante</button>
+      <button onClick={() => { if (receipt && app.reconocerOperacionPendiente?.(receipt.operationId)) setReceipt(null); }}>Reconocer comprobante</button>
       <div data-testid="products">{app.db.products.map((product) => product.name).join(",")}</div>
       <div data-testid="receptions">{app.db.receptions.map((item) => item.status).join(",")}</div>
       <button onClick={() => {
@@ -84,6 +91,7 @@ const Harness = () => {
 
 afterEach(() => {
   cleanup();
+  localStorage.removeItem(currentOperationJournal("user-1").key);
   vi.clearAllMocks();
 });
 
@@ -118,6 +126,39 @@ describe("AppProvider · confirmación sin estado optimista de recepción", () =
 
     resolver(undefined);
     await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("confirmada"));
+  });
+
+  it("bloquea una nueva captura tras recargar con un comprobante pendiente y requiere revisión", async () => {
+    const inicial = iniciar();
+    const journal = currentOperationJournal("user-1");
+    const receipt: OperationReceipt = { version: 1, operationId: "a0000000-0000-4000-8000-000000000002", createdAt: 1, status: "pending" };
+    journal.storage.setItem(journal.key, JSON.stringify(receipt));
+    mocks.recuperarOperacionPendiente.mockImplementation(async () => {
+      const resolved = { ...receipt, status: "confirmed" as const };
+      journal.storage.setItem(journal.key, JSON.stringify(resolved));
+      return resolved;
+    });
+    mocks.pushDb.mockResolvedValue(undefined);
+    render(<AppProvider><Harness /></AppProvider>);
+    await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("captura"));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+    await waitFor(() => expect(screen.getByTestId("run-error").textContent).toContain("errors.saveFailed"));
+    expect(mocks.pushDb).not.toHaveBeenCalled();
+    expect(readOperationReceipt(journal.storage, journal.key)?.status).toBe("pending");
+    fireEvent.click(screen.getByRole("button", { name: "Reconocer comprobante" }));
+    expect(readOperationReceipt(journal.storage, journal.key)?.status).toBe("pending");
+    fireEvent.click(screen.getByRole("button", { name: "Revisar comprobante" }));
+    await waitFor(() => expect(screen.getByTestId("receipt").textContent).toBe("confirmed"));
+    expect(mocks.recuperarOperacionPendiente).toHaveBeenCalledWith("user-1", journal);
+    expect(mocks.pullDb).toHaveBeenCalledTimes(2);
+    expect(readOperationReceipt(journal.storage, journal.key)?.status).toBe("confirmed");
+    fireEvent.click(screen.getByRole("button", { name: "Reconocer comprobante" }));
+    expect(readOperationReceipt(journal.storage, journal.key)).toBeNull();
+    // The operator has reviewed the original operation; a new action uses current inventory.
+    expect(inicial.receptions[0].status).toBe("captura");
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+    await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("confirmada"));
+    expect(mocks.pushDb).toHaveBeenCalledWith(expect.anything(), expect.anything(), { actorId: "user-1", ...journal });
   });
 
   it("sin conexión rechaza la confirmación antes de modificar o enviar la captura", async () => {
