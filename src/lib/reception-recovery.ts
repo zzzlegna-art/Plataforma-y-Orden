@@ -17,6 +17,7 @@ export type ReceptionDraft = {
   receptionId: string | null;
   created: boolean;
   header: ReceptionHeader;
+  baseHeader: ReceptionHeader;
   productId: string;
   category: string;
   condition: UnitCondition;
@@ -27,10 +28,12 @@ const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v ===
 const str = (v: unknown): v is string => typeof v === "string";
 const nonempty = (v: unknown): v is string => str(v) && v.trim().length > 0;
 const condition = (v: unknown): v is UnitCondition => v === "nuevo" || v === "seminuevo";
+const headerKeys = ["supplierId", "reference", "receivedAt", "notes"] as const;
+const isHeader = (v: unknown): v is ReceptionHeader => record(v) && headerKeys.every(k => str(v[k]));
 export const isReceptionDraft = (v: unknown): v is ReceptionDraft => {
   if (!record(v) || !(v.receptionId === null || nonempty(v.receptionId)) ||
       typeof v.created !== "boolean" || (v.created && !v.receptionId) ||
-      !record(v.header) || !["supplierId","reference","receivedAt","notes"].every(k => str((v.header as Record<string,unknown>)[k])) ||
+      !isHeader(v.header) || !isHeader(v.baseHeader) ||
       !str(v.productId) || !str(v.category) || !condition(v.condition) || !str(v.quantity) || !Array.isArray(v.jobs)) return false;
   if (v.jobs.length && !v.receptionId) return false;
   const jobs = new Set<string>(), ids = new Set<string>();
@@ -51,7 +54,7 @@ export const receptionHeader = (r: Reception | undefined, date: string): Recepti
 });
 export const emptyReceptionDraft = (r: Reception | undefined, date: string, routeId?: string): ReceptionDraft => ({
   receptionId: routeId ?? r?.id ?? null, created: Boolean(routeId ?? r?.id),
-  header: receptionHeader(r,date), productId: "", category: "", condition: "nuevo", quantity: "1", jobs: [],
+  header: receptionHeader(r,date), baseHeader: receptionHeader(r,date), productId: "", category: "", condition: "nuevo", quantity: "1", jobs: [],
 });
 export const receptionJob = (reading: ReceptionReading): ReceptionJob => ({
   id: createId(), productId: reading.productId, condition: reading.condition, serial: reading.serial.trim(), itemIds: [createId()],
@@ -60,6 +63,24 @@ export const receptionPartsJob = (productId: string, condition: UnitCondition, q
   id: createId(), productId, condition, itemIds: Array.from({length: Math.min(500, Math.max(1, Math.trunc(quantity) || 1))}, () => createId()),
 });
 const headerInput = (header: ReceptionHeader) => ({ ...header, receivedAt: header.receivedAt + "T09:00:00.000Z" });
+
+export const receptionHeaderChanged = (draft: ReceptionDraft) => headerKeys.some(k => draft.header[k] !== draft.baseHeader[k]);
+/** Merge only edited fields; a concurrent change to the same field requires review. */
+export const applyReceptionHeader = (db: Db, actor: Actor, draft: ReceptionDraft): Reception => {
+  const current = db.receptions.find(r => r.id === draft.receptionId);
+  if (!current || current.status !== "captura") throw new DomainError("errors.receptionNotEditable");
+  const server = receptionHeader(current, draft.baseHeader.receivedAt);
+  const next = { ...server };
+  for (const key of headerKeys) {
+    if (draft.header[key] === draft.baseHeader[key]) continue;
+    if (server[key] !== draft.baseHeader[key] && server[key] !== draft.header[key]) {
+      throw new DomainError("errors.saveFailed", { detalle: "Los datos de la recepción cambiaron en otro dispositivo. Revisa la captura." });
+    }
+    next[key] = draft.header[key];
+  }
+  return updateReception(db, actor, { id: current.id, ...next,
+    receivedAt: next.receivedAt === server.receivedAt ? current.receivedAt : headerInput(next).receivedAt });
+};
 
 /** Existing domain validation remains authoritative. Stable local IDs distinguish
  * a lost reply from a new scan, including quantities without physical serials. */
@@ -79,13 +100,14 @@ export const applyReceptionJob = (db: Db, actor: Actor, draft: ReceptionDraft, j
       throw new DomainError("errors.saveFailed");
     }
     // Enforce permissions even if nothing needs to be written.
-    return updateReception(db, actor, { id: reception.id, supplierId: reception.supplierId,
-      reference: reception.reference, receivedAt: reception.receivedAt, notes: reception.notes });
+    return applyReceptionHeader(db, actor, draft);
   }
   if (!reception) {
     if (draft.created) throw new DomainError("errors.notFound");
     reception = createReception(db, actor, headerInput(draft.header));
     reception.id = draft.receptionId;
+  } else {
+    reception = applyReceptionHeader(db, actor, draft);
   }
   const rows = addReceptionItem(db, actor, { receptionId: reception.id, productId: job.productId,
     condition: job.condition, serial: job.serial, quantity: job.itemIds.length });
