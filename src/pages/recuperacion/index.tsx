@@ -8,7 +8,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { discardRecovery, listRecovery, type RecoveryEntry } from "@/lib/recovery-center";
 import { currentDraftScope, draftKey } from "@/lib/operation-drafts";
 
-const dateLabel=(time:number|null)=>time===null?"Fecha no disponible":new Intl.DateTimeFormat("es-CO",{dateStyle:"medium",timeStyle:"short"}).format(time);
+const dateLabel=(time:number|null)=>time===null||!Number.isFinite(new Date(time).getTime())?"Fecha no disponible":new Intl.DateTimeFormat("es-CO",{dateStyle:"medium",timeStyle:"short"}).format(time);
 
 function RecoveryPage(){
   const app=useApp();
