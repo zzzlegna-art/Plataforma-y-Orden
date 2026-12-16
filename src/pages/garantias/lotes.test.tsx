@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/backend", () => ({}));
 vi.mock("@/lib/warranty-documents", () => ({
@@ -19,6 +19,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: v
 vi.mock("@/lib/print-labels", () => ({ imprimirEtiquetas: vi.fn() }));
 
 import { emptyDb } from "@/lib/db";
+import { NEXT_SESSION_KEY } from "@/lib/next-workspaces";
 import { imprimirEtiquetas } from "@/lib/print-labels";
 import type { Db, Warranty } from "@/lib/types";
 import { AppContext, type AppValue } from "@/store/contexts";
@@ -91,6 +92,8 @@ beforeAll(async () => {
   window.matchMedia = vi.fn().mockImplementation(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn() }));
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
+beforeEach(() => { vi.stubEnv("VITE_SUPABASE_URL","https://fixture.supabase.co"); localStorage.clear(); sessionStorage.setItem(NEXT_SESSION_KEY,"1"); });
+afterEach(() => { vi.unstubAllEnvs(); localStorage.clear(); sessionStorage.removeItem(NEXT_SESSION_KEY); });
 afterEach(() => {
   cleanup();
   entrada = "/garantias";
