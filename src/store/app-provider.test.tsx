@@ -201,6 +201,8 @@ describe("AppProvider · confirmación sin estado optimista de recepción", () =
     iniciar();
     let resolver!: (value: unknown) => void;
     mocks.pushDb.mockImplementationOnce(() => new Promise(resolve => { resolver = resolve; })).mockResolvedValue(undefined);
+    let terminarCierre!: (value: unknown) => void;
+    mocks.signOut.mockImplementationOnce(() => new Promise(resolve => { terminarCierre = resolve; }));
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       render(<AppProvider><Harness /></AppProvider>);
@@ -210,7 +212,12 @@ describe("AppProvider · confirmación sin estado optimista de recepción", () =
       fireEvent.click(screen.getByRole("button", { name: "Guardar cambio" }));
       fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión de prueba" }));
       await waitFor(() => expect(screen.getByTestId("user").textContent).toBe(""));
-      await act(async () => { resolver(undefined); });
+      expect(mocks.signOut).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("receptions").textContent).toBe("");
+      // Auth still reports the old session during a stalled sign-out.
+      await act(async () => { fireEvent(window, new Event("online")); fireEvent(window, new Event("focus")); });
+      expect(screen.getByTestId("user").textContent).toBe("");
+      await act(async () => { resolver(undefined); terminarCierre({ error: null }); });
       await waitFor(() => expect(screen.getByTestId("run-error").textContent).toContain("errors.notAuthenticated"));
       expect(mocks.pushDb).toHaveBeenCalledTimes(1);
       expect(screen.getByTestId("receptions").textContent).toBe("");
