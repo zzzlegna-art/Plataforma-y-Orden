@@ -11,22 +11,32 @@ import { createOrder } from "@/lib/actions/orders";
 import { DomainError } from "@/lib/db";
 import { parseImageOrder, findImageOrderCustomer, imageOrderLines, type ImageOrderRow } from "@/lib/image-order";
 import { readOrderImage } from "@/lib/image-order-ocr";
+import { useOrderCapture } from "@/hooks/use-order-capture";
+import { isImageOrderCapture, type ImageOrderCapture as Draft } from "@/lib/order-recovery";
 
-type Draft = { rows:ImageOrderRow[]; customerId:string; hint:string; expected:number|null; warnings:string[]; raw:string; hash:string };
 const empty:Draft={rows:[],customerId:"",hint:"",expected:null,warnings:[],raw:"",hash:""};
 const selectClass="w-full rounded-lg border border-input bg-background px-2 py-2 text-sm min-w-0";
 const loadDraft=(key:string):Draft=>{
-  try { const v=JSON.parse(sessionStorage.getItem(key)||"null"); return v && Array.isArray(v.rows) ? {...empty,...v}:empty; }
+  try { const v:unknown=JSON.parse(sessionStorage.getItem(key)||"null"); return isImageOrderCapture(v)?v:empty; }
   catch {return empty;}
 };
 
-export default function PedidoImagen(){
+function PedidoImagenEditor(){
   const {db}=useStore();
-  const {user}=useApp();
+  const app=useApp();
+  const {user}=app;
   const navigate=useNavigate();
   const runAction=useRunAction();
   const draftKey="nx-image-order-v1:"+user?.id;
-  const [draft,setDraft]=useState<Draft>(()=>loadDraft(draftKey));
+  const capture=useOrderCapture(user?.id,"image-order",()=>loadDraft(draftKey),isImageOrderCapture);
+  const draft=capture.data;
+  const existingOrder=db.orders.find(o=>o.id===capture.orderId);
+  const setDraft=(next:Draft|((previous:Draft)=>Draft))=>{
+    if(existingOrder)return false;
+    const ok=capture.write(typeof next==="function"?next(capture.latest()):next);
+    if(ok){try{sessionStorage.removeItem(draftKey);}catch{/* conserva copia anterior */}}
+    return ok;
+  };
   const [file,setFile]=useState<File|null>(null);
   const [preview,setPreview]=useState("");
   const [reading,setReading]=useState(false);
@@ -45,8 +55,7 @@ export default function PedidoImagen(){
   const previous=draft.hash && db.orders.find(o=>o.customerId===draft.customerId && o.notes?.includes("[imagen:"+draft.hash+"]") && o.status!=="cancelado");
   let invalid="";
   try{imageOrderLines(draft.rows,products);}catch(e){invalid=e instanceof Error?e.message:"Revisa el pedido.";}
-  const blocked=!customers.some(c=>c.id===draft.customerId)||!!invalid||!reviewed||Boolean(previous&&!duplicateOk)||reading||saving;
-  useEffect(()=>{try{sessionStorage.setItem(draftKey,JSON.stringify(draft));}catch{/* modo privado */}},[draft,draftKey]);
+  const blocked=!customers.some(c=>c.id===draft.customerId)||!!invalid||!reviewed||Boolean(previous&&!duplicateOk)||reading||saving||Boolean(existingOrder);
   useEffect(()=>{
     if(!file){setPreview("");return;}
     const url=URL.createObjectURL(file);setPreview(url);
@@ -59,9 +68,9 @@ export default function PedidoImagen(){
     setReviewed(false);setDuplicateOk(false);
   };
   const scan=async(image:File)=>{
-    if(busy.current)return;
+    if(busy.current||existingOrder)return;
     if(!["image/jpeg","image/png","image/webp"].includes(image.type)||image.size>15*1024*1024||!image.size){setError("Selecciona JPG, PNG o WEBP de hasta 15 MB.");return;}
-    busy.current=true;setReading(true);setProgress(0);setError("");setReviewed(false);setDuplicateOk(false);setReviewed(false);setDuplicateOk(false);setDraft(empty);
+    busy.current=true;setReading(true);setProgress(0);setError("");setReviewed(false);setDuplicateOk(false);
     try{
       const bytes=await crypto.subtle.digest("SHA-256",await image.arrayBuffer());
       const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
@@ -78,13 +87,16 @@ export default function PedidoImagen(){
     if(blocked||busy.current)return;
     busy.current=true;setSaving(true);
     try{
-      const snapshot=draft;
+      const snapshot=capture.latest();
+      const prepared=capture.prepare(snapshot);
+      if(!prepared){toast.error("No se pudo proteger la captura local.");return;}
+      try{sessionStorage.removeItem(draftKey);}catch{/* conserva copia anterior */}
       const order=await runAction((latest,actor)=>{
         const existing=snapshot.hash && latest.orders.find(o=>o.customerId===snapshot.customerId&&o.notes?.includes("[imagen:"+snapshot.hash+"]")&&o.status!=="cancelado");
         if(existing && !(duplicateOk && previous && existing.id===previous.id))throw new DomainError("Esta imagen ya tiene un pedido. Revisa el listado.");
-        return createOrder(latest,actor,{customerId:snapshot.customerId,lineas:imageOrderLines(snapshot.rows,latest.products),nota:snapshot.hash?"Origen: pedido desde imagen [imagen:"+snapshot.hash+"]":"Origen: pedido desde imagen"});
+        return createOrder(latest,actor,{customerId:snapshot.customerId,lineas:imageOrderLines(snapshot.rows,latest.products),recoveryOrderId:prepared.orderId,nota:snapshot.hash?"Origen: pedido desde imagen [imagen:"+snapshot.hash+"]":"Origen: pedido desde imagen"});
       },{success:"order.created",weighty:true,key:"pedido-imagen-confirmar",deferOptimistic:true});
-      if(order){try{sessionStorage.removeItem(draftKey);}catch{/* sin almacenamiento */}navigate("/pedidos/"+order.id);}
+      if(order){capture.clear(prepared.revision,true);navigate("/pedidos/"+order.id);}
     }catch(e){toast.error(e instanceof Error?e.message:"No se pudo crear el pedido.");}
     finally{busy.current=false;setSaving(false);}
   };
@@ -94,6 +106,9 @@ export default function PedidoImagen(){
       <div className="space-y-1"><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-emerald-600 dark:text-emerald-400"><ScanLine className="h-4 w-4"/> Captura visual</div><h1 className="text-3xl font-semibold tracking-tight">Pedido desde imagen</h1><p className="text-sm text-muted-foreground">Fotografía, revisa y pasa directamente a serializar.</p></div>
       <div className="flex gap-5"><div><p className="text-xs text-muted-foreground">Líneas</p><strong className="text-2xl tabular-nums">{draft.rows.length}</strong></div><div><p className="text-xs text-muted-foreground">Unidades</p><strong className="text-2xl tabular-nums text-emerald-600 dark:text-emerald-400">{total}</strong></div></div>
     </header>
+    {capture.status==="unavailable"&&<p role="alert" className="text-xs text-destructive">Autoguardado no disponible. Revisa el almacenamiento antes de confirmar.</p>}
+    {capture.status==="restored"&&!existingOrder&&<p role="status" className="text-xs text-primary">Captura recuperada. Vuelve a revisar el texto y las referencias antes de confirmar.</p>}
+    {existingOrder&&<div className="flex flex-wrap items-center gap-2 text-sm"><span>Este borrador ya tiene un pedido.</span><Button asChild variant="outline" size="sm"><Link to={"/pedidos/"+existingOrder.id}>Abrir {existingOrder.code}</Link></Button><Button variant="ghost" size="sm" onClick={()=>{try{if(app.leerOperacionPendiente?.()){toast.error("Verifica primero la operación pendiente.");return;}}catch{return;}const revision=capture.revision();if(revision)capture.clear(revision,true);}}>Cerrar copia local</Button></div>}
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.4fr)]">
       <section className="space-y-3 lg:sticky lg:top-4">
         <div className="rounded-2xl border bg-muted/20 p-4">
@@ -138,3 +153,5 @@ export default function PedidoImagen(){
     </div>
   </main>;
 }
+
+export default function PedidoImagen(){const {user}=useApp();return <PedidoImagenEditor key={user?.id??"no-user"}/>;}
