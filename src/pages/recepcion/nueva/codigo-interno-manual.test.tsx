@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import i18n from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/backend", () => ({}));
 vi.mock("@/lib/suppliers", () => ({
@@ -21,6 +21,9 @@ import { emptyDb } from "@/lib/db";
 import type { Db } from "@/lib/types";
 import { AppContext, type AppValue } from "@/store/contexts";
 import NuevaRecepcion from "./index";
+import { NEXT_SESSION_KEY } from "@/lib/next-workspaces";
+import { createOperationDraft, currentDraftScope } from "@/lib/operation-drafts";
+import { isReceptionDraft } from "@/lib/reception-recovery";
 
 const now = "2026-01-01T00:00:00Z";
 const YO = { id: "u1", email: "b@x.com", fullName: "Bodeguero", role: "bodeguero" as const };
@@ -34,7 +37,7 @@ const inicial = (): Db => {
   return db;
 };
 
-const Almacen = () => {
+const Almacen = ({ fail = false }: { fail?: boolean }) => {
   // Referencia mutable (como el dbRef real de la app), no estado de React: así dos llamadas
   // seguidas a "run" (como crear la recepción y luego agregar el ítem, en un solo escaneo)
   // siempre ven el cambio de la anterior, sin depender de que React ya haya vuelto a renderizar.
@@ -44,6 +47,7 @@ const Almacen = () => {
     () => ({
       db: dbRef.current, ready: true, role: "bodeguero",
       run: (action) => {
+        if (fail) return Promise.reject(new Error("connection lost"));
         const siguiente = structuredClone(dbRef.current) as Db;
         const resultado = action(siguiente, YO);
         dbRef.current = siguiente;
@@ -73,7 +77,13 @@ beforeAll(async () => {
   Element.prototype.releasePointerCapture = vi.fn();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 });
-afterEach(cleanup);
+beforeEach(() => {
+  vi.stubEnv("VITE_SUPABASE_URL", "https://fixture.supabase.co");
+  sessionStorage.setItem(NEXT_SESSION_KEY, "1");
+  localStorage.clear();
+  mocks.toastError.mockClear();
+});
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); sessionStorage.removeItem(NEXT_SESSION_KEY); localStorage.clear(); });
 
 describe("Recepción · escribir a mano un código interno (no solo con el botón)", () => {
   it("un código interno escrito a mano en el campo se acepta, no se rechaza como IMEI inválido", async () => {
@@ -117,5 +127,31 @@ describe("Nueva recepción · composición Emerald", () => {
     const css = readFileSync("src/pages/recepcion/nueva/nueva-recepcion-premium.css","utf8");
     expect(css).toContain("html.dark .nx-reception-entry.nx-entry-compact.nx-entry-emerald");
     expect(css).toContain("position:fixed;inset:auto 12px calc(4.5rem + env(safe-area-inset-bottom,0px))");
+  });
+});
+
+describe("Recepción · recuperación local de una lectura interrumpida", () => {
+  it("restaura el serial y su referencia tras cerrar y no reenvía hasta reintentar", async () => {
+    const user = userEvent.setup();
+    const open = (fail = false) => render(<I18nextProvider i18n={i18n}><Almacen fail={fail}/></I18nextProvider>);
+    const first = open(true);
+    await user.click(screen.getAllByRole("combobox").find(element=>element.tagName==="BUTTON")!);
+    await user.click(await screen.findByText("Apple iPhone 13 128 GB"));
+    await user.type(screen.getByPlaceholderText("Serial nuevo"),"000000001234567");
+    await user.click(screen.getByRole("button",{name:"Agregar"}));
+    await screen.findByRole("button",{name:"Reintentar"});
+    const scope = currentDraftScope(YO.id,"reception","new")!;
+    const journal = createOperationDraft({scope,validate:isReceptionDraft});
+    const captured = journal.read();
+    expect(captured.status).toBe("restored");
+    if(captured.status!=="restored") throw Error("Missing capture");
+    expect(captured.snapshot.payload.jobs).toHaveLength(1);
+    first.unmount();
+    open();
+    expect(await screen.findByText("000000001234567")).toBeTruthy();
+    expect(screen.queryByText("IMEI pendiente")).toBeNull();
+    await user.click(screen.getByRole("button",{name:"Reintentar"}));
+    expect(await screen.findByText("IMEI pendiente")).toBeTruthy();
+    expect(journal.read()).toMatchObject({status:"restored",snapshot:{payload:{jobs:[],receptionId:captured.snapshot.payload.receptionId,created:true}}});
   });
 });
