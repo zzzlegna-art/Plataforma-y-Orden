@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Boxes, Check, ClipboardList, Info, PackagePlus, Plus, Power, ScanLine, Trash2 } from "lucide-react";
 import "./nueva-recepcion-premium.css";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import { ProductPicker } from "@/components/shared/product-picker";
@@ -58,6 +58,8 @@ const NuevaRecepcionCapture = () => {
   const runAction = useRunAction();
   const navigate = useNavigate();
   const { receptionId: routeId } = useParams();
+  const [searchParams] = useSearchParams();
+  const explicitExisting = searchParams.get("recovery") === "existing";
 
   const app = useApp();
   // AppLayout mounts this page only after acquiring its Next workspace.
@@ -70,7 +72,7 @@ const NuevaRecepcionCapture = () => {
     // Reuse that journal only when the exact reception ID matches.
     const fresh = make("new");
     const freshRead = fresh?.read();
-    const engine = routeId && !(freshRead?.status === "restored" && freshRead.snapshot.payload.receptionId === routeId)
+    const engine = routeId && (explicitExisting || !(freshRead?.status === "restored" && freshRead.snapshot.payload.receptionId === routeId))
       ? make("id:" + routeId) : fresh;
     const result = engine?.read();
     const mismatch = result?.status === "restored" && !!routeId && result.snapshot.payload.receptionId !== routeId;
