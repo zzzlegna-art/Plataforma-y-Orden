@@ -37,6 +37,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useApp } from "@/hooks/use-app";
+import { useWarrantyCapture } from "@/hooks/use-warranty-capture";
+import { currentDraftScope, draftKey } from "@/lib/operation-drafts";
+import { applyWarrantySubmission, finishWarrantySubmission, prepareWarrantySubmission, type WarrantyMode, type SerialCapture, type PreviousCapture, type IntakeSubmission, type IntakeRow, type IntakeKind, type IntakeSource } from "@/lib/warranty-recovery";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useRunAction } from "@/hooks/use-run-action";
 import { useStore } from "@/hooks/use-store";
@@ -53,13 +56,6 @@ import { garantiaSinImeiPendiente } from "@/lib/warranty-pending-imei";
 import { imprimirEtiquetas } from "@/lib/print-labels";
 import {
   contarGarantiasPorEstado,
-  createWarrantyByImei,
-  createWarrantySinImei,
-  createWarrantyFallaInventario,
-  createWarrantiesByImeisYSinSerial,
-  createWarrantyPrevia,
-  createWarrantiesPrevias,
-  createWarrantiesPorImeiDesdePrevias,
   devolverGarantiasABodega,
   enviarATecnico,
   isOpenWarranty,
@@ -115,7 +111,7 @@ import {
   RegistrarImeiDialog,
   TecnicosDialog,
 } from "./modals";
-import { CamposSinSerial, type FormularioSinSerial } from "./sin-serial-fields";
+import { CamposSinSerial } from "./sin-serial-fields";
 import { SelectorDocumentoGarantia } from "./warranty-documents";
 import { subirSiHayArchivo } from "./subir-documento-garantia";
 
@@ -152,24 +148,6 @@ interface Aviso {
 }
 
 type EvaluacionSerial = { tipo: "ok"; unit: Unit } | { tipo: "aviso"; aviso: Aviso };
-
-interface LoteItem {
-  imei: string;
-  producto: string;
-  folio: string;
-  cliente: string;
-  obs: string;
-  sinImei?: boolean;
-}
-
-/** Una fila del lote de garantías previas: igual que el formulario de "una por una", pero en lista. */
-interface PreviaLoteItem {
-  imei: string;
-  referencia: string;
-  cliente: string;
-  fecha: string;
-  motivo: string;
-}
 
 const warrantyInfo = (view: WarrantyView) => {
   const serial = view.warranty.unitId ? view.unit?.serial : view.warranty.imeiManual;
@@ -251,19 +229,26 @@ const LoteGarantias = ({
   </section>
 );
 
-const Garantias = () => {
+const GarantiasEditor = () => {
   const { t } = useTranslation();
   const { db } = useStore();
   const runAction = useRunAction();
+  const app = useApp();
+  const capture = useWarrantyCapture(app.user?.id);
+  const [sending, setSending] = useState(false);
+  const activeRef = useRef(true);
+  useEffect(() => { activeRef.current = true; return () => { activeRef.current = false; }; }, []);
   // Cobertura sincrónica de clics repetidos, incluyendo la subida del documento.
   const recepcionEnCursoRef = useRef(false);
   const recibirSinDuplicar = async (accion: () => Promise<void>) => {
     if (recepcionEnCursoRef.current) return;
     recepcionEnCursoRef.current = true;
+    setSending(true);
     try {
       await accion();
     } finally {
       recepcionEnCursoRef.current = false;
+      if(activeRef.current)setSending(false);
     }
   };
   // Construir primero las vistas evita que los efectos de navegación por foco
@@ -292,26 +277,47 @@ const Garantias = () => {
       },
       { replace: true },
     );
-  const [modo, setModo] = useState<"imei" | "previa" | "falla">("imei");
-  const [imeiMode, setImeiMode] = useState<"uno" | "lote">("uno");
-
-  // Recepción por IMEI
-  const [unidadEncontrada, setUnidadEncontrada] = useState<Unit | null>(null);
-  const [unidadInfo, setUnidadInfo] = useState<{ folio?: string; cliente?: string }>({});
-  const [motivoUno, setMotivoUno] = useState("");
-  const [sinSerialUno, setSinSerialUno] = useState<(FormularioSinSerial & { codigoTemporal: string }) | null>(null);
-  const [sinSerialLote, setSinSerialLote] = useState<FormularioSinSerial | null>(null);
-  const [lote, setLote] = useState<LoteItem[]>([]);
+  const { mode: modo, pending } = capture.data;
+  const modoDeSerial = modo === "falla" ? "falla" : "imei";
+  const group = capture.data[modoDeSerial];
+  const persist = (change: Parameters<typeof capture.patch>[0]) => {
+    const ok = capture.patch(change);
+    if (!ok && !capture.latest().pending) toast.error("No se pudo proteger la captura local. Revisa el almacenamiento.");
+    return ok;
+  };
+  const setModo = (mode: WarrantyMode) => persist(d => ({ ...d, mode }));
+  const patchSerial = (change: (group: SerialCapture) => SerialCapture) => persist(d => ({ ...d, [modoDeSerial]: change(d[modoDeSerial]) }));
+  const patchPrevious = (change: (p: PreviousCapture) => PreviousCapture) => persist(d => ({ ...d, previa: change(d.previa) }));
+  const setSerialField = <K extends keyof SerialCapture,>(key: K, value: SerialCapture[K] | ((p: SerialCapture[K]) => SerialCapture[K])) =>
+    patchSerial(g => ({ ...g, [key]: typeof value === "function" ? (value as (p:SerialCapture[K])=>SerialCapture[K])(g[key]) : value }));
+  const setPreviousField = <K extends keyof PreviousCapture,>(key: K, value: PreviousCapture[K] | ((p: PreviousCapture[K]) => PreviousCapture[K])) =>
+    patchPrevious(p => ({ ...p, [key]: typeof value === "function" ? (value as (v:PreviousCapture[K])=>PreviousCapture[K])(p[key]) : value }));
+  const { formMode: imeiMode, reason: motivoUno, noSerial: sinSerialUno, noSerialLot: sinSerialLote, lot: lote, observations: loteObs } = group;
+  const unidadEncontrada = db.units.find(unit => unit.id === group.unitId) ?? null;
+  const saleLink = unidadEncontrada ? db.orderItemUnits.find(r => r.unitId === unidadEncontrada.id) : undefined;
+  const saleItem = saleLink ? db.orderItems.find(i => i.id === saleLink.orderItemId) : undefined;
+  const saleOrder = saleItem ? db.orders.find(o => o.id === saleItem.orderId) : undefined;
+  const unidadInfo = { folio: saleOrder?.code, cliente: db.customers.find(c => c.id === saleOrder?.customerId)?.name };
+  const setImeiMode = (value: SerialCapture["formMode"]) => setSerialField("formMode",value);
+  const setMotivoUno = (value: string) => setSerialField("reason",value);
+  const setSinSerialUno = (value: SerialCapture["noSerial"]) => setSerialField("noSerial",value);
+  const setSinSerialLote = (value: SerialCapture["noSerialLot"]) => setSerialField("noSerialLot",value);
+  const setLote = (value: SerialCapture["lot"] | ((p:SerialCapture["lot"])=>SerialCapture["lot"])) => patchSerial(g => {
+    const lot = typeof value === "function" ? value(g.lot) : value;
+    const serials = new Set(lot.map(r=>r.imei));
+    return {...g, lot, observations:Object.fromEntries(Object.entries(g.observations).filter(([s])=>serials.has(s)))};
+  });
   // Hoja de "relación" del proveedor (PDF o foto), si la eligieron antes de registrar.
   const [archivoUno, setArchivoUno] = useState<File | null>(null);
   const [archivoLote, setArchivoLote] = useState<File | null>(null);
-  const [loteObs, setLoteObs] = useState<Record<string, string>>({});
+  const setLoteObs = (value: (p:SerialCapture["observations"])=>SerialCapture["observations"]) => setSerialField("observations",value);
   const [aviso, setAviso] = useState<Aviso | null>(null);
 
   // Garantía previa: primero elegir tipo de equipo y después modelo.
   // El tipo es una preferencia de presentación: solo se persiste el modelo elegido.
-  const [previaTipo, setPreviaTipo] = useState<TipoEquipoGarantiaPrevia | "">("");
-  const [previaLoteTipo, setPreviaLoteTipo] = useState<TipoEquipoGarantiaPrevia | "">("");
+  const {type:previaTipo,lotType:previaLoteTipo,single:previa,formMode:previaMode,lot:lotePrevias,convert:previasPendientesPorImei,row:previaLoteDraft}=capture.data.previa;
+  const setPreviaTipo = (value:PreviousCapture["type"])=>setPreviousField("type",value);
+  const setPreviaLoteTipo = (value:PreviousCapture["lotType"])=>setPreviousField("lotType",value);
   const referenciasPrevia = useMemo(
     () => referenciasGarantiaPrevia(db.products, previaTipo),
     [db.products, previaTipo],
@@ -321,26 +327,16 @@ const Garantias = () => {
     [db.products, previaLoteTipo],
   );
 
-  // Previa
-  const [previa, setPrevia] = useState({
-    imei: "",
-    referencia: "",
-    cliente: "",
-    fecha: "",
-    motivo: "",
-  });
+  const setPrevia = (value:PreviousCapture["single"]|((p:PreviousCapture["single"])=>PreviousCapture["single"]))=>setPreviousField("single",value);
   const [historicoPrevia, setHistoricoPrevia] = useState<{ serial: string; trace: ArchivedImeiTrace | null; buscando: boolean; aviso: string | null }>({ serial: "", trace: null, buscando: false, aviso: null });
   const consultaHistRef = useRef(0);
-  const [previaMode, setPreviaMode] = useState<"uno" | "lote">("uno");
-  const [lotePrevias, setLotePrevias] = useState<PreviaLoteItem[]>([]);
-  const [previasPendientesPorImei, setPreviasPendientesPorImei] = useState<string[]>([]);
-  const [previaLoteDraft, setPreviaLoteDraft] = useState({
-    imei: "",
-    referencia: "",
-    cliente: "",
-    fecha: "",
-    motivo: "",
+  const setPreviaMode = (value:PreviousCapture["formMode"])=>setPreviousField("formMode",value);
+  const setLotePrevias = (value:PreviousCapture["lot"]|((p:PreviousCapture["lot"])=>PreviousCapture["lot"]))=>patchPrevious(p=>{
+    const lot=typeof value==="function"?value(p.lot):value;
+    const serials=new Set(lot.map(r=>r.imei.toLowerCase()));
+    return {...p,lot,convert:p.convert.filter(s=>serials.has(s))};
   });
+  const setPreviaLoteDraft = (value:PreviousCapture["row"]|((p:PreviousCapture["row"])=>PreviousCapture["row"]))=>setPreviousField("row",value);
   const [archivoLotePrevias, setArchivoLotePrevias] = useState<File | null>(null);
 
   // Bandeja
@@ -670,25 +666,19 @@ const Garantias = () => {
     return { order, customer };
   };
 
-  const modoDeSerial = modo === "falla" ? "falla" : "imei";
-
   const buscarUnidadParaGarantia = (serial: string) => {
-    setSinSerialUno(null);
-    setUnidadEncontrada(null);
-    setUnidadInfo({});
-    setMotivoUno("");
-    setAviso(null);
+    if(capture.latest().pending)return false;
     const evaluacion = evaluarSerial(serial, modoDeSerial);
     if (evaluacion.tipo === "aviso") {
       setAviso(evaluacion.aviso);
-      return;
+      return false;
     }
-    const { order, customer } = infoDeVenta(evaluacion.unit);
-    setUnidadEncontrada(evaluacion.unit);
-    setUnidadInfo({ folio: order?.code, cliente: customer?.name });
+    setAviso(null);
+    return patchSerial(g=>({...g,unitId:evaluacion.unit.id,noSerial:null,reason:""}));
   };
 
   const agregarLote = (serial: string) => {
+    if(capture.latest().pending)return false;
     const valor = serial.trim();
     if (lote.some((item) => item.imei.toLowerCase() === valor.toLowerCase())) {
       setAviso({ tone: "info", text: t("warranty.notice.duplicate", { serial: valor }) });
@@ -702,7 +692,7 @@ const Garantias = () => {
     setAviso(null);
     const unit = evaluacion.unit;
     const { order, customer } = infoDeVenta(unit);
-    setLote((previous) => [
+    return setLote((previous) => [
       ...previous,
       {
         imei: unit.serial,
@@ -717,7 +707,8 @@ const Garantias = () => {
   const nuevoCodigoSinSerial = () => generarCodigoInterno((serial) =>
     db.units.some((unit) => unit.serial === serial) ||
     db.warranties.some((warranty) => warranty.imeiManual === serial) ||
-    lote.some((item) => item.imei === serial),
+    [...capture.latest().imei.lot,...capture.latest().falla.lot,...capture.latest().previa.lot].some(item=>item.imei===serial) ||
+    capture.latest().imei.noSerial?.codigoTemporal===serial || capture.latest().previa.single.imei===serial || capture.latest().previa.row.imei===serial,
   );
 
   const agregarSinSerialLote = () => {
@@ -726,11 +717,10 @@ const Garantias = () => {
       return;
     }
     const codigo = nuevoCodigoSinSerial();
-    setLote((previous) => [...previous, {
+    if(!patchSerial(g=>({...g,lot:[...g.lot,{
       imei: codigo, producto: sinSerialLote.referencia.trim(), folio: "IMEI pendiente",
       cliente: sinSerialLote.cliente.trim(), obs: sinSerialLote.motivo.trim(), sinImei: true,
-    }]);
-    setSinSerialLote({ cliente: sinSerialLote.cliente, referencia: "", motivo: "" });
+    }],noSerialLot:{ cliente: sinSerialLote.cliente, referencia: "", motivo: "" }})))return;
     setAviso(null);
   };
 
@@ -785,236 +775,97 @@ const Garantias = () => {
   /** Salta al modo "garantía previa" con el serial ya escrito. */
   const usarComoPrevia = (serial: string) => {
     setTab("recibir");
-    setModo("previa");
-    setPrevia((actual) => ({ ...actual, imei: serial }));
+    if(!persist(d=>({...d,mode:"previa",previa:{...d.previa,single:{...d.previa.single,imei:serial}}})))return;
     void consultarHistoricoPrevia(serial);
-    setUnidadEncontrada(null);
-    setLote([]);
     setAviso(null);
   };
 
-  const recibirUno = async () => {
-    if (modo === "imei" && sinSerialUno) {
-      const { codigoTemporal, cliente, referencia, motivo } = sinSerialUno;
-      const result = await runAction((db2, actor) => createWarrantySinImei(db2, actor, {
-        codigoTemporal, clienteManual: cliente, referenciaManual: referencia, observacion: motivo,
-      }), { success: "warranty.created" });
-      if (result) {
-        await subirSiHayArchivo(archivoUno, [result.id], t);
-        setSinSerialUno(null);
-        setArchivoUno(null);
-        setAviso({ tone: "info", text: "Equipo recibido con código temporal " + codigoTemporal +
-          ". Registra el IMEI real cuando regrese del servicio técnico antes de cerrar la garantía." });
-      }
-      return;
-    }
-    if (!unidadEncontrada) return;
-    const imei = unidadEncontrada.serial;
-    if (modo === "falla") {
-      const resultados = await runAction((db2, actor) =>
-        createWarrantyFallaInventario(db2, actor, {
-          items: [{ imei, observacion: motivoUno }],
-        }),
-      );
-      if (!resultados) return;
-      const fallo = resultados.find((resultado) => !resultado.ok);
-      if (fallo) {
-        toast.error(textoDeFallo(fallo));
+  const sendSubmission = async (submission:IntakeSubmission, archivo:File|null) => {
+    try {
+      if(app.leerOperacionPendiente?.()){
+        toast.error("Verifica primero la operación pendiente en el indicador de conexión.");
         return;
       }
-      toast.success(t("warranty.created"));
-      const ids = resultados.filter((resultado) => resultado.ok && resultado.warrantyId).map((resultado) => resultado.warrantyId!);
-      await subirSiHayArchivo(archivoUno, ids, t);
-      setUnidadEncontrada(null);
-      setMotivoUno("");
-      setArchivoUno(null);
+    } catch { toast.error("No se pudo verificar la operación pendiente."); return; }
+    const outcome=await runAction((db2,actor)=>applyWarrantySubmission(db2,actor,submission),{deferOptimistic:true,key:"garantias-recepcion-recuperable"});
+    if(!outcome||!activeRef.current)return;
+    const current=capture.latest();
+    if(!current.pending || current.pending.rows.map(r=>r.id).join("|")!==submission.rows.map(r=>r.id).join("|"))return;
+    const fallidos=outcome.results.filter(r=>!r.ok);
+    const recibidos=outcome.results.length-fallidos.length;
+    // Complete only after the central server confirmation. Keep the frozen
+    // submission if storage fails; the same IDs can be reconciled again.
+    if(!capture.write(finishWarrantySubmission(current,submission,outcome.results))){
+      toast.error("La respuesta llegó, pero la copia local no pudo actualizarse. Revisa los expedientes antes de reintentar.");
       return;
     }
-    const result = await runAction(
-      (db2, actor) =>
-        createWarrantyByImei(db2, actor, {
-          imei,
-          observacion: motivoUno,
-        }),
-      { success: "warranty.created" },
-    );
-    if (result) {
-      await subirSiHayArchivo(archivoUno, [result.id], t);
-      setUnidadEncontrada(null);
-      setMotivoUno("");
-      setArchivoUno(null);
+    if(recibidos){
+      toast.success(submission.source==="single"?t("warranty.created"):
+        t("warranty.batchReceived")+" · "+t("warranty.lotSummary",{count:recibidos}));
     }
+    // Never upload again automatically for cases recovered by stable ID.
+    await subirSiHayArchivo(archivo,outcome.newIds,t);
+    if(!activeRef.current)return;
+    if(submission.hadAttachment && (!archivo||outcome.recoveredIds.length)){
+      toast.warning("Revisa los documentos de las garantías recuperadas. Si falta el archivo, adjúntalo desde el detalle.");
+    }
+    if(recibidos){
+      if(submission.kind==="previa"||submission.kind==="convert"){
+        if(!fallidos.length)setArchivoLotePrevias(null);
+      }else if(submission.source==="single")setArchivoUno(null);
+      else if(!fallidos.length)setArchivoLote(null);
+    }
+    const existentes=fallidos.filter(r=>r.motivo_error==="errors.previaSerialInSystem");
+    setAviso(fallidos.length?{
+      tone:existentes.length===fallidos.length?"warning":"error",
+      text:[t("warranty.lotFailedTitle",{count:fallidos.length}),
+        ...(existentes.length?[String(existentes.length)+" IMEI ya están registrados en inventario. Usa «Recibir por IMEI» para procesarlos con sus datos guardados."]:[]),
+        ...fallidos.filter(r=>r.motivo_error!=="errors.previaSerialInSystem").map(r=>t("warranty.lotFailed",{serial:r.imei,reason:textoDeFallo(r)}))].join("\n"),
+    }:submission.kind==="imei"&&submission.source==="single"&&submission.rows[0].noSerial?{
+      tone:"info",text:"Equipo recibido con código temporal "+submission.rows[0].imei+". Registra el IMEI real cuando regrese del servicio técnico antes de cerrar la garantía.",
+    }:null);
   };
 
-  const recibirLote = async () => {
-    const items = lote.map((item) => ({
-      imei: item.imei, observacion: loteObs[item.imei] ?? item.obs,
-      sinImei: item.sinImei, clienteManual: item.sinImei ? item.cliente : undefined,
-      referenciaManual: item.sinImei ? item.producto : undefined,
-    }));
-    const resultados = await runAction((db2, actor) =>
-      modo === "falla"
-        ? createWarrantyFallaInventario(db2, actor, { items })
-        : createWarrantiesByImeisYSinSerial(db2, actor, { items }),
-    );
-    if (!resultados) return;
-
-    // El lote puede recibirse a medias: se avisa de cada fallo y solo salen de la
-    // lista los equipos que sí quedaron registrados.
-    const fallidos = resultados.filter((resultado) => !resultado.ok);
-    const recibidos = resultados.length - fallidos.length;
-    if (recibidos > 0) {
-      toast.success(`${t("warranty.batchReceived")} · ${t("warranty.lotSummary", { count: recibidos })}`);
-    }
-    // El documento adjunto (la hoja de "relación") se enlaza a TODAS las garantías que sí se
-    // recibieron en este lote: es la misma hoja para todas.
-    const idsRecibidos = resultados.filter((r) => r.ok && r.warrantyId).map((r) => r.warrantyId!);
-    await subirSiHayArchivo(archivoLote, idsRecibidos, t);
-    if (idsRecibidos.length > 0) setArchivoLote(null);
-    const fallidosSet = new Set(fallidos.map((fallo) => fallo.imei));
-    setLote((previous) => previous.filter((item) => fallidosSet.has(item.imei)));
-    setAviso(
-      fallidos.length > 0
-        ? {
-            tone: "error",
-            text: [
-              t("warranty.lotFailedTitle", { count: fallidos.length }),
-              ...fallidos.map((fallo) =>
-                t("warranty.lotFailed", { serial: fallo.imei, reason: textoDeFallo(fallo) }),
-              ),
-            ].join("\n"),
-          }
-        : null,
-    );
-  };
-
-  /** Agrega una fila a la lista del lote de previas, sin guardar nada todavía. */
-  const agregarLotePrevia = () => {
-    const valor = previaLoteDraft.imei.trim();
-    if (lotePrevias.some((item) => item.imei.toLowerCase() === valor.toLowerCase())) {
-      setAviso({ tone: "info", text: t("warranty.notice.duplicate", { serial: valor }) });
+  const startSubmission=async(kind:IntakeKind,source:IntakeSource,rows:Omit<IntakeRow,"id">[],archivo:File|null)=>{
+    if(capture.latest().pending||!rows.length)return;
+    if(rows.some(r=>!r.imei.trim()||!r.reason.trim())){toast.error("Completa los seriales y las observaciones.");return;}
+    try{if(app.leerOperacionPendiente?.()){toast.error("Verifica primero la operación pendiente en el indicador de conexión.");return;}}catch{return;}
+    const submission=prepareWarrantySubmission(kind,source,rows,Boolean(archivo));
+    if(!capture.write({...capture.latest(),pending:submission})){
+      toast.error("No se pudo proteger la captura local. No se envió ninguna garantía.");
       return;
     }
+    await sendSubmission(submission,archivo);
+  };
+
+  const recibirUno=async()=>{
+    if(modo==="imei"&&sinSerialUno){
+      await startSubmission("imei","single",[{imei:sinSerialUno.codigoTemporal,reason:sinSerialUno.motivo,customer:sinSerialUno.cliente,reference:sinSerialUno.referencia,noSerial:true}],archivoUno);
+    }else if(unidadEncontrada){
+      await startSubmission(modoDeSerial,"single",[{imei:unidadEncontrada.serial,reason:motivoUno}],archivoUno);
+    }
+  };
+  const recibirLote=async()=>startSubmission(modoDeSerial,"lot",lote.map(item=>({
+    imei:item.imei,reason:loteObs[item.imei]??item.obs,noSerial:item.sinImei,
+    customer:item.sinImei?item.cliente:undefined,reference:item.sinImei?item.producto:undefined,
+  })),archivoLote);
+
+  const agregarLotePrevia=()=>{
+    const valor=previaLoteDraft.imei.trim();
+    if(lotePrevias.some(item=>item.imei.toLowerCase()===valor.toLowerCase())){
+      setAviso({tone:"info",text:t("warranty.notice.duplicate",{serial:valor})});return;
+    }
+    if(!patchPrevious(p=>({...p,lot:[...p.lot,{imei:valor,referencia:p.row.referencia.trim(),cliente:p.row.cliente.trim(),fecha:p.row.fecha,motivo:p.row.motivo.trim()}],
+      row:{imei:"",referencia:"",cliente:p.row.cliente,fecha:"",motivo:""}})))return;
     setAviso(null);
-    setLotePrevias((previous) => [
-      ...previous,
-      {
-        imei: valor,
-        referencia: previaLoteDraft.referencia.trim(),
-        cliente: previaLoteDraft.cliente.trim(),
-        fecha: previaLoteDraft.fecha,
-        motivo: previaLoteDraft.motivo.trim(),
-      },
-    ]);
-    // Al agregar otro celular del mismo lote conservamos el cliente seleccionado.
-    // Los datos particulares de cada equipo vuelven a quedar vacíos.
-    setPreviaLoteDraft((actual) => ({
-      imei: "",
-      referencia: "",
-      cliente: actual.cliente,
-      fecha: "",
-      motivo: "",
-    }));
   };
-
-  const recibirLotePrevias = async () => {
-    const items = lotePrevias.map((item) => ({
-      imeiManual: item.imei,
-      referenciaManual: item.referencia,
-      clienteManual: item.cliente,
-      fechaVentaManual: item.fecha || undefined,
-      observacion: item.motivo,
-    }));
-    const resultados = await runAction((db2, actor) => createWarrantiesPrevias(db2, actor, { items }));
-    if (!resultados) return;
-
-    // Igual que el lote por IMEI: puede recibirse a medias, se avisa fila por fila y solo
-    // salen de la lista las que sí quedaron registradas.
-    const fallidos = resultados.filter((resultado) => !resultado.ok);
-    const recibidos = resultados.length - fallidos.length;
-    if (recibidos > 0) {
-      toast.success(`${t("warranty.batchReceived")} · ${t("warranty.lotSummary", { count: recibidos })}`);
-    }
-    const idsRecibidos = resultados.filter((r) => r.ok && r.warrantyId).map((r) => r.warrantyId!);
-    await subirSiHayArchivo(archivoLotePrevias, idsRecibidos, t);
-    // Conserva el documento para filas que siguen pendientes tras una recepción parcial.
-    if (idsRecibidos.length > 0 && !fallidos.length) setArchivoLotePrevias(null);
-    const fallidosSet = new Set(fallidos.map((fallo) => fallo.imei));
-    setLotePrevias((previous) => previous.filter((item) => fallidosSet.has(item.imei)));
-    const existentes = fallidos.filter((fallo) => fallo.motivo_error === "errors.previaSerialInSystem");
-    setPreviasPendientesPorImei(existentes.map((fallo) => fallo.imei.toLocaleLowerCase()));
-    setAviso(fallidos.length ? {
-      tone: existentes.length === fallidos.length ? "warning" : "error",
-      text: [
-        t("warranty.lotFailedTitle", { count: fallidos.length }),
-        ...(existentes.length ? [
-          String(existentes.length) + " IMEI ya están registrados en inventario. Usa «Recibir por IMEI» para procesarlos con sus datos guardados.",
-        ] : []),
-        ...fallidos.filter((fallo) => fallo.motivo_error !== "errors.previaSerialInSystem").map((fallo) =>
-          t("warranty.lotFailed", { serial: fallo.imei, reason: textoDeFallo(fallo) }),
-        ),
-      ].join("\n"),
-    } : null);
+  const previousRow=(item:PreviousCapture["single"]):Omit<IntakeRow,"id">=>({imei:item.imei,reason:item.motivo,reference:item.referencia,customer:item.cliente,date:item.fecha||undefined});
+  const recibirLotePrevias=async()=>startSubmission("previa","lot",lotePrevias.map(previousRow),archivoLotePrevias);
+  const recibirPreviasPendientesPorImei=async()=>{
+    const candidates=new Set(previasPendientesPorImei);
+    await startSubmission("convert","lot",lotePrevias.filter(item=>candidates.has(item.imei.toLowerCase())).map(previousRow),archivoLotePrevias);
   };
-
-  /** Recupera las filas existentes en inventario usando la recepción estándar por IMEI. */
-  const recibirPreviasPendientesPorImei = async () => {
-    const candidatos = new Set(previasPendientesPorImei);
-    const filas = lotePrevias.filter((item) => candidatos.has(item.imei.toLocaleLowerCase()));
-    if (!filas.length) return;
-    const resultados = await runAction(
-      (db2, actor) => createWarrantiesPorImeiDesdePrevias(db2, actor, {
-        items: filas.map((item) => ({
-          imeiManual: item.imei,
-          referenciaManual: item.referencia,
-          clienteManual: item.cliente,
-          fechaVentaManual: item.fecha || undefined,
-          observacion: item.motivo,
-        })),
-      }),
-      { key: "garantias-previas-por-imei" },
-    );
-    if (!resultados) return;
-
-    const fallidos = resultados.filter((resultado) => !resultado.ok);
-    const recibidos = resultados.length - fallidos.length;
-    if (recibidos) toast.success("Recibidos por IMEI: " + recibidos + (recibidos === 1 ? " equipo" : " equipos"));
-    const ids = resultados.filter((resultado) => resultado.ok && resultado.warrantyId).map((resultado) => resultado.warrantyId!);
-    await subirSiHayArchivo(archivoLotePrevias, ids, t);
-    const completados = new Set(resultados.filter((resultado) => resultado.ok)
-      .map((resultado) => resultado.imei.toLocaleLowerCase()));
-    const restantes = lotePrevias.filter((item) => !completados.has(item.imei.toLocaleLowerCase()));
-    setLotePrevias(restantes);
-    setPreviasPendientesPorImei(fallidos.map((fallo) => fallo.imei.toLocaleLowerCase()));
-    if (ids.length && !restantes.length) setArchivoLotePrevias(null);
-    setAviso(fallidos.length ? {
-      tone: "error",
-      text: [
-        String(fallidos.length) + (fallidos.length === 1 ? " equipo sigue pendiente:" : " equipos siguen pendientes:"),
-        ...fallidos.map((fallo) =>
-          t("warranty.lotFailed", { serial: fallo.imei, reason: textoDeFallo(fallo) }),
-        ),
-        "Solo se reciben por IMEI equipos vendidos o entregados previamente en garantía.",
-      ].join("\n"),
-    } : null);
-  };
-
-  const recibirPrevia = async () => {
-    const result = await runAction(
-      (db2, actor) =>
-        createWarrantyPrevia(db2, actor, {
-          imeiManual: previa.imei,
-          referenciaManual: previa.referencia,
-          clienteManual: previa.cliente,
-          fechaVentaManual: previa.fecha || undefined,
-          observacion: previa.motivo,
-        }),
-      { success: "warranty.created" },
-    );
-    if (result) {
-      setPrevia({ imei: "", referencia: "", cliente: "", fecha: "", motivo: "" });
-    }
-  };
+  const recibirPrevia=async()=>startSubmission("previa","single",[previousRow(previa)],null);
 
   // ---------- Bandeja ----------
   const enviarSeleccionados = async (tecnicoId: string) => {
@@ -1854,6 +1705,16 @@ const Garantias = () => {
             <span className="nx-service-intake-glyph" aria-hidden="true"><ArrowDownToLine size={22} /></span>
             <h2>Registrar ingreso de garantía</h2>
           </div>
+          {capture.status==="unavailable"?<p role="alert" className="text-xs text-destructive">Autoguardado no disponible. Revisa el almacenamiento antes de registrar garantías.</p>:null}
+          {capture.status==="restored"&&!pending?<p role="status" className="text-xs text-primary">Capturas locales recuperadas. Revisa los equipos antes de registrar.</p>:null}
+          {pending?<div className="space-y-2 rounded-lg border border-primary/25 p-3 text-sm">
+            <p className="font-semibold">Recepción pendiente de confirmar · {pending.rows.length} {pending.rows.length===1?"equipo":"equipos"}</p>
+            <p className="text-xs text-muted-foreground">No se reenvía automáticamente. Verifica primero el indicador de conexión. Al reintentar, se reconocen los expedientes ya registrados y solo se envían los restantes con sus identificadores originales.</p>
+            {pending.hadAttachment?<p className="text-xs text-muted-foreground">Los documentos no se guardan en el borrador. Revisa los archivos en cada expediente.</p>:null}
+            {pending.rows.flatMap(row=>{const existing=db.warranties.find(w=>w.id===row.id&&w.createdBy===app.user?.id);return existing?[<Link key={row.id} className="mr-2 text-xs underline" to={"/garantias/"+existing.id}>{existing.code}</Link>]:[];})}
+            <Button type="button" size="sm" variant="outline" disabled={sending||runAction.pending} onClick={()=>void recibirSinDuplicar(()=>sendSubmission(pending,null))}>Verificar y reintentar recepción</Button>
+          </div>:null}
+          <fieldset disabled={Boolean(pending)||sending} className="contents">
           <div className="nx-service-intake-modes flex flex-wrap gap-2">
             {(["imei", "previa", "falla"] as const).map((option) => {
               const ModeIcon = INTAKE_ICONS[option];
@@ -1865,11 +1726,7 @@ const Garantias = () => {
                 variant={modo === option ? "secondary" : "ghost"}
                 size="sm"
                 onClick={() => {
-                  setModo(option);
-                  setUnidadEncontrada(null);
-                  setSinSerialUno(null);
-                  setSinSerialLote(null);
-                  setLote([]);
+                  if(option===modo || !setModo(option))return;
                   setAviso(null);
                   setArchivoUno(null);
                   setArchivoLote(null);
@@ -1925,11 +1782,8 @@ const Garantias = () => {
                   {modo === "imei" ? (
                     <Button className="nx-warranty-no-serial" type="button" variant="outline" size="sm" aria-pressed={Boolean(sinSerialUno)}
                       onClick={() => {
-                        setUnidadEncontrada(null);
                         setAviso(null);
-                        setSinSerialUno(sinSerialUno ? null : {
-                          codigoTemporal: nuevoCodigoSinSerial(), cliente: "", referencia: "", motivo: "",
-                        });
+                        patchSerial(g=>({...g,unitId:null,reason:"",noSerial:sinSerialUno?null:{codigoTemporal:nuevoCodigoSinSerial(),cliente:"",referencia:"",motivo:""}}));
                       }}>
                       <Plus className="h-4 w-4" /> Apagado / sin serial
                     </Button>
@@ -2419,6 +2273,7 @@ const Garantias = () => {
               )}
             </div>
           ) : null}
+          </fieldset>
         </section>
       ) : null}
 
@@ -2794,4 +2649,9 @@ const Garantias = () => {
   );
 };
 
+const Garantias = () => {
+  const {user}=useApp();
+  const scope=currentDraftScope(user?.id,"warranty","new");
+  return <GarantiasEditor key={scope?draftKey(scope):user?.id??"no-user"}/>;
+};
 export default Garantias;
