@@ -1,0 +1,27 @@
+name: Nexora - recovery validation
+on:
+  push:
+    branches: ["resilience/phase-2-recovery"]
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm install --global pnpm@8.6.12
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/generate-brand-assets.mjs
+      - run: pnpm exec vitest run src/lib/operation-drafts.test.ts src/lib/operation-receipts.test.ts src/store/app-provider.test.tsx src/components/layout/connection-indicator.test.tsx src/pages/pedidos/rapido/visibilidad-seriales.test.tsx
+      - run: pnpm check
+        if: always()
+      - run: pnpm test
+        if: always()
+      - run: pnpm audit --prod --audit-level moderate
+        if: always()
