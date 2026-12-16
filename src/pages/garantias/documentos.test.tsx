@@ -23,6 +23,7 @@ vi.mock("@/lib/warranty-documents", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 import { emptyDb } from "@/lib/db";
+import { NEXT_SESSION_KEY } from "@/lib/next-workspaces";
 import type { Db, Unit } from "@/lib/types";
 import { AppContext, type AppValue } from "@/store/contexts";
 import Garantias from "./index";
@@ -99,6 +100,8 @@ beforeEach(() => {
   mocks.subirDocumentoGarantia.mockClear();
   mocks.listarDocumentosDeGarantia.mockReset().mockResolvedValue([]);
 });
+beforeEach(() => { vi.stubEnv("VITE_SUPABASE_URL","https://fixture.supabase.co"); localStorage.clear(); sessionStorage.setItem(NEXT_SESSION_KEY,"1"); });
+afterEach(() => { vi.unstubAllEnvs(); localStorage.clear(); sessionStorage.removeItem(NEXT_SESSION_KEY); });
 afterEach(cleanup);
 
 describe("Recibir garantía · adjuntar el PDF de la relación del proveedor", () => {
