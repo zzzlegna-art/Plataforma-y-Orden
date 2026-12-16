@@ -15,7 +15,6 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Badge, ConditionBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { OptionSelect } from "@/components/shared/option-select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -25,17 +24,16 @@ import {
   confirmReception,
   discardReception,
   removeReceptionItem,
-  updateReception,
   updateReceptionItem,
 } from "@/lib/actions/receptions";
 import { todayIso } from "@/lib/format";
 import { createId } from "@/lib/db";
 import { useApp } from "@/hooks/use-app";
 import { createOperationDraft, currentDraftScope } from "@/lib/operation-drafts";
-import { applyReceptionJob, emptyReceptionDraft, isReceptionDraft, receptionJob, receptionPartsJob, type ReceptionDraft, type ReceptionHeader, type ReceptionJob } from "@/lib/reception-recovery";
-import { errorDeSerialCelular, esCodigoInterno, generarCodigoInterno } from "@/lib/imei";
+import { applyReceptionHeader, applyReceptionJob, emptyReceptionDraft, isReceptionDraft, receptionHeader, receptionHeaderChanged, receptionJob, receptionPartsJob, type ReceptionDraft, type ReceptionHeader, type ReceptionJob } from "@/lib/reception-recovery";
+import { errorDeSerialCelular, generarCodigoInterno, normalizarImei } from "@/lib/imei";
 import { esProductoRepuesto, etiquetaTipoProducto, tiposProductoOrdenados } from "@/lib/products";
-import type { Product, ProductCategory, UnitCondition } from "@/lib/types";
+import type { Product, ProductCategory, Reception, UnitCondition } from "@/lib/types";
 import { ReceptionItemChip } from "./ReceptionItemChip";
 import { SupplierFormDialog } from "@/pages/proveedores/SupplierFormDialog";
 import { listSuppliers, type Supplier } from "@/lib/suppliers";
@@ -75,8 +73,9 @@ const NuevaRecepcionCapture = () => {
     const engine = routeId && !(freshRead?.status === "restored" && freshRead.snapshot.payload.receptionId === routeId)
       ? make("id:" + routeId) : fresh;
     const result = engine?.read();
-    const restored = result?.status === "restored" ? result.snapshot : null;
-    return { engine, restored, blocked: !result || result.status === "corrupt" || result.status === "unavailable",
+    const mismatch = result?.status === "restored" && !!routeId && result.snapshot.payload.receptionId !== routeId;
+    const restored = result?.status === "restored" && !mismatch ? result.snapshot : null;
+    return { engine, restored, blocked: !result || mismatch || result.status === "corrupt" || result.status === "unavailable",
       initial: restored?.payload ?? emptyReceptionDraft(db.receptions.find(r => r.id === routeId), todayIso(), routeId) };
   });
   const [draft, setDraft] = useState<ReceptionDraft>(local.initial);
@@ -84,10 +83,10 @@ const NuevaRecepcionCapture = () => {
   const revisionRef = useRef<string | null>(local.restored?.revision ?? null);
   const [draftError, setDraftError] = useState(local.blocked);
   const saveDraft = (next: ReceptionDraft) => {
-    const result = local.engine?.save(next, revisionRef.current);
+    const result = local.blocked ? undefined : local.engine?.save(next, revisionRef.current);
     if (result?.status !== "saved") {
       setDraftError(true);
-      toast.error("No se pudo proteger la captura local. No se envió esta lectura. Revisa el almacenamiento del dispositivo.");
+      toast.error("No se pudo actualizar la copia local. Revisa el almacenamiento antes de continuar.");
       return false;
     }
     revisionRef.current = result.snapshot.revision;
@@ -97,7 +96,7 @@ const NuevaRecepcionCapture = () => {
     return true;
   };
   const patchDraft = (patch: Partial<ReceptionDraft>) => saveDraft({ ...draftRef.current, ...patch });
-  const setHeader = (patch: Partial<ReceptionHeader>) => patchDraft({ header: { ...draftRef.current.header, ...patch } });
+  const setHeader = (patch: Partial<ReceptionHeader>) => { if (!busyRef.current && !procesandoColaRef.current) patchDraft({ header: { ...draftRef.current.header, ...patch } }); };
   const actualReception = db.receptions.find(r => r.id === draft.receptionId);
   const receptionId = actualReception?.id ?? (draft.created ? draft.receptionId : null);
   const { productId, condition, quantity: repuestoQty, category: catFilter } = draft;
@@ -150,7 +149,6 @@ const NuevaRecepcionCapture = () => {
   const procesandoColaRef = useRef(false);
   const procesarSerialRef = useRef<(job: ReceptionJob) => Promise<boolean>>(async () => false);
   const [pendientes, setPendientes] = useState(0);
-  const lecturasTerminadasRef = useRef(new Set<string>());
   const activeRef = useRef(true);
   useEffect(() => {
     activeRef.current = true;
@@ -205,12 +203,21 @@ const NuevaRecepcionCapture = () => {
     if (!sigueVisible) { setProductId(""); }
   };
 
+  const reconciledHeader = (submitted: ReceptionDraft, result: Reception): Pick<ReceptionDraft, "header" | "baseHeader"> => {
+    const server = receptionHeader(result, submitted.header.receivedAt);
+    const header = { ...draftRef.current.header };
+    for (const key of Object.keys(server) as (keyof ReceptionHeader)[]) {
+      if (header[key] === submitted.header[key]) header[key] = server[key];
+    }
+    return { header, baseHeader: server };
+  };
   const persistHeader = async () => {
-    if (!receptionId || procesandoColaRef.current || captureDisabled || draftError) return;
-    const header = draftRef.current.header;
-    await runAction((db2, actor) => updateReception(db2, actor, {
-      id: receptionId, ...header, receivedAt: header.receivedAt + "T09:00:00.000Z",
-    }));
+    if (!receptionId || procesandoColaRef.current || busyRef.current || captureDisabled || draftError || !receptionHeaderChanged(draftRef.current)) return;
+    await runExclusivo(async () => {
+      const submitted = draftRef.current;
+      const result = await runAction((db2, actor) => applyReceptionHeader(db2, actor, submitted), { deferOptimistic: true });
+      if (result && activeRef.current) patchDraft(reconciledHeader(submitted, result));
+    });
   };
 
   /**
@@ -239,9 +246,8 @@ const NuevaRecepcionCapture = () => {
       const latest = draftRef.current;
       // Never remove another job or a newer capture after an old reply.
       if (latest.receptionId !== result.id) return;
-      success = saveDraft({ ...latest, created: true, jobs: latest.jobs.filter(j => j.id !== job.id) });
+      success = saveDraft({ ...latest, ...reconciledHeader(submitted, result), created: true, jobs: latest.jobs.filter(j => j.id !== job.id) });
       if (success && job.serial) {
-        lecturasTerminadasRef.current.add(job.serial.trim().toUpperCase());
         setUltimoSerialAgregado(job.serial);
         toast.success("Equipo agregado correctamente.", { id: "recepcion-lectura" });
       }
@@ -286,7 +292,7 @@ const NuevaRecepcionCapture = () => {
 
   const handleScan = (serial: string) => {
     if (!serial.trim() || !productId || captureDisabled) return;
-    return encolarTrabajo(receptionJob({ serial, productId, condition }));
+    return encolarTrabajo(receptionJob({ serial: selectedProduct?.categoria === "celular" ? normalizarImei(serial) : serial, productId, condition }));
   };
   const reintentarLectura = (job: ReceptionJob) => {
     if (procesandoColaRef.current || busyRef.current) return;
@@ -311,11 +317,6 @@ const NuevaRecepcionCapture = () => {
     if (result === null) return;
 
     const anterior = item.serial.trim().toUpperCase();
-    const siguiente = serial.trim().toUpperCase();
-    if (anterior !== siguiente) {
-      lecturasTerminadasRef.current.delete(anterior);
-      lecturasTerminadasRef.current.add(siguiente);
-    }
     if (ultimoSerialAgregado.trim().toUpperCase() === anterior) {
       setUltimoSerialAgregado(serial.trim());
     }
@@ -329,7 +330,6 @@ const NuevaRecepcionCapture = () => {
     if (result === null) return;
 
     const serialNormalizado = item.serial.trim().toUpperCase();
-    lecturasTerminadasRef.current.delete(serialNormalizado);
     if (ultimoSerialAgregado.trim().toUpperCase() === serialNormalizado) {
       const restantes = items.filter((capturado) => capturado.id !== item.id);
       setUltimoSerialAgregado(restantes[restantes.length - 1]?.serial ?? "");
@@ -345,7 +345,7 @@ const NuevaRecepcionCapture = () => {
     const codigo = generarCodigoInterno(
       (serial) =>
         db.units.some((unit) => unit.serial === serial) ||
-        items.some((item) => item.serial === serial),
+        items.some((item) => item.serial === serial) || draftRef.current.jobs.some(job => job.serial === serial),
     );
     return handleScan(codigo);
   };
@@ -372,13 +372,13 @@ const NuevaRecepcionCapture = () => {
     runExclusivo(async () => {
       if (!receptionId || procesandoColaRef.current || draftRef.current.jobs.length || captureDisabled || draftError) return;
       const revision = revisionRef.current;
-      const header = draftRef.current.header;
+      const submitted = draftRef.current;
       setTotalConfirmando(items.length);
       setSaving(true);
       try {
         const result = await runAction(
           (db2, actor) => {
-            updateReception(db2, actor, { id: receptionId, ...header, receivedAt: header.receivedAt + "T09:00:00.000Z" });
+            applyReceptionHeader(db2, actor, submitted);
             return confirmReception(db2, actor, { id: receptionId });
           },
           { success: "receptions.confirmed", deferOptimistic: true, key: `confirmar-${receptionId}` },
@@ -411,7 +411,7 @@ const NuevaRecepcionCapture = () => {
     <>
       <ConfirmDialog
         trigger={
-          <Button variant="outline" type="button" aria-label={t("receptions.discard")} className="nx-entry-discard" disabled={busy || pendientes > 0}>
+          <Button variant="outline" type="button" aria-label={t("receptions.discard")} className="nx-entry-discard" disabled={busy || pendientes > 0 || closedOrMissing || local.blocked}>
             <Trash2 />
             <span className="hidden sm:inline">{t("receptions.discard")}</span>
           </Button>
@@ -487,6 +487,14 @@ const NuevaRecepcionCapture = () => {
 
       {draftError ? <p role="alert" className="text-sm text-destructive">Autoguardado no disponible. No borres los datos del navegador; revisa el almacenamiento antes de continuar.</p> : null}
       {local.restored && !draftError ? <p role="status" className="text-xs text-primary">Captura local recuperada. Revisa las lecturas pendientes antes de confirmar.</p> : null}
+      {closedOrMissing && revisionRef.current ? <div className="flex flex-wrap items-center gap-2 text-xs">
+        <p className="text-muted-foreground">La recepción ya no está en captura. Revisa el resultado en el servidor antes de descartar el borrador local.</p>
+        <ConfirmDialog trigger={<Button type="button" size="sm" variant="outline" disabled={busy || local.blocked}>Cerrar borrador local</Button>}
+          title="Cerrar borrador local" description="Esta acción solo elimina la copia de este dispositivo, no modifica la recepción ni las existencias." confirmLabel="Cerrar borrador" destructive onConfirm={() => {
+            try { if (app.leerOperacionPendiente?.()) { toast.error("Verifica primero la operación pendiente."); return; } } catch { return; }
+            clearLocal(revisionRef.current, false); navigate("/recepcion");
+          }}/>
+      </div> : null}
       {expectedInvoice?<section aria-label="Factura de referencia" className="space-y-2 rounded-xl border bg-card p-4">
         <h2 className="font-semibold">Factura {expectedInvoice.number} · Comparación de recepción</h2>
         <div className="flex flex-wrap gap-2">
@@ -621,7 +629,7 @@ const NuevaRecepcionCapture = () => {
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={confirmed || !productId || busy}
+                    disabled={captureDisabled || !productId || busy}
                     onClick={() => void handleAgregarSinSerie()}
                   >
                     <Power />
@@ -682,7 +690,7 @@ const NuevaRecepcionCapture = () => {
                 id="reception-supplier"
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                 value={supplierId}
-                disabled={confirmed || saving || busy || suppliersLoading}
+                disabled={captureDisabled || saving || busy || suppliersLoading}
                 onChange={(event) => {
                   const next = event.target.value;
                   setSupplierId(next);
@@ -706,7 +714,7 @@ const NuevaRecepcionCapture = () => {
               <Input
                 id="reference"
                 value={reference}
-                disabled={confirmed || pendientes > 0}
+                disabled={captureDisabled || busy || pendientes > 0}
                 placeholder="REM-4471"
                 onChange={(event) => setReference(event.target.value)}
                 onBlur={() => void persistHeader()}
@@ -718,7 +726,7 @@ const NuevaRecepcionCapture = () => {
                 id="receivedAt"
                 type="date"
                 value={receivedAt}
-                disabled={confirmed || pendientes > 0}
+                disabled={captureDisabled || busy || pendientes > 0}
                 onChange={(event) => setReceivedAt(event.target.value)}
                 onBlur={() => void persistHeader()}
               />
@@ -729,7 +737,7 @@ const NuevaRecepcionCapture = () => {
                 id="notes"
                 rows={2}
                 value={notes}
-                disabled={confirmed || pendientes > 0}
+                disabled={captureDisabled || busy || pendientes > 0}
                 onChange={(event) => setNotes(event.target.value)}
                 onBlur={() => void persistHeader()}
               />
@@ -789,7 +797,7 @@ const NuevaRecepcionCapture = () => {
                           key={item.id}
                           item={item}
                           product={grupo.product}
-                          readOnly={confirmed}
+                          readOnly={captureDisabled || busy || pendientes > 0}
                           onSerialChange={(serial) => void handleSerialChange(item, serial)}
                           onConditionChange={(next) =>
                             void runAction((db2, actor) =>
