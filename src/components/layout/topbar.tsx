@@ -22,6 +22,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { NAV_ITEMS } from "./nav-items";
 import { withNextSuffix, type NextSlot } from "@/lib/next-workspaces";
 import { ThemeToggle } from "./theme-toggle";
+import { ConnectionIndicator } from "./connection-indicator";
 
 /** Barra superior: menú móvil, título de la sección y usuario. */
 export const Topbar = ({ onOpenMenu, nextSlot, nextFreeSlot, onOpenNext }: {
@@ -97,7 +98,7 @@ export const Topbar = ({ onOpenMenu, nextSlot, nextFreeSlot, onOpenNext }: {
           : t("common.appName");
 
   return (
-    <header className={`nx-app-topbar safe-top sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-border/70 bg-card/90 px-5 shadow-[0_8px_30px_-24px_rgba(16,31,32,.45)] backdrop-blur-xl lg:min-h-[66px] lg:px-8 ${location.pathname === "/panel" ? "nx-app-topbar--panel" : ""}`}>
+    <header className={`nx-app-topbar safe-top sticky top-0 z-30 flex min-h-16 items-center gap-1.5 border-b border-border/70 bg-card/90 px-3 sm:gap-3 sm:px-5 shadow-[0_8px_30px_-24px_rgba(16,31,32,.45)] backdrop-blur-xl lg:min-h-[66px] lg:px-8 ${location.pathname === "/panel" ? "nx-app-topbar--panel" : ""}`}>
       <Button
         variant="ghost"
         size="icon"
@@ -145,6 +146,7 @@ export const Topbar = ({ onOpenMenu, nextSlot, nextFreeSlot, onOpenNext }: {
         )}
       </div>
       <Button type="button" variant="outline" size="sm" className={location.pathname === "/panel" ? "nx-dashboard-search-pill gap-2" : "gap-2"} onClick={() => setSearchOpen(true)} aria-label="Buscar en Nexora"><Search className="h-4 w-4" /><span className="hidden sm:inline">Buscar</span></Button>
+      <ConnectionIndicator key={`${user?.id ?? "guest"}:${nextSlot}`} slot={nextSlot}/>
       <ThemeToggle />
 
       <DropdownMenu>
