@@ -50,8 +50,8 @@ const inicial = (): Db => {
 
 const archivoPdf = (nombre = "relacion.pdf") => new File(["contenido"], nombre, { type: "application/pdf" });
 
-const Almacen = () => {
-  const [db, setDb] = useState(inicial);
+const Almacen = ({ dbInicial, lostReply=false, onCommit }: { dbInicial?:Db; lostReply?:boolean; onCommit?:(db:Db)=>void } = {}) => {
+  const [db, setDb] = useState(() => dbInicial??inicial());
   const value = useMemo<AppValue>(
     () => ({
       db,
@@ -63,14 +63,15 @@ const Almacen = () => {
         const siguiente = structuredClone(db) as Db;
         const resultado = action(siguiente, YO);
         setDb(siguiente);
-        return Promise.resolve(resultado);
+        onCommit?.(siguiente);
+        return lostReply?Promise.reject(new Error("Respuesta perdida")):Promise.resolve(resultado);
       },
       aplicarCambios: vi.fn(),
       login: vi.fn(),
       logout: vi.fn(),
       user: YO,
     }),
-    [db],
+    [db,lostReply,onCommit],
   );
   return (
     <AppContext.Provider value={value}>
@@ -246,5 +247,49 @@ describe("Detalle de garantía · ver los documentos", () => {
     await user.click(screen.getByRole("button", { name: "Subir" }));
 
     expect(screen.getByText("relacion.pdf")).toBeTruthy(); // sigue elegido, no se perdió
+  });
+});
+
+describe("Garantías · recuperación durable",()=>{
+  it("restaura el lote y observaciones al cerrar y no mezcla la falla de inventario",async()=>{
+    const user=userEvent.setup();
+    const open=()=>render(<I18nextProvider i18n={i18n}><Almacen/></I18nextProvider>);
+    const first=open();
+    await user.click(screen.getByRole("button",{name:"Por lote"}));
+    const campo=screen.getByPlaceholderText(/serial|IMEI/i);
+    await user.type(campo,"354198263141008{Enter}");
+    await user.type(campo,"352114955762987{Enter}");
+    const boxes=screen.getAllByPlaceholderText(/motivo|razón/i);
+    await user.type(boxes[0],"Pantalla");
+    await user.type(boxes[1],"Batería");
+    await user.click(screen.getByRole("button",{name:"Falla de inventario"}));
+    expect(screen.queryByText("354198263141008")).toBeNull();
+    await user.click(screen.getByRole("button",{name:"Por IMEI"}));
+    first.unmount();
+    open();
+    expect(await screen.findByText("354198263141008")).toBeTruthy();
+    expect(screen.getByText("352114955762987")).toBeTruthy();
+    expect(screen.getByDisplayValue("Pantalla")).toBeTruthy();
+    expect(screen.getByDisplayValue("Batería")).toBeTruthy();
+  });
+  it("reconoce el expediente confirmado después de perder la respuesta sin repetir movimientos ni documentos",async()=>{
+    const user=userEvent.setup();
+    let server=inicial();
+    const first=render(<I18nextProvider i18n={i18n}><Almacen dbInicial={server} lostReply onCommit={next=>{server=next;}}/></I18nextProvider>);
+    await user.type(screen.getByPlaceholderText(/serial|IMEI/i),"354198263141008{Enter}");
+    await user.type(screen.getByLabelText("Motivo de la devolución"),"no enciende");
+    await seleccionarArchivo(user,archivoPdf());
+    await user.click(screen.getByRole("button",{name:"Registrar garantía"}));
+    expect(await screen.findByRole("button",{name:"Verificar y reintentar recepción"})).toBeTruthy();
+    expect(server.warranties).toHaveLength(1);
+    const saved=structuredClone(server);
+    first.unmount();
+    render(<I18nextProvider i18n={i18n}><Almacen dbInicial={server} onCommit={next=>{server=next;}}/></I18nextProvider>);
+    expect(await screen.findByRole("link",{name:saved.warranties[0].code})).toBeTruthy();
+    expect(server).toEqual(saved);
+    await user.click(screen.getByRole("button",{name:"Verificar y reintentar recepción"}));
+    expect(server).toEqual(saved);
+    expect(screen.queryByRole("button",{name:"Verificar y reintentar recepción"})).toBeNull();
+    expect(mocks.subirDocumentoGarantia).not.toHaveBeenCalled();
   });
 });
