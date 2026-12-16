@@ -63,11 +63,22 @@ describe("Monitoreo administrativo local", () => {
     view.unmount();
     render(<MonitoringTab />);
     expect(screen.getByRole("progressbar")).toBeTruthy();
-    endMonitoringSession();
+    act(() => endMonitoringSession());
     expect(monitoringSnapshot().usage.status).toBe("unknown");
     expect(setOfficialUsageReading(validReading())).toBe(false);
-    beginMonitoringSession();
+    act(() => beginMonitoringSession());
     expect(monitoringSnapshot().usage.status).toBe("unknown");
+  });
+  it("limpia inmediatamente los datos y borradores visibles en un cambio de sesión", () => {
+    expect(setOfficialUsageReading(validReading())).toBe(true);
+    render(<MonitoringTab />);
+    fireEvent.click(screen.getByText("Registrar lectura de Supabase"));
+    fireEvent.change(screen.getByLabelText("Egreso sin caché (GB)"), { target:{value:"4,7"} });
+    expect(screen.getByRole("progressbar")).toBeTruthy();
+    act(() => { endMonitoringSession(); beginMonitoringSession(); });
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    fireEvent.click(screen.getByText("Registrar lectura de Supabase"));
+    expect((screen.getByLabelText("Egreso sin caché (GB)") as HTMLInputElement).value).toBe("");
   });
   it("marca lecturas antiguas sin presentar un saldo actual", () => {
     expect(setOfficialUsageReading(validReading())).toBe(true);

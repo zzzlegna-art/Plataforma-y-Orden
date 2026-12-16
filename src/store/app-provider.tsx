@@ -43,7 +43,7 @@ import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
 import { StartupContext } from "./startup-context";
-import { beginMonitoringSession, endMonitoringSession, startMeasurement, startIncident, startSyncMeasurement, observeConnection, observeRealtime, observeSyncPending, observeReceiptPending } from "@/lib/monitor-session";
+import { beginMonitoringSession, endMonitoringSession, clearOfficialUsageReading, startMeasurement, startIncident, startSyncMeasurement, observeConnection, observeRealtime, observeSyncPending, observeReceiptPending } from "@/lib/monitor-session";
 
 /** Inventario vacío mientras no hay sesión: las rutas privadas no se muestran. */
 const DB_VACIA = emptyDb();
@@ -250,6 +250,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   }, []);
 
   const aplicarUsuario = useCallback((next: Actor | null) => {
+    // A revoked admin role must not leave a manually recorded organization reading behind.
+    if (next?.role !== "admin" && userRef.current?.role === "admin") clearOfficialUsageReading();
     userRef.current = next;
     setUser(next);
   }, []);
@@ -980,10 +982,13 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     let cancelado = false;
     let desuscribir: (() => void) | undefined;
     let conectado = false;
+    const intento = intentoSesionRef.current;
+    const vigente = () => !cancelado && intentoSesionRef.current === intento &&
+      sesionRef.current === user.id && userRef.current?.id === user.id;
     realtimeConectadoRef.current = false;
     observeRealtime("connecting");
     const respaldo = window.setInterval(() => {
-      if (!cancelado && !conectado && document.visibilityState === "visible") void refrescarAutomaticamente("fallback");
+      if (vigente() && !conectado && document.visibilityState === "visible") void refrescarAutomaticamente("fallback");
     }, 30_000);
 
     // La sesión puede haberse aplicado a React antes de que Realtime termine
@@ -992,7 +997,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     void (async () => {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
-      if (cancelado) return;
+      if (!vigente()) return;
 
       const sesion = data.session;
       if (!sesion || sesion.user.id !== user.id) {
@@ -1001,14 +1006,14 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       }
 
       await supabase.realtime.setAuth(sesion.access_token);
-      if (cancelado) return;
+      if (!vigente()) return;
 
-      desuscribir = suscribirCambios(recibirCambio, {
+      desuscribir = suscribirCambios(cambio => { if (vigente()) recibirCambio(cambio); }, {
         incluirAuditoria: user.role === "admin",
         perfilUsuarioId: user.id,
-        alCambiarPerfil: () => void validarPerfilSesion(),
+        alCambiarPerfil: () => { if (vigente()) void validarPerfilSesion(); },
         alEstado: (estado) => {
-          if (cancelado) return;
+          if (!vigente()) return;
           const estabaConectado = conectado;
           conectado = estado === "SUBSCRIBED";
           realtimeConectadoRef.current = conectado;
@@ -1018,7 +1023,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         },
       });
     })().catch((error: unknown) => {
-      if (!cancelado) { observeRealtime("degraded"); console.warn("No se pudo iniciar tiempo real autenticado.", error); }
+      if (vigente()) { observeRealtime("degraded"); console.warn("No se pudo iniciar tiempo real autenticado.", error); }
     });
 
     return () => {

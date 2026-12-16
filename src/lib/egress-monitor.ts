@@ -6,6 +6,7 @@ export const EGRESS_LIMIT_BYTES = 5_000_000_000;
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const safeBytes = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+const safeTimestamp = (value: unknown): value is number => safeBytes(value) && value <= 8_640_000_000_000_000;
 const add = (a: number, b: number) => Math.min(Number.MAX_SAFE_INTEGER, a + b);
 
 export type UsageLevel = "within-target" | "warning" | "high" | "critical" | "limit";
@@ -31,9 +32,9 @@ export type UsageReading = Readonly<{
 }>;
 export function assessOfficialUsage(reading: UsageReading | null, now = Date.now()) {
   const missing = { status: "unknown" as const, level: null, usedBytes: null, remainingBytes: null, percent: null, reading: null };
-  if (!reading || !safeBytes(now) || !safeBytes(reading.uncachedBytes) ||
+  if (!reading || !safeTimestamp(now) || !safeBytes(reading.uncachedBytes) ||
       (reading.cachedBytes !== null && !safeBytes(reading.cachedBytes)) ||
-      !safeBytes(reading.periodStart) || !safeBytes(reading.periodEnd) || !safeBytes(reading.observedAt) ||
+      !safeTimestamp(reading.periodStart) || !safeTimestamp(reading.periodEnd) || !safeTimestamp(reading.observedAt) ||
       reading.periodStart >= reading.periodEnd || reading.observedAt < reading.periodStart ||
       reading.observedAt >= reading.periodEnd || reading.observedAt > now) return missing;
   const status = now >= reading.periodEnd ? "expired" as const :

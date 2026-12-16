@@ -51,6 +51,7 @@ import { currentOperationJournal, readOperationReceipt, type OperationReceipt } 
 import { AppProvider } from "@/store/app-provider";
 import { AppContext } from "@/store/contexts";
 import { StartupSettled } from "@/store/startup-context";
+import { monitoringSnapshot, setOfficialUsageReading } from "@/lib/monitor-session";
 
 const session = { user: { id: "user-1", email: "admin@example.com" }, access_token: "token" };
 const perfil = { id: "user-1", email: "admin@example.com", full_name: "Admin", role: "admin", is_active: true };
@@ -63,6 +64,7 @@ const Harness = () => {
   return (
     <div>
       <div data-testid="user">{app.user?.id ?? ""}</div>
+      <div data-testid="role">{app.user?.role ?? ""}</div>
       <div data-testid="ready">{String(app.ready)}</div>
       <div data-testid="run-error">{runError}</div>
       <div data-testid="receipt">{receipt?.status ?? ""}</div>
@@ -114,6 +116,28 @@ describe("AppProvider · confirmación sin estado optimista de recepción", () =
     mocks.pullDb.mockResolvedValue(db);
     return db;
   };
+
+  it("descarta la lectura administrativa cuando revocan el rol y no revive el canal anterior al cerrar sesión", async () => {
+    iniciar();
+    render(<AppProvider><Harness /></AppProvider>);
+    await waitFor(() => expect(screen.getByTestId("role").textContent).toBe("admin"));
+    await waitFor(() => expect(mocks.suscribirCambios).toHaveBeenCalled());
+    const now = Date.now();
+    expect(setOfficialUsageReading({uncachedBytes:4e9,cachedBytes:null,periodStart:now-1,periodEnd:now+86400000,observedAt:now})).toBe(true);
+    const previousChannel = mocks.suscribirCambios.mock.calls.at(-1)![1];
+    mocks.consultarPerfilSesion.mockResolvedValue({...perfil,role:"bodeguero"});
+    act(() => { previousChannel.alCambiarPerfil(); });
+    await waitFor(() => expect(screen.getByTestId("role").textContent).toBe("bodeguero"));
+    expect(monitoringSnapshot().usage.status).toBe("unknown");
+    await waitFor(() => expect(mocks.suscribirCambios.mock.calls.at(-1)?.[1].incluirAuditoria).toBe(false));
+    const channel = mocks.suscribirCambios.mock.calls.at(-1)![1];
+    fireEvent.click(screen.getByRole("button", {name:"Cerrar sesión de prueba"}));
+    await waitFor(() => expect(screen.getByTestId("user").textContent).toBe(""));
+    const downloads = mocks.pullDb.mock.calls.length;
+    act(() => { channel.alEstado("SUBSCRIBED"); previousChannel.alEstado("CHANNEL_ERROR"); });
+    expect(mocks.pullDb).toHaveBeenCalledTimes(downloads);
+    expect(monitoringSnapshot().synchronization.realtime).toBe("unknown");
+  });
 
   it("mantiene la captura mientras el servidor confirma y actualiza solo tras el éxito", async () => {
     iniciar();

@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { RefreshCw, Wifi, Database, Activity, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { clearOfficialUsageReading, monitoringSnapshot, setOfficialUsageReading } from "@/lib/monitor-session";
+import { clearOfficialUsageReading, monitoringSessionVersion, monitoringSnapshot, setOfficialUsageReading, subscribeMonitoringSession } from "@/lib/monitor-session";
 import { EGRESS_LIMIT_BYTES, EGRESS_TARGET_BYTES, type UsageLevel } from "@/lib/egress-monitor";
 import type { IncidentKind } from "@/lib/incident-journal";
 import { formatCount, formatGB, formatLatency, formatMoment, formatTraffic, operationLabel, parseManualReading } from "./monitoring-format";
@@ -22,6 +22,12 @@ const realtimeLabels = { unknown: "Sin datos", connecting: "Conectando", connect
 const pendingLabel = (value: boolean | null) => value === null ? "Sin datos" : value ? "Pendiente" : "Sin pendientes";
 
 export function MonitoringTab() {
+  const version = useSyncExternalStore(subscribeMonitoringSession, monitoringSessionVersion, monitoringSessionVersion);
+  // Immediately discard snapshots and draft input on logout/account switch, even if the panel stays mounted.
+  return <MonitoringSessionView key={version} />;
+}
+
+function MonitoringSessionView() {
   const [snapshot, setSnapshot] = useState(() => monitoringSnapshot());
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");

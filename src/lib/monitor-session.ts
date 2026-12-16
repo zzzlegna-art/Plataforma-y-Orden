@@ -9,9 +9,23 @@ const incidents = createIncidentJournal();
 const sync = createSyncMonitor();
 const egress = createEgressMonitor();
 let active = false;
+// This version identifies a local monitoring lifetime, never an account.
+let sessionVersion = 0;
+const sessionListeners = new Set<() => void>();
+export const monitoringSessionVersion = () => sessionVersion;
+export const subscribeMonitoringSession = (listener: () => void) => {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+};
+const notifySessionChange = () => {
+  sessionVersion += 1;
+  for (const listener of sessionListeners) {
+    try { listener(); } catch { /* Diagnostics cannot interrupt authentication. */ }
+  }
+};
 let officialReading: UsageReading | null = null;
-export const beginMonitoringSession = () => { monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; active = true; };
-export const endMonitoringSession = () => { active = false; monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; };
+export const beginMonitoringSession = () => { monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; active = true; notifySessionChange(); };
+export const endMonitoringSession = () => { active = false; monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; notifySessionChange(); };
 export const monitoringSummary = () => monitor.summary();
 export const incidentSummary = () => incidents.summary();
 export const synchronizationSummary = () => sync.summary();
@@ -46,34 +60,55 @@ export const startSyncMeasurement = (kind: SyncKind) => {
     return true;
   };
 };
-const currentModule = () => typeof window === "undefined" ? null : moduleForPath(window.location.pathname);
+const currentModule = () => {
+  try { return typeof window === "undefined" ? null : moduleForPath(window.location.pathname); }
+  catch { return null; }
+};
 export const startIncident = (source: MonitorOperation, module: MonitorOperation | null = currentModule()) =>
   active ? incidents.begin(source, module) : (_kind: IncidentKind) => false;
 export const startMeasurement = (operation: MonitorOperation) =>
   active ? monitor.begin(operation) : (_outcome: MonitorOutcome) => false;
 
-/** Wrap the existing request without inspecting payloads, URLs, headers or bodies. */
+/** Metadata failures must never alter a successful response or the original rejection. */
+const safelyObserve = (observe: () => void) => { try { observe(); } catch { /* Telemetry is best-effort. */ } };
+
+/** Issues exactly the existing request. Never consumes the body or retains request data. */
 export const monitoredSupabaseFetch: typeof fetch = async (input, init) => {
-  const finish = startMeasurement("server-request");
-  const incident = startIncident("server-request");
-  const recordEgress = active ? egress.begin(currentModule()) : (_bytes: number | null) => false;
+  let finish: (outcome: MonitorOutcome) => boolean = () => false;
+  let incident: (kind: IncidentKind) => boolean = () => false;
+  let recordEgress: (bytes: number | null) => boolean = () => false;
+  safelyObserve(() => {
+    finish = startMeasurement("server-request");
+    incident = startIncident("server-request");
+    if (active) recordEgress = egress.begin(currentModule());
+  });
+
+  let response: Response;
   try {
-    const response = await globalThis.fetch(input, init);
-    // Only inspect headers already received; never consume or clone the response body.
-    const method = init?.method ?? (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET");
-    recordEgress(declaredResponseBytes(response, method));
-    finish(response.ok ? "success" : "error");
-    if (!response.ok) incident(classifyHttpIncident(response.status));
-    return response;
+    response = await globalThis.fetch(input, init);
   } catch (error) {
-    recordEgress(null);
-    const signal = init?.signal ?? (typeof Request !== "undefined" && input instanceof Request ? input.signal : undefined);
-    const cancelled = signal?.aborted || (error instanceof Error && error.name === "AbortError");
-    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
-    finish(cancelled ? "cancelled" : offline ? "offline" : "error");
-    if (!cancelled) incident(offline ? "offline" : "network");
+    safelyObserve(() => { recordEgress(null); });
+    safelyObserve(() => {
+      const signal = init?.signal ?? (typeof Request !== "undefined" && input instanceof Request ? input.signal : undefined);
+      const cancelled = signal?.aborted || (error instanceof Error && error.name === "AbortError");
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      finish(cancelled ? "cancelled" : offline ? "offline" : "error");
+      if (!cancelled) incident(offline ? "offline" : "network");
+    });
     throw error;
   }
+
+  let bytes: number | null = null;
+  safelyObserve(() => {
+    const method = init?.method ?? (typeof Request !== "undefined" && input instanceof Request ? input.method : "GET");
+    bytes = declaredResponseBytes(response, method);
+  });
+  safelyObserve(() => { recordEgress(bytes); });
+  safelyObserve(() => {
+    finish(response.ok ? "success" : "error");
+    if (!response.ok) incident(classifyHttpIncident(response.status));
+  });
+  return response;
 };
 
 /** Measure the existing lazy import, retaining its original result and rejection. */

@@ -110,3 +110,17 @@ describe("Centro de monitoreo", () => {
     expect(screen.getByText("Directorio real de proveedores")).toBeTruthy();
   });
 });
+
+describe("Revocación de acceso a monitoreo", () => {
+  it("desmonta inmediatamente las métricas cuando el administrador pierde el rol", () => {
+    isAdmin = true;
+    const browser = <MemoryRouter initialEntries={["/administracion?tab=monitoring"]}><Administracion /></MemoryRouter>;
+    const view = render(browser);
+    expect(screen.getByRole("region", {name:"Presupuesto mensual de tráfico"})).toBeTruthy();
+    isAdmin = false;
+    view.rerender(<MemoryRouter initialEntries={["/administracion?tab=monitoring"]}><Administracion /></MemoryRouter>);
+    expect(screen.queryByRole("region", {name:"Presupuesto mensual de tráfico"})).toBeNull();
+    expect(screen.queryByRole("tab", {name:"Monitoreo"})).toBeNull();
+    expect(screen.getByText("Directorio real de proveedores")).toBeTruthy();
+  });
+});
