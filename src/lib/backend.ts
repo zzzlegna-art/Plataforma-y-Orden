@@ -10,6 +10,7 @@
 import { supabase } from "@/integrations/supabase/client";
 
 import { DomainError, emptyDb } from "./db";
+import { currentOperationJournal, saveWithOperationReceipt, recoverOperationReceipt, type ReceiptStorage } from "./operation-receipts";
 import { getProductTechnicalSpecsForCategory } from "./product-specs";
 import { soloFecha } from "./dates";
 import type {
@@ -1192,7 +1193,7 @@ const altaConfirmada = async (marca: MarcadorAlta | null): Promise<boolean> => {
 };
 
 /** Sube al servidor solo lo que cambió entre dos versiones del inventario. */
-export const pushDb = async (previo: Db, siguiente: Db): Promise<void> => {
+export const pushDb = async (previo: Db, siguiente: Db, operation?: { actorId: string; key: string; storage: ReceiptStorage }): Promise<void> => {
   const pasos = calcularPasos(previo, siguiente);
   if (pasos.length === 0) return;
 
@@ -1207,6 +1208,23 @@ export const pushDb = async (previo: Db, siguiente: Db): Promise<void> => {
     });
   }
 
+  if (operation) {
+    let outcome: Awaited<ReturnType<typeof saveWithOperationReceipt>>;
+    try {
+      outcome = await saveWithOperationReceipt(
+        (name, args) => nube.rpc(name, args),
+        operation.actorId, cambios, operation.storage, operation.key,
+      );
+    } catch (error) {
+      throw new DomainError("errors.saveFailed", {
+        detalle: detalleTecnico(error instanceof Error ? error.message : "No se pudo verificar el guardado."),
+      });
+    }
+    if (outcome.status === "cancelled") throw traducirErrorServidor(outcome.error);
+    return;
+  }
+
+  // Legacy callers retain the original guard. AppProvider uses persistent receipts.
   // Una caída momentánea puede perder solo la respuesta del servidor.
   // Comprobar el UUID primero evita duplicar la recepción cuando sí se guardó.
   const marca = marcadorDeAlta(pasos);
@@ -1244,6 +1262,12 @@ export const pushDb = async (previo: Db, siguiente: Db): Promise<void> => {
       detalle: detalleTecnico("el servidor no confirmó el guardado"),
     });
   }
+};
+
+/** Review a saved operation for the currently authenticated actor. The RPC checks the actor. */
+export const recuperarOperacionPendiente = async (actorId: string) => {
+  const journal = currentOperationJournal(actorId);
+  return recoverOperationReceipt((name, args) => nube.rpc(name, args), actorId, journal.storage, journal.key);
 };
 
 /** Fila de una venta anterior importada desde Excel. */
