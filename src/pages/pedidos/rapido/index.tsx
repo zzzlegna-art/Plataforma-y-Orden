@@ -12,7 +12,9 @@ import { Input } from "@/components/ui/input";
 import { useRunAction } from "@/hooks/use-run-action";
 import { useStore } from "@/hooks/use-store";
 import { useApp } from "@/hooks/use-app";
-import { currentQuickOrderDraftKey, readQuickOrderDraft, writeQuickOrderDraft, clearConfirmedQuickOrderDraft, emptyQuickOrderDraft, type QuickOrderDraft, type QuickOrderColorBatch } from "@/lib/quick-order-draft";
+import { useOrderCapture } from "@/hooks/use-order-capture";
+import { isRapidExcelCapture, type RapidExcelCapture } from "@/lib/order-recovery";
+import { currentQuickOrderDraftKey, readQuickOrderDraft, clearConfirmedQuickOrderDraft, emptyQuickOrderDraft, type QuickOrderDraft, type QuickOrderColorBatch } from "@/lib/quick-order-draft";
 import { crearPedidoRapidoPorSeriales, previewQuickOrderUnit, type QuickOrderSerialInput } from "@/lib/actions/orders-quick";
 import { DomainError } from "@/lib/db";
 import { pullSerialSnapshot, pullDb } from "@/lib/backend";
@@ -50,7 +52,18 @@ const PedidoRapido = () => {
 
 const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const { db } = useStore();
-  const { refrescarSerial, refrescar } = useApp();
+  const app = useApp();
+  const { refrescarSerial, refrescar } = app;
+  const [legacy] = useState(() => readQuickOrderDraft(draftKey));
+  const capture = useOrderCapture(app.user?.id, "quick-order", (): RapidExcelCapture => ({ quick: legacy.draft, excel: { customerId: legacy.draft.customerId, name: "", rows: [] } }), isRapidExcelCapture);
+  const existingOrder = db.orders.find(o => o.id === capture.orderId);
+  const legacyMigrated = useRef(legacy.status === "empty");
+  const migrateLegacy = () => {
+    if (legacyMigrated.current) return true;
+    if (legacy.status !== "restored") return false;
+    legacyMigrated.current = clearConfirmedQuickOrderDraft(draftKey, legacy.draft);
+    return legacyMigrated.current;
+  };
   const latestDbRef = useRef(db);
   const renderedDbRef = useRef(db);
   if (renderedDbRef.current !== db) {
@@ -60,9 +73,16 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const excelMode = searchParams.get("excel") === "1";
-  const [showExcel, setShowExcel] = useState(excelMode);
-  const [excelRows, setExcelRows] = useState<OrderExcelRow[]>([]);
-  const [excelName, setExcelName] = useState("");
+  const [showExcel, setShowExcel] = useState(excelMode || Boolean(capture.data.excel.name));
+  const excelRows = capture.data.excel.rows;
+  const excelName = capture.data.excel.name;
+  const saveExcel = (name:string, rows:OrderExcelRow[]) => {
+    if (existingOrder) return false;
+    const current=capture.latest();
+    const saved=capture.write({...current,excel:{...current.excel,name,rows}});
+    if(saved)migrateLegacy();
+    return saved;
+  };
   const [excelError, setExcelError] = useState("");
   const [excelReading, setExcelReading] = useState(false);
   const [excelFilter, setExcelFilter] = useState<"all" | "errors" | "valid" | "new">("all");
@@ -72,12 +92,12 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const [excelProgress, setExcelProgress] = useState("");
   const excelReadRef = useRef(false);
   const runAction = useRunAction();
-  const [initial] = useState(() => readQuickOrderDraft(draftKey));
+  const [initial] = useState(() => ({draft:capture.data.quick,status:capture.status}));
   const [customerId, setCustomerId] = useState(initial.draft.customerId);
   const customerRef = useRef(initial.draft.customerId);
   const [serials, setSerials] = useState<QuickOrderSerialInput[]>(initial.draft.serials);
   const serialsRef = useRef<QuickOrderSerialInput[]>(initial.draft.serials);
-  const [draftStatus, setDraftStatus] = useState<"empty" | "restored" | "saved" | "unavailable">(initial.status);
+  const draftStatus = capture.status;
   const [pendingSerial, setPendingSerial] = useState(initial.draft.pendingSerial);
   const pendingRef = useRef(initial.draft.pendingSerial);
   const [colorBatch, setColorBatch] = useState(initial.draft.colorBatch);
@@ -87,11 +107,14 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const updatePending = (serial?: string) => { pendingRef.current = serial; setPendingSerial(serial); };
   const updateBatch = (batch?: QuickOrderColorBatch) => { batchRef.current = batch; setColorBatch(batch); };
   const saveDraft = (customer: string, entries: QuickOrderSerialInput[]) => {
-    const saved = writeQuickOrderDraft(draftKey, { version: 1, customerId: customer, serials: entries, pendingSerial: pendingRef.current, colorBatch: batchRef.current });
-    setDraftStatus(saved ? (customer || entries.length ? "saved" : "empty") : "unavailable");
+    if(existingOrder)return false;
+    const current=capture.latest();
+    const saved=capture.write({quick:{version:1,customerId:customer,serials:entries,pendingSerial:pendingRef.current,colorBatch:batchRef.current},excel:{...current.excel,customerId:customer}});
+    if(saved)migrateLegacy();
+    return saved;
   };
   const changeCustomer = (next: string) => {
-    if (confirmingRef.current || pendingRef.current || batchRef.current) return;
+    if (confirmingRef.current || existingOrder || pendingRef.current || batchRef.current) return;
     setPhysicalConfirmed(false);
     customerRef.current = next;
     setCustomerId(next);
@@ -196,18 +219,16 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     finally { excelReadRef.current = false; setExcelReading(false); setExcelProgress(""); }
   };
   const readExcel = async (file: File) => {
-    if (confirmingRef.current || excelReadRef.current) return;
+    if (existingOrder || confirmingRef.current || excelReadRef.current) return;
     excelReadRef.current = true;
     setExcelReading(true);
-    setExcelRows([]);
-    setExcelName(file.name);
     setExcelError("");
     setPhysicalConfirmed(false);setMissingChecks({});
     try {
       if (!/\.xlsx$/i.test(file.name) || file.size > MAX_ORDER_EXCEL_BYTES) throw new Error("Selecciona un archivo .xlsx de hasta 2 MB.");
       const rows = parseOrderExcel(await file.arrayBuffer());
       setExcelFilter("all");
-      setExcelRows(rows);
+      if(!saveExcel(file.name,rows))throw new Error("No se pudo proteger el Excel localmente. Revisa el almacenamiento.");
       await refreshExcelStock(rows);
     } catch (error) {
       setExcelError(error instanceof Error ? error.message : "No se pudo leer el Excel.");
@@ -222,7 +243,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const updateExcelRow = (serial:string, patch:Partial<OrderExcelRow>) => {
     if(excelReadRef.current || confirmingRef.current) return;
     setPhysicalConfirmed(false);
-    setExcelRows(rows=>rows.map(row=>row.serial===serial?{...row,...patch}:row));
+    saveExcel(excelName,excelRows.map(row=>row.serial===serial?{...row,...patch}:row));
   };
   type Evaluation = {row:OrderExcelRow;preview:ReturnType<typeof previewQuickOrderUnit>;error:string;entry?:QuickOrderSerialInput;newProduct?:Product;newReady?:boolean};
   const evaluateExcelRow = (row: OrderExcelRow):Evaluation => {
@@ -260,28 +281,31 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const newCount=excelPreview.filter(item=>item.newReady).length;
   const filteredExcel = excelPreview.filter(item => excelFilter === "all" || (excelFilter === "errors" ? Boolean(item.error) : excelFilter==="new" ? Boolean(item.newReady) : !item.error));
   const importExcel = () => {
-    if (confirmingRef.current || excelReadRef.current || pendingRef.current || batchRef.current || !excelRows.length || excelError) return;
+    if (existingOrder || confirmingRef.current || excelReadRef.current || pendingRef.current || batchRef.current || !excelRows.length || excelError) return;
     const evaluated = excelRows.map(evaluateExcelRow);
     if (evaluated.some(item => item.error || !item.entry || item.newReady)) { toast.error("Corrige los errores del Excel antes de importar."); return; }
     const entries = evaluated.flatMap(item => item.entry ? [item.entry] : []);
-    serialsRef.current = [...serialsRef.current, ...entries];
-    setSerials(serialsRef.current);
-    saveDraft(customerRef.current, serialsRef.current);
-    setExcelRows([]);
-    setExcelName("");
+    const next=[...serialsRef.current,...entries];
+    const customerId=customerRef.current;
+    if(!capture.write({quick:{version:1,customerId,serials:next},excel:{customerId,name:"",rows:[]}})){toast.error("No se pudo proteger la importación.");return;}
+    migrateLegacy();
+    serialsRef.current=next;setSerials(next);
     setExcelError("");
     toast.success(entries.length + " seriales añadidos al borrador. Revisa y confirma el pedido.");
   };
   const confirmIntelligentExcel=async()=>{
-    if(confirmingRef.current || excelReadRef.current || serialsRef.current.length || pendingRef.current || batchRef.current || !physicalConfirmed || !receptionAllowed || excelError) return;
+    if(existingOrder || confirmingRef.current || excelReadRef.current || serialsRef.current.length || pendingRef.current || batchRef.current || !physicalConfirmed || !receptionAllowed || excelError) return;
     const evaluation=excelRows.map(evaluateExcelRow);
     if(evaluation.some(item=>item.error || !item.entry)) {toast.error("Revisa todos los equipos antes de confirmar.");return;}
     const newSerials=evaluation.filter(item=>item.newReady).map(item=>item.row.serial);
     if(!newSerials.length) return;
     const submitted=excelRows.map(row=>({...row}));const selectedCustomer=customerRef.current;
+    const prepared=capture.prepare(capture.latest());
+    if(!prepared || !migrateLegacy()){toast.error("No se pudo proteger la captura o migrar el borrador anterior.");return;}
     confirmingRef.current=true;setConfirming(true);
     try {
       const order=await runAction(async (latest,actor)=>{
+        if(latest.orders.some(o=>o.id===prepared.orderId))throw new DomainError("Este borrador ya tiene un pedido. Abre el pedido existente.");
         const {supabase}=await import("@/integrations/supabase/client");
         const {data,error}=await supabase.rpc("nexora_supplier_reception_access");
         if(error || data!==true) throw new DomainError("No tienes autorización de recepción en sede principal.");
@@ -295,13 +319,14 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
             if(await pullSerialSnapshot(serial) || await getArchivedImeiTrace(serial)) throw new DomainError("Un IMEI ya existe o tiene historial. Actualiza el inventario.");
           }));
         }
-        return createIntelligentExcelOrder(latest,actor,{customerId:selectedCustomer,rows:submitted,newSerials,physicalConfirmed:true});
+        return createIntelligentExcelOrder(latest,actor,{customerId:selectedCustomer,rows:submitted,newSerials,physicalConfirmed:true,recoveryOrderId:prepared.orderId});
       },{key:"crear-pedido-excel-inteligente",weighty:true,deferOptimistic:true});
-      if(order){clearConfirmedQuickOrderDraft(draftKey,{version:1,customerId:selectedCustomer,serials:[]});setExcelRows([]);setExcelName("");toast.success("Recepción y pedido confirmados. Los equipos quedaron reservados.");navigate("/pedidos/"+order.id);}
+      if(order){capture.clear(prepared.revision,true);toast.success("Recepción y pedido confirmados. Los equipos quedaron reservados.");navigate("/pedidos/"+order.id);}
     } finally {confirmingRef.current=false;setConfirming(false);}
   };
 
   const validateSerial = (raw: string): string | null => {
+    if (existingOrder) return "Este borrador ya tiene un pedido."; 
     if (confirmingRef.current) return "Se está confirmando el pedido.";
     if (excelName) return "Termina o retira el archivo Excel antes de escanear.";
     if (pendingRef.current) return "Define el color y la cantidad del lote antes de seguir.";
@@ -389,7 +414,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   };
 
   const changeEntries = (next: QuickOrderSerialInput[]) => {
-    if (confirmingRef.current) return;
+    if (confirmingRef.current || existingOrder) return;
     const batch = batchRef.current;
     if (batch) {
       const remaining = batch.serials.filter((serial) => next.some((entry) => entry.serial === serial && entry.color === batch.color));
@@ -402,14 +427,18 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
 
   const discardDraft = () => {
     if (confirmingRef.current || excelReadRef.current) return;
-    setExcelRows([]); setExcelName(""); setExcelError(""); setPhysicalConfirmed(false); setMissingChecks({});
+    try{if(app.leerOperacionPendiente?.()){toast.error("Verifica primero la operación pendiente.");return;}}catch{return;}
+    if(!migrateLegacy()){toast.error("No se pudo migrar el borrador anterior.");return;}
+    const revision=capture.revision();
+    if(revision&&!capture.clear(revision,Boolean(existingOrder))){toast.error("No se pudo cerrar el borrador local.");return;}
+    setExcelError(""); setPhysicalConfirmed(false); setMissingChecks({});
     updatePending(undefined);
     updateBatch(undefined);
     customerRef.current = "";
     serialsRef.current = [];
     setCustomerId("");
     setSerials([]);
-    setDraftStatus(writeQuickOrderDraft(draftKey, emptyQuickOrderDraft()) ? "empty" : "unavailable");
+    if(!revision)capture.write({quick:emptyQuickOrderDraft(),excel:{customerId:"",name:"",rows:[]}});
   };
 
   const copySerial = async (serial: string) => {
@@ -457,7 +486,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     const preview = previewQuickOrderUnit(db, entry.serial);
     return !preview || !preview.product.isActive || preview.unit.status !== "en_bodega" || activeReservations.has(preview.unit.id);
   });
-  const canSubmit = Boolean(customer && serials.length && !missingColors && !changedStock && !pendingSerial && !colorBatch && !excelName && !excelReading && !confirming && !runAction.pending);
+  const canSubmit = Boolean(!existingOrder && customer && serials.length && !missingColors && !changedStock && !pendingSerial && !colorBatch && !excelName && !excelReading && !confirming && !runAction.pending);
 
   const confirm = async () => {
     if (confirmingRef.current || !canSubmit) return;
@@ -465,15 +494,18 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     setConfirming(true);
     const submitted: QuickOrderDraft = { version: 1, customerId: customerRef.current, serials: [...serialsRef.current] };
     try {
+      const prepared=capture.prepare({quick:submitted,excel:{customerId:submitted.customerId,name:"",rows:[]}});
+      if(!prepared || !migrateLegacy()){toast.error("No se pudo proteger la captura o migrar el borrador anterior.");return;}
       const order = await runAction(
         (latestDb, actor) => crearPedidoRapidoPorSeriales(latestDb, actor, {
           customerId: submitted.customerId,
           serials: submitted.serials,
+          recoveryOrderId: prepared.orderId,
         }),
         { key: "crear-pedido-rapido", weighty: true, deferOptimistic: true },
       );
       if (order) {
-        clearConfirmedQuickOrderDraft(draftKey, submitted);
+        capture.clear(prepared.revision,true);
         toast.success("Pedido preparado. Los IMEI quedaron reservados.");
         navigate("/pedidos/" + order.id);
       }
@@ -510,11 +542,13 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
         />
       </header>
 
+      {existingOrder && <div className="flex flex-wrap items-center gap-2 text-sm"><span>Este borrador ya tiene un pedido.</span><Button asChild variant="outline" size="sm"><Link to={"/pedidos/"+existingOrder.id}>Abrir {existingOrder.code}</Link></Button><Button variant="ghost" size="sm" onClick={discardDraft}>Cerrar copia local</Button></div>}
+      {excelName && capture.status==="restored" && <p role="status" className="text-xs text-primary">Excel recuperado. Actualiza el inventario y vuelve a revisar las filas.</p>}
       {draftStatus === "unavailable" ? (
         <section className="nx-quick-draft" data-warning={true} aria-label="Borrador del pedido rápido">
           <div role="status" className="min-w-0 text-xs">
             <p className="font-semibold text-warning">No se pudo recuperar o guardar el borrador</p>
-            <p className="text-muted-foreground">No salgas ni recargues sin confirmar; el borrador puede no estar guardado.</p>
+            <p className="text-muted-foreground">No salgas ni recargues: el borrador puede no estar guardado. Revisa el almacenamiento antes de confirmar.</p>
           </div>
         </section>
       ) : null}
@@ -551,7 +585,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
             <div className="nx-excel-tile"><Download size={22}/><h3>Plantilla inteligente</h3><p>Cinco pestañas, desplegables, resumen y colores automáticos. Pega solo valores para conservar las validaciones.</p><Button type="button" variant="outline" onClick={() => { try { downloadOrderExcelTemplate(db.products.filter(product => product.isActive && !esProductoRepuesto(db,product)).map(product => ({name:product.name,sku:product.sku,colors:(product.colorVariants ?? []).map(v => v.color),swatches:(product.colorVariants ?? []).map(v => ({color:v.color,hex:v.swatchHex}))})).sort((a,b) => a.name.localeCompare(b.name,"es"))); } catch { toast.error("No se pudo descargar la plantilla."); } }}><Download size={16}/> Descargar plantilla</Button></div>
             <div className="nx-excel-tile"><FileSpreadsheet size={22}/><h3>Cargar pedido</h3><p>Selecciona tu Excel .xlsx de hasta 2 MB. No necesitas volver a escribir nombres si solo tienes IMEI.</p><label className="block text-xs font-medium"><span className="sr-only">Archivo Excel</span><Input type="file" accept=".xlsx" disabled={confirming || excelReading || Boolean(pendingSerial || colorBatch)} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void readExcel(file); }} /></label></div>
           </div>
-          {excelName && <div className="nx-excel-file"><div className="min-w-0"><strong className="break-all">{excelName}</strong><p className="text-xs text-muted-foreground">Archivo cargado · revisión previa</p></div><Button type="button" variant="ghost" size="sm" disabled={excelReading || confirming} onClick={() => { setExcelRows([]); setExcelName(""); setExcelError(""); }}>Quitar archivo</Button></div>}
+          {excelName && <div className="nx-excel-file"><div className="min-w-0"><strong className="break-all">{excelName}</strong><p className="text-xs text-muted-foreground">Archivo cargado · revisión previa</p></div><Button type="button" variant="ghost" size="sm" disabled={excelReading || confirming} onClick={() => { if(saveExcel("",[]))setExcelError(""); }}>Quitar archivo</Button></div>}
           {excelReading && <p role="status" className="text-sm text-primary">{excelProgress || "Leyendo Excel…"}</p>}
           {excelError && <p role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{excelError}</p>}
           {excelRows.length > 0 && <>
@@ -574,7 +608,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
               </tbody></table>
             </div>
             {newCount>0 && <div className="rounded-xl border border-warning/40 p-4 space-y-3"><strong>Recepción + pedido · {newCount} equipos por recibir</strong><p className="text-xs text-muted-foreground">Se registrará una recepción sin proveedor asignado y se vinculará al pedido. Los equipos quedan preparados, no despachados. No se reactivan IMEI vendidos, liberados, en garantía ni con historial.</p>{serials.length>0 && <p className="text-sm text-destructive">Termina o descarta el borrador de pedido rápido antes de confirmar una recepción inteligente.</p>}<label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={physicalConfirmed} disabled={confirming || excelReading} onChange={event=>setPhysicalConfirmed(event.target.checked)}/>Confirmo que los equipos están físicamente en bodega y revisé su referencia, condición y color.</label></div>}
-            <div className="nx-excel-action"><p>{excelProblems ? "Revisa las filas marcadas. No se admiten registros parciales." : newCount ? "Se realizará una recepción y un pedido en la misma operación." : "Todos los equipos están listos para pasar al resumen del pedido."}</p>{newCount>0?<ConfirmDialog contentClassName="nx-emerald-dialog nx-quick-confirm-dialog" trigger={<Button type="button" disabled={Boolean(excelProblems || excelError || !customer || !physicalConfirmed || serials.length || confirming || pendingSerial || colorBatch || excelReading || runAction.pending)} loading={confirming}><Check size={16}/> Confirmar recepción y pedido</Button>} title="Confirmar recepción y pedido" description={"Se recibirán "+newCount+" equipos nuevos y se preparará un pedido de "+excelRows.length+" IMEI para "+(customer?.name||"el cliente")+". No se realizará el despacho."} confirmLabel="Confirmar operación" onConfirm={confirmIntelligentExcel}/>:<Button type="button" disabled={Boolean(excelProblems || excelError || !customer || confirming || pendingSerial || colorBatch || excelReading)} onClick={importExcel}><Check size={16}/> Añadir {excelRows.length} seriales</Button>}</div>
+            <div className="nx-excel-action"><p>{excelProblems ? "Revisa las filas marcadas. No se admiten registros parciales." : newCount ? "Se realizará una recepción y un pedido en la misma operación." : "Todos los equipos están listos para pasar al resumen del pedido."}</p>{newCount>0?<ConfirmDialog contentClassName="nx-emerald-dialog nx-quick-confirm-dialog" trigger={<Button type="button" disabled={Boolean(existingOrder || excelProblems || excelError || !customer || !physicalConfirmed || serials.length || confirming || pendingSerial || colorBatch || excelReading || runAction.pending)} loading={confirming}><Check size={16}/> Confirmar recepción y pedido</Button>} title="Confirmar recepción y pedido" description={"Se recibirán "+newCount+" equipos nuevos y se preparará un pedido de "+excelRows.length+" IMEI para "+(customer?.name||"el cliente")+". No se realizará el despacho."} confirmLabel="Confirmar operación" onConfirm={confirmIntelligentExcel}/>:<Button type="button" disabled={Boolean(excelProblems || excelError || !customer || confirming || pendingSerial || colorBatch || excelReading)} onClick={importExcel}><Check size={16}/> Añadir {excelRows.length} seriales</Button>}</div>
           </>}
         </>}
       </section>
@@ -614,7 +648,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
               validate={validateSerial}
               recoverValidation={recoverValidation}
               autoFocus={Boolean(customer)}
-              disabled={!customer || confirming || Boolean(excelName)}
+              disabled={!customer || confirming || Boolean(existingOrder) || Boolean(excelName)}
               placeholder="Escanea IMEI y presiona Enter"
               hint="Enter o cámara para añadir una unidad."
               stacked
