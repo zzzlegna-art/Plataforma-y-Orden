@@ -16,3 +16,12 @@ The common engine lives in `src/lib/operation-drafts.ts`. It is independent of t
 
 ## Release requirements
 Test each module independently before activating it. The phase 2.1 engine alone does not change production workflows. Measure actual monthly uncached egress in Supabase Usage, with the existing target below 3 GB and ceiling of 5 GB. A local draft edit must generate zero additional Supabase requests; actual monthly traffic still depends on ordinary platform use.
+
+## Phase 2.4 — Warranty intake
+The warranty hub uses one local journal (`warranty/new`) with separate captures for IMEI, previous sales and inventory faults. Each holds individual and lot forms; switching the mode does not erase another mode. Only unit IDs and capture fields are retained, not the inventory database or historical query response. Current data and original domain validations remain authoritative.
+
+Before registering, a frozen submission is persisted with one stable warranty UUID per row. It cannot be edited while the result is unknown. On explicit retry (after resolving any phase 1 pending receipt), an existing UUID created by the same operator is recognized without another warranty, movement or event; the remaining rows use the ordinary domain functions with the same IDs. A confirmed partial result removes only successful rows and keeps the failures and previous-sale conversion candidates. No automatic network retry or polling is added by this feature. Reopening a capture is a local read.
+
+File contents are intentionally excluded: PDF/photos must be reselected after reopening. Confirmed new warranty IDs can receive the chosen attachment through the existing upload flow. Already recognized IDs are not automatically uploaded again; check the detail and attach missing documents explicitly. Attachment upload is not atomic with warranty intake and remains outside the durable capture guarantee. Temporary custody codes remain unchanged; the existing real-IMEI requirement still applies.
+
+The recovery scope covers warranty intake, not edits, diagnoses, technical-service transitions or delivery dialogs. A partially typed value inside the shared serial scanner that has not been submitted is not captured. The 500,000 code-unit cap and existing local storage/privacy limitations apply. Production publication is deferred until phase 2 validation and release.
