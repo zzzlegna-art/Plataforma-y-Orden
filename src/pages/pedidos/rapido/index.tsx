@@ -55,7 +55,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const app = useApp();
   const { refrescarSerial, refrescar } = app;
   const [legacy] = useState(() => readQuickOrderDraft(draftKey));
-  const capture = useOrderCapture(app.user?.id, "quick-order", (): RapidExcelCapture => ({ quick: legacy.draft, excel: { customerId: legacy.draft.customerId, name: "", rows: [] } }), isRapidExcelCapture);
+  const capture = useOrderCapture(app.user?.id, "quick-order", (): RapidExcelCapture => ({ quick: legacy.draft, excel: { customerId: legacy.draft.customerId, name: "", rows: [] } }), isRapidExcelCapture, () => ({quick:emptyQuickOrderDraft(),excel:{customerId:"",name:"",rows:[]}}));
   const existingOrder = db.orders.find(o => o.id === capture.orderId);
   const legacyMigrated = useRef(legacy.status === "empty");
   const migrateLegacy = () => {
@@ -111,6 +111,13 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     const current=capture.latest();
     const saved=capture.write({quick:{version:1,customerId:customer,serials:entries,pendingSerial:pendingRef.current,colorBatch:batchRef.current},excel:{...current.excel,customerId:customer}});
     if(saved)migrateLegacy();
+    else {
+      const previous=capture.latest().quick;
+      customerRef.current=previous.customerId;setCustomerId(previous.customerId);
+      serialsRef.current=previous.serials;setSerials(previous.serials);
+      updatePending(previous.pendingSerial);updateBatch(previous.colorBatch);
+      toast.error("No se pudo proteger la captura local. Revisa el almacenamiento.");
+    }
     return saved;
   };
   const changeCustomer = (next: string) => {
@@ -355,22 +362,22 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
   const appendEntry = (entry: QuickOrderSerialInput) => {
     serialsRef.current = [...serialsRef.current, entry];
     setSerials(serialsRef.current);
-    saveDraft(customerRef.current, serialsRef.current);
+    return saveDraft(customerRef.current, serialsRef.current);
   };
 
   const addScan = (raw: string) => {
-    if (confirmingRef.current) return;
+    if (confirmingRef.current || existingOrder) return false;
     const serial = raw.trim();
     const problem = validateSerial(serial);
-    if (problem) { toast.error(problem); return; }
+    if (problem) { toast.error(problem); return false; }
     const preview = previewQuickOrderUnit(latestDbRef.current, serial);
-    if (!preview) return;
+    if (!preview) return false;
     const batch = batchRef.current;
     if (batch) {
       const captured = [...batch.serials, preview.unit.serial];
       const complete = captured.length === batch.quantity;
       updateBatch(complete ? undefined : { ...batch, serials: captured });
-      appendEntry({ serial: preview.unit.serial, color: batch.color });
+      if(!appendEntry({ serial: preview.unit.serial, color: batch.color })) return false;
       toast.success(complete ? "Lote completado · " + batch.color : captured.length + "/" + batch.quantity + " · " + batch.color, { duration: 1350 });
       return;
     }
@@ -378,10 +385,9 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
       updatePending(preview.unit.serial);
       setBatchColor(preview.suggestedColor ?? "");
       setBatchQuantity("1");
-      saveDraft(customerRef.current, serialsRef.current);
-      return;
+      return saveDraft(customerRef.current, serialsRef.current);
     }
-    appendEntry({ serial: preview.unit.serial });
+    if(!appendEntry({ serial: preview.unit.serial }))return false;
     toast.success(preview.product.name + " agregado", { duration: 1350 });
   };
 
@@ -401,7 +407,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     }
     updatePending(undefined);
     updateBatch(quantity > 1 ? { productId: preview.product.id, condition: preview.unit.condition, color, quantity, serials: [preview.unit.serial] } : undefined);
-    appendEntry({ serial: preview.unit.serial, color });
+    if(!appendEntry({ serial: preview.unit.serial, color }))return;
     toast.success(quantity === 1 ? "Lote completado" : "Primer IMEI incluido · faltan " + (quantity - 1));
   };
   const cancelPending = () => {
