@@ -237,7 +237,8 @@ export const SerialScanInput = ({
   autoConfirm = false,
   cameraImeiOnly = false,
 }: {
-  onScan: (serial: string) => void | Promise<void>;
+  /** Return false synchronously to preserve input when durable capture fails. */
+  onScan: (serial: string) => void | boolean | Promise<void>;
   /** Si devuelve un texto, la lectura se rechaza y se muestra ese mensaje (p. ej. "Debe tener 15 dígitos"). */
   validate?: (serial: string) => string | null;
   /** Verifica una lectura rechazada contra el servidor antes de mostrar error. */
@@ -333,8 +334,9 @@ export const SerialScanInput = ({
         if (!mountedRef.current) return false;
         const now = Date.now();
         if (lastScanRef.current.value === serial && now - lastScanRef.current.at < 1200) return false;
+        const accepted = onScanRef.current(serial);
+        if (accepted === false) return false;
         lastScanRef.current = { value: serial, at: now };
-        void onScanRef.current(serial);
         if (recuperado) setValue(actual => actual.trim() === serial ? "" : actual);
         else setValue("");
         if (!touchDeviceRef.current && !cameraOnRef.current) inputRef.current?.focus();
