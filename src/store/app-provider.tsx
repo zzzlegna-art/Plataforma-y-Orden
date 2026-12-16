@@ -202,6 +202,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const startupAttemptRef = useRef<number | null>(null);
   // Guardados en curso en el servidor (para el aviso global "Guardando…").
   const [guardando, setGuardando] = useState(0);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [sincronizacionPendiente, setSincronizacionPendiente] = useState(false);
   const dbRef = useRef<Db | null>(null);
   const userRef = useRef<Actor | null>(null);
   const sesionRef = useRef<string | null | undefined>(undefined);
@@ -300,6 +302,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       ultimoIntentoCompletoRef.current = null;
       fallosDescargaRef.current = 0;
       realtimeConectadoRef.current = false;
+      setSincronizacionPendiente(false);
 
       if (!id) {
         startupAttemptRef.current = null;
@@ -427,6 +430,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const refrescar = useCallback(async () => {
     if (!userRef.current || refrescandoRef.current) return;
     refrescandoRef.current = true;
+    setSincronizando(true);
     try {
       for (let intento = 0; intento < 3; intento += 1) {
         if (guardadosRef.current > 0) {
@@ -447,6 +451,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
             aplicarDb(servidor);
             guardadoSinConciliarRef.current = false;
             fallosDescargaRef.current = 0;
+            setSincronizacionPendiente(false);
             aplicada = true;
           }
         } catch (error) {
@@ -456,6 +461,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           if (intentoSesionRef.current !== sesionInicial || !userRef.current) return;
           refrescoPendienteRef.current = true;
           fallosDescargaRef.current = Math.min(5, fallosDescargaRef.current + 1);
+          setSincronizacionPendiente(true);
           console.error("No se pudo resincronizar el inventario", error);
           return;
         } finally {
@@ -463,8 +469,11 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         }
         if (aplicada) return;
       }
+      refrescoPendienteRef.current = true;
+      setSincronizacionPendiente(true);
     } finally {
       refrescandoRef.current = false;
+      setSincronizando(false);
     }
   }, [aplicarDb, liberarBloqueo]);
 
@@ -682,6 +691,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
             if (vigente()) {
               if (fallo) {
                 guardadoSinConciliarRef.current = true;
+                setSincronizacionPendiente(true);
                 // Nunca conservar una confirmación optimista tras un rechazo.
                 if (!liberarDespuesDeGuardar) aplicarDb(actual);
                 refrescoPendienteRef.current = true;
@@ -740,6 +750,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       // Primero obtener una foto posterior a la resolución, nunca liberar la escritura
       // por una descarga que pudo iniciarse antes de la confirmación/cancelación.
       guardadoSinConciliarRef.current = true;
+      setSincronizacionPendiente(true);
       versionRef.current += 1;
       await refrescar();
       if (!vigente()) throw new DomainError("errors.notAuthenticated");
@@ -969,10 +980,11 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       leerOperacionPendiente,
       revisarOperacionPendiente,
       reconocerOperacionPendiente,
+      estadoConexion: { guardando: guardando > 0, sincronizando, sincronizacionPendiente },
       login,
       logout,
     }),
-    [db, ready, user, run, aplicarCambios, refrescar, refrescarSerial, leerOperacionPendiente, revisarOperacionPendiente, reconocerOperacionPendiente, login, logout],
+    [db, ready, user, run, aplicarCambios, refrescar, refrescarSerial, leerOperacionPendiente, revisarOperacionPendiente, reconocerOperacionPendiente, guardando, sincronizando, sincronizacionPendiente, login, logout],
   );
 
   // Solo se acepta la confirmación de la sesión que abrió el espacio actual.
