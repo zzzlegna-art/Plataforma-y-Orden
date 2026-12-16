@@ -207,6 +207,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const dbRef = useRef<Db | null>(null);
   const userRef = useRef<Actor | null>(null);
   const sesionRef = useRef<string | null | undefined>(undefined);
+  // Un cierre explícito no puede revertirse por una lectura de sesión atrasada.
+  const cierreLocalRef = useRef(false);
   // Invalida cargas de sesión que terminen después de cerrar sesión o cambiar de usuario.
   const intentoSesionRef = useRef(0);
   const descargaSesionRef = useRef<AbortController | null>(null);
@@ -293,6 +295,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const abrirSesion = useCallback(
     async (sesion: { user: { id: string; email?: string | null } } | null) => {
       const id = sesion?.user?.id ?? null;
+      if (id && cierreLocalRef.current) return;
       if (sesionRef.current === id) return;
       sesionRef.current = id;
       const intento = ++intentoSesionRef.current;
@@ -388,6 +391,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   useEffect(() => {
     let cancelado = false;
 
+    const intentoInicial = intentoSesionRef.current;
     const { data: suscripcion } = supabase.auth.onAuthStateChange((_evento, sesion) => {
       // Nunca llamar al cliente dentro del callback: se difiere al siguiente tick.
       setTimeout(() => {
@@ -401,7 +405,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
     void supabase.auth
       .getSession()
-      .then(({ data }) => abrirSesion(data.session))
+      .then(({ data }) => {
+        if (!cancelado && intentoSesionRef.current === intentoInicial && !cierreLocalRef.current) return abrirSesion(data.session);
+      })
       .catch((error) => console.error("No se pudo leer la sesión", error))
       .finally(() => {
         // Ahora "ready" tapa la app con la pantalla de carga: debe cerrarse siempre.
@@ -778,6 +784,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   }, []);
 
   const reintentarSesionOInventario = useCallback(async (motivo: "online" | "foreground" | "focus") => {
+    if (cierreLocalRef.current) return;
+    const intento = intentoSesionRef.current;
     if (userRef.current) {
       if (motivo === "online") await refrescar();
       else await refrescarAutomaticamente(motivo);
@@ -786,7 +794,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
-      if (data.session) await abrirSesion(data.session);
+      if (data.session && !cierreLocalRef.current && intentoSesionRef.current === intento) await abrirSesion(data.session);
     } catch (error) {
       console.warn("No se pudo reintentar la sesión tras recuperar la conexión.", error);
     }
@@ -822,11 +830,15 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       await supabase.auth.signOut();
       return { ok: false, error: "errors.userInactive" };
     }
+    cierreLocalRef.current = false;
+    // El evento de Auth pudo llegar durante la verificación del perfil.
+    await abrirSesion(data.session);
     return { ok: true };
-  }, []);
+  }, [abrirSesion]);
 
   const logout = useCallback(async () => {
     // Una carga de sesión pendiente ya no debe poder volver a autenticar la interfaz.
+    cierreLocalRef.current = true;
     intentoSesionRef.current += 1;
     descargaSesionRef.current?.abort();
     descargaSesionRef.current = null;
@@ -835,16 +847,17 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     sesionRef.current = null;
     realtimeConectadoRef.current = false;
     pendientesRef.current = [];
+    comprobanteRevisadoRef.current = null;
+    setSincronizacionPendiente(false);
     setAbriendo(false);
+    // Ocultar datos antes de esperar una petición de red que podría no responder.
+    aplicarUsuario(null);
+    aplicarDb(null);
     try {
       const { error } = await supabase.auth.signOut();
       if (error) console.error("No se pudo invalidar la sesión remota", error.message);
     } catch (error) {
       console.error("No se pudo invalidar la sesión remota", error);
-    } finally {
-      // No dejar la información privada visible aunque falle la petición de cierre.
-      aplicarUsuario(null);
-      aplicarDb(null);
     }
   }, [aplicarDb, aplicarUsuario]);
 
