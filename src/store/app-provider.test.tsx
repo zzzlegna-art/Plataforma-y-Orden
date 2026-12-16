@@ -66,6 +66,8 @@ const Harness = () => {
       <div data-testid="ready">{String(app.ready)}</div>
       <div data-testid="run-error">{runError}</div>
       <div data-testid="receipt">{receipt?.status ?? ""}</div>
+      <div data-testid="sync-pending">{String(app.estadoConexion?.sincronizacionPendiente ?? false)}</div>
+      <button onClick={() => void app.logout()}>Cerrar sesión de prueba</button>
       <button onClick={() => { void app.revisarOperacionPendiente?.().then(setReceipt).catch((error: unknown) => setRunError(String(error))); }}>Revisar comprobante</button>
       <button onClick={() => { if (receipt && app.reconocerOperacionPendiente?.(receipt.operationId)) setReceipt(null); }}>Reconocer comprobante</button>
       <div data-testid="products">{app.db.products.map((product) => product.name).join(",")}</div>
@@ -159,6 +161,61 @@ describe("AppProvider · confirmación sin estado optimista de recepción", () =
     fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
     await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("confirmada"));
     expect(mocks.pushDb).toHaveBeenCalledWith(expect.anything(), expect.anything(), { actorId: "user-1", ...journal });
+  });
+
+  it("no libera un comprobante resuelto si falla la conciliación posterior", async () => {
+    const inicial = iniciar();
+    const journal = currentOperationJournal("user-1");
+    const pending: OperationReceipt = { version: 1, operationId: "a0000000-0000-4000-8000-000000000003", createdAt: 1, status: "pending" };
+    journal.storage.setItem(journal.key, JSON.stringify(pending));
+    const confirmed: OperationReceipt = { ...pending, status: "confirmed" };
+    mocks.recuperarOperacionPendiente.mockImplementation(async () => {
+      journal.storage.setItem(journal.key, JSON.stringify(confirmed));
+      return confirmed;
+    });
+    mocks.pullDb.mockResolvedValueOnce(inicial).mockRejectedValueOnce(new Error("network unavailable")).mockResolvedValue(inicial);
+    mocks.pushDb.mockResolvedValue(undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<AppProvider><Harness /></AppProvider>);
+      await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("captura"));
+      fireEvent.click(screen.getByRole("button", { name: "Revisar comprobante" }));
+      await waitFor(() => expect(screen.getByTestId("sync-pending").textContent).toBe("true"));
+      await waitFor(() => expect(screen.getByTestId("run-error").textContent).toContain("errors.saveFailed"));
+      expect(readOperationReceipt(journal.storage, journal.key)?.status).toBe("confirmed");
+      expect(screen.getByTestId("receipt").textContent).toBe("");
+      fireEvent.click(screen.getByRole("button", { name: "Reconocer comprobante" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+      await act(async () => {});
+      expect(mocks.pushDb).not.toHaveBeenCalled();
+      expect(readOperationReceipt(journal.storage, journal.key)?.status).toBe("confirmed");
+      fireEvent.click(screen.getByRole("button", { name: "Revisar comprobante" }));
+      await waitFor(() => expect(screen.getByTestId("receipt").textContent).toBe("confirmed"));
+      expect(screen.getByTestId("sync-pending").textContent).toBe("false");
+      fireEvent.click(screen.getByRole("button", { name: "Reconocer comprobante" }));
+      expect(readOperationReceipt(journal.storage, journal.key)).toBeNull();
+    } finally { errorSpy.mockRestore(); }
+  });
+
+  it("una respuesta tardía después de cerrar sesión no restaura datos ni envía el siguiente guardado", async () => {
+    iniciar();
+    let resolver!: (value: unknown) => void;
+    mocks.pushDb.mockImplementationOnce(() => new Promise(resolve => { resolver = resolve; })).mockResolvedValue(undefined);
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(<AppProvider><Harness /></AppProvider>);
+      await waitFor(() => expect(screen.getByTestId("receptions").textContent).toBe("captura"));
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar sin adelantar" }));
+      await waitFor(() => expect(mocks.pushDb).toHaveBeenCalledTimes(1));
+      fireEvent.click(screen.getByRole("button", { name: "Guardar cambio" }));
+      fireEvent.click(screen.getByRole("button", { name: "Cerrar sesión de prueba" }));
+      await waitFor(() => expect(screen.getByTestId("user").textContent).toBe(""));
+      await act(async () => { resolver(undefined); });
+      await waitFor(() => expect(screen.getByTestId("run-error").textContent).toContain("errors.notAuthenticated"));
+      expect(mocks.pushDb).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("receptions").textContent).toBe("");
+      expect(screen.getByTestId("products").textContent).toBe("");
+    } finally { errorSpy.mockRestore(); }
   });
 
   it("sin conexión rechaza la confirmación antes de modificar o enviar la captura", async () => {
