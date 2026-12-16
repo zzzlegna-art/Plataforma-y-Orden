@@ -23,3 +23,22 @@ export const isImageOrderCapture = (x: unknown): x is ImageOrderCapture =>
   (x.expected === null || integer(x.expected)) && Array.isArray(x.warnings) && x.warnings.every(str) &&
   Array.isArray(x.rows) && x.rows.every(r => record(r) && ["source","reference","productId","color","colorHint"].every(k => str(r[k])) &&
     typeof r.quantity === "number" && Number.isFinite(r.quantity) && (r.condition === "" || condition(r.condition)));
+
+/** The rapid and Excel routes share a single editor and one atomic local capture. */
+export type RapidExcelCapture = { quick: import("./quick-order-draft").QuickOrderDraft; excel: ExcelOrderCapture };
+export const isRapidExcelCapture = (x: unknown): x is RapidExcelCapture => {
+  if (!record(x) || !record(x.quick) || !isExcelOrderCapture(x.excel)) return false;
+  const q=x.quick;
+  if(q.version!==1 || !str(q.customerId) || q.customerId!==x.excel.customerId || !Array.isArray(q.serials) ||
+    !q.serials.every(r=>record(r)&&str(r.serial)&&!!r.serial.trim()&&optionalString(r.color))) return false;
+  const seen=new Set(q.serials.map(r=>r.serial.trim().toLowerCase()));
+  if(seen.size!==q.serials.length || (q.pendingSerial!==undefined && (!str(q.pendingSerial)||!q.pendingSerial.trim()||seen.has(q.pendingSerial.trim().toLowerCase()))))return false;
+  if(q.colorBatch!==undefined){
+    const b=q.colorBatch;
+    if(!record(b)||!str(b.productId)||!condition(b.condition)||!str(b.color)||!b.color.trim()||
+      !integer(b.quantity)||!Array.isArray(b.serials)||b.quantity<=b.serials.length||q.pendingSerial!==undefined||
+      !b.serials.every(s=>str(s)&&(q.serials as {serial:string;color?:string}[]).some(r=>r.serial===s&&r.color===b.color))||
+      new Set(b.serials).size!==b.serials.length)return false;
+  }
+  return true;
+};
