@@ -2,6 +2,7 @@ import { createContext } from "react";
 import type { CambioRemoto } from "@/lib/backend";
 import type { OperationReceipt } from "@/lib/operation-receipts";
 import type { Actor, Role, Db } from "@/lib/types";
+import type { DataCoverage } from "@/lib/module-data";
 
 export type RunAction = <T>(
   action: (db: Db, actor: Actor) => T | Promise<T>,
@@ -35,3 +36,5 @@ export interface AppValue {
 }
 
 export const AppContext = createContext<AppValue | null>(null);
+
+export const ModuleDataContext = createContext<{ coverage: DataCoverage; ensureOperational: () => Promise<boolean> } | null>(null);

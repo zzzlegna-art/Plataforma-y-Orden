@@ -4,7 +4,7 @@ import type { MonitorOutcome } from "./performance-monitor";
 export const STARTUP_LABELS = {
   total: "Inicio desde sesión reconocida",
   profile: "Consulta del perfil",
-  inventory: "Descarga completa del inventario",
+  inventory: "Descarga inicial de datos",
   "history-before": "Verificación previa de historiales",
   "collection:productTypes": "Tipos de producto",
   "collection:brands": "Marcas",

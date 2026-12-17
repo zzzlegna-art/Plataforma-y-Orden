@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => { const t = (key: string) => key; return { useTranslation: () => ({ t }) }; });
 vi.mock("sonner", () => ({ toast: { error: mocks.toastError } }));
 vi.mock("@/components/shared/busy-indicator", () => ({ BusyIndicator: () => null }));
 vi.mock("@/components/shared/loading-screen", () => ({ LoadingScreen: ({ phase }: { phase: string }) => <div data-testid="startup-phase">{phase}</div> }));
@@ -51,7 +51,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 import { emptyDb } from "@/lib/db";
 import { currentOperationJournal, readOperationReceipt, type OperationReceipt } from "@/lib/operation-receipts";
 import { AppProvider } from "@/store/app-provider";
-import { AppContext } from "@/store/contexts";
+import { AppContext, ModuleDataContext } from "@/store/contexts";
 import { StartupSettled } from "@/store/startup-context";
 import { monitoringSnapshot, setOfficialUsageReading } from "@/lib/monitor-session";
 
@@ -661,5 +661,99 @@ describe("Fase 4.2 · apertura de sesión única y segura", () => {
     await waitFor(() => expect(screen.getByTestId("login-result").textContent).toBe("errors.invalidCredentials"));
     expect(mocks.consultarPerfilSesion).not.toHaveBeenCalled();
     expect(mocks.pullDb).not.toHaveBeenCalled();
+  });
+});
+
+describe("Fase 4.3 · carga por grupos de datos", () => {
+  const setup = () => {
+    const panel = emptyDb();
+    panel.products.push({ id:"p", sku:"P", name:"Panel válido", isActive:true, minStock:0, createdAt:"2026-12-01", updatedAt:"2026-12-01" });
+    const complete = {...panel, settings: {companyName:"Inventario completo"}};
+    mocks.onAuthStateChange.mockReturnValue({data:{subscription:{unsubscribe:vi.fn()}}});
+    mocks.getSession.mockResolvedValue({data:{session},error:null});
+    mocks.consultarPerfilSesion.mockResolvedValue(perfil);
+    mocks.signOut.mockResolvedValue({error:null});
+    mocks.setAuth.mockResolvedValue(undefined);
+    mocks.suscribirCambios.mockReturnValue(vi.fn());
+    mocks.pullDb.mockImplementation(async (_progress, _signal, _diagnostic, scope) => scope === "panel" ? panel : scope === "deferred" ? emptyDb() : complete);
+    mocks.pushDb.mockResolvedValue(undefined);
+    const CoverageHarness = () => {
+      const coverage = useContext(ModuleDataContext)!;
+      const [result,setResult] = useState("");
+      return <><Harness/><div data-testid="coverage">{coverage.coverage}</div><button onClick={() => { void coverage.ensureOperational().then(ok=>setResult(String(ok))); }}>Cargar operaciones</button><span data-testid="coverage-result">{result}</span></>;
+    };
+    render(<AppProvider progressiveLoading><CoverageHarness/></AppProvider>);
+    return { panel, complete };
+  };
+  it("abre el panel con 13 colecciones, bloquea escrituras y completa al navegar", async () => {
+    setup();
+    await waitFor(() => expect(screen.getByTestId("coverage").textContent).toBe("panel"));
+    expect(mocks.pullDb).toHaveBeenCalledTimes(1);
+    expect(mocks.pullDb.mock.calls[0][3]).toBe("panel");
+    expect(screen.getByTestId("products").textContent).toBe("Panel válido");
+    fireEvent.click(screen.getByRole("button",{name:"Guardar cambio"}));
+    await waitFor(() => expect(screen.getByTestId("run-error").textContent).toContain("errors.notReady"));
+    expect(mocks.pushDb).not.toHaveBeenCalled();
+    // With no established realtime channel, safely reconcile the full snapshot before writing.
+    fireEvent.click(screen.getByRole("button",{name:"Cargar operaciones"}));
+    await waitFor(() => expect(screen.getByTestId("coverage-result").textContent).toBe("true"));
+    expect(screen.getByTestId("coverage").textContent).toBe("full");
+    expect(mocks.pullDb).toHaveBeenCalledTimes(2);
+    expect(mocks.pullDb.mock.calls[1][3]).toBeUndefined();
+    fireEvent.click(screen.getByRole("button",{name:"Guardar cambio"}));
+    await waitFor(() => expect(mocks.pushDb).toHaveBeenCalledTimes(1));
+  });
+  it("con realtime conciliado descarga solo las cuatro faltantes y comparte la carga", async () => {
+    setup();
+    await waitFor(() => expect(screen.getByTestId("coverage").textContent).toBe("panel"));
+    await waitFor(() => expect(mocks.suscribirCambios).toHaveBeenCalled());
+    const options = mocks.suscribirCambios.mock.calls.at(-1)![1];
+    act(() => options.alEstado("SUBSCRIBED"));
+    await waitFor(() => expect(mocks.pullDb).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(mocks.pullDb.mock.calls[1][3]).toBe("panel");
+    let release!: (value: ReturnType<typeof emptyDb>) => void;
+    mocks.pullDb.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    fireEvent.click(screen.getByRole("button",{name:"Cargar operaciones"}));
+    fireEvent.click(screen.getByRole("button",{name:"Cargar operaciones"}));
+    await waitFor(() => expect(mocks.pullDb).toHaveBeenCalledTimes(3));
+    expect(mocks.pullDb.mock.calls[2][3]).toBe("deferred");
+    expect(screen.getByTestId("coverage").textContent).toBe("panel");
+    release(emptyDb());
+    await waitFor(() => expect(screen.getByTestId("coverage").textContent).toBe("full"));
+    expect(screen.getByTestId("products").textContent).toBe("Panel válido");
+    expect(mocks.pullDb).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole("button",{name:"Cargar operaciones"}));
+    await act(async () => {});
+    expect(mocks.pullDb).toHaveBeenCalledTimes(3);
+  });
+  it("un fallo deja el panel utilizable pero no concede cobertura operativa", async () => {
+    setup();
+    await waitFor(() => expect(screen.getByTestId("coverage").textContent).toBe("panel"));
+    const error = vi.spyOn(console,"error").mockImplementation(()=>{});
+    try {
+      mocks.pullDb.mockRejectedValueOnce(new Error("network unavailable"));
+      fireEvent.click(screen.getByRole("button",{name:"Cargar operaciones"}));
+      await waitFor(() => expect(screen.getByTestId("coverage-result").textContent).toBe("false"));
+      expect(screen.getByTestId("coverage").textContent).toBe("panel");
+      expect(screen.getByTestId("products").textContent).toBe("Panel válido");
+      fireEvent.click(screen.getByRole("button",{name:"Cargar operaciones"}));
+      await waitFor(() => expect(screen.getByTestId("coverage").textContent).toBe("full"));
+    } finally { error.mockRestore(); }
+  });
+  it("descarta una descarga tardía al cerrar sesión", async () => {
+    setup();
+    await waitFor(() => expect(screen.getByTestId("coverage").textContent).toBe("panel"));
+    let release!: (value: ReturnType<typeof emptyDb>) => void;
+    mocks.pullDb.mockImplementationOnce(() => new Promise(resolve=>{release=resolve;}));
+    fireEvent.click(screen.getByRole("button",{name:"Cargar operaciones"}));
+    await waitFor(() => expect(mocks.pullDb).toHaveBeenCalledTimes(2));
+    const signal = mocks.pullDb.mock.calls[1][1] as AbortSignal;
+    fireEvent.click(screen.getByRole("button",{name:"Cerrar sesión de prueba"}));
+    expect(signal.aborted).toBe(true);
+    release(emptyDb());
+    await waitFor(() => expect(screen.getByTestId("coverage-result").textContent).toBe("false"));
+    expect(screen.getByTestId("coverage").textContent).toBe("none");
+    expect(screen.getByTestId("user").textContent).toBe("");
   });
 });

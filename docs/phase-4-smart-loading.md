@@ -12,8 +12,13 @@ Para comparar antes/después: en una sesión de prueba con inventario representa
 
 Una sola apertura compartida verifica el perfil y descarga el inventario; el resultado del login refleja si realmente se pudo abrir. El intercambio de contraseña no repite la consulta previa del perfil. Los eventos de autenticación repetidos y el foco durante la carga no generan una apertura paralela. Se cancela la verificación ante cierre o cambio de sesión; las respuestas tardías no reabren la interfaz. No se reutiliza el perfil de una sesión anterior. Se mantiene la comprobación posterior al inventario y las revalidaciones periódicas / por Realtime. Se exige perfil activo, correspondiente al usuario autenticado. El inventario sigue completo antes de exponer operaciones; la carga selectiva queda para 4.3. No hay cambios de esquema, dependencias ni tráfico nuevo. La reducción de una consulta previa está comprobada por pruebas; todavía no hay tiempos reales de producción.
 
+## 4.3 — Carga por grupos de módulos
+
+El inicio normal (Panel) descarga 13 colecciones necesarias para sus indicadores, relaciones, exportaciones y buscador global. Se difieren las líneas de recepciones, seriales previos, usuarios y auditoría. El Panel conserva unidades, movimientos, pedidos, asignaciones y eventos de garantía; no muestra estos datos como cero por estar pendientes. El primer módulo operativo exige el modelo completo, porque las acciones y la validación de seriales comparten el mismo Db. Con Realtime autenticado y panel reconciliado se descargan solamente las cuatro colecciones restantes, sin volver a solicitar ajustes ni tablas ya cargadas. Si no se puede acreditar sincronización del panel, se obtiene una foto completa antes de abrir operaciones; un enlace directo operativo intenta descargar completo desde el principio. Las reconexiones y actualización manual del Panel conservan su alcance, no convierten automáticamente la sesión en operativa.
+
+La cobertura es de sesión y explícita: no se interpreta una colección no solicitada como vacía. Las escrituras y recuperación requieren cobertura completa; los fallos dejan disponible el Panel y permiten reintentar. Las respuestas de sesiones anteriores se cancelan/ignoran, las actualizaciones en vivo de colecciones no cargadas no se publican y durante la extensión se concilian los eventos acumulados. No hay cambios de esquema ni dependencias. Una ampliación con huellas de historial necesita verificarlas; si Realtime no está conciliado se prioriza una descarga completa de seguridad. No se promete un máximo de tráfico sin mediciones de uso reales. Este primer corte es deliberadamente conservador: no se divide la base operativa por pantallas hasta garantizar sus dependencias cruzadas.
+
 ## Próximas subfases
-- 4.3 Carga por módulos; no abrir operaciones sobre inventario incompleto.
 - 4.4 Caché selectiva, aislada y verificable.
 - 4.5 Optimización de consultas Supabase.
 - 4.6 Reducir tamaño de módulos.

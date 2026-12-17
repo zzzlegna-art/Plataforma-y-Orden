@@ -40,7 +40,8 @@ import { cloneDb, DomainError, emptyDb } from "@/lib/db";
 import { acknowledgeOperationReceipt, currentOperationJournal, readOperationReceipt, type OperationReceipt, type ReceiptStorage } from "@/lib/operation-receipts";
 import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-refresh";
 import type { Actor, Db } from "@/lib/types";
-import { AppContext, type AppValue } from "./contexts";
+import { AppContext, ModuleDataContext, type AppValue } from "./contexts";
+import { collectionLoaded, initialDownloadScope, mergeDeferredCollections, type DataCoverage, type DownloadScope } from "@/lib/module-data";
 import { StartupContext } from "./startup-context";
 import { measureStartupStep } from "@/lib/startup-diagnostics";
 import { beginMonitoringSession, endMonitoringSession, clearOfficialUsageReading, startMeasurement, startIncident, startSyncMeasurement, startupStageRecorder, observeConnection, observeRealtime, observeSyncPending, observeReceiptPending } from "@/lib/monitor-session";
@@ -213,8 +214,10 @@ const serialesModificados = (antes: Db, despues: Db): string[] => {
   return [...seriales];
 };
 
-export const AppProvider = ({ children, trackWorkspace = false }: { children: React.ReactNode; trackWorkspace?: boolean }) => {
+export const AppProvider = ({ children, trackWorkspace = false, progressiveLoading = false }: { children: React.ReactNode; trackWorkspace?: boolean; progressiveLoading?: boolean }) => {
   const [db, setDb] = useState<Db | null>(null);
+  const [coverage, setCoverage] = useState<DataCoverage>("none");
+  const coverageRef = useRef<DataCoverage>("none");
   const [user, setUser] = useState<Actor | null>(null);
   const [ready, setReady] = useState(false);
   const { t } = useTranslation();
@@ -252,6 +255,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   // Cambia con cada acción local y cada guardado terminado: detecta fotos viejas del servidor.
   const versionRef = useRef(0);
   const refrescandoRef = useRef(false);
+  const refreshFlightRef = useRef<{ session: number; task: Promise<void> } | null>(null);
+  const panelRealtimeConfirmedRef = useRef(false);
+  const realtimeEpochRef = useRef(0);
   const ultimoIntentoCompletoRef = useRef<number | null>(null);
   const fallosDescargaRef = useRef(0);
   const refrescoPendienteRef = useRef(false);
@@ -264,6 +270,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const colaGuardadoRef = useRef<Promise<void>>(Promise.resolve());
   const canalLocalRef = useRef<BroadcastChannel | null>(null);
 
+  const aplicarCobertura = useCallback((next: DataCoverage) => { coverageRef.current = next; setCoverage(next); }, []);
   const aplicarDb = useCallback((next: Db | null) => {
     dbRef.current = next;
     setDb(next);
@@ -282,7 +289,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     // Con un guardado o una descarga en curso los cambios se quedan acumulados:
     // se aplican al soltar el último bloqueo (ver liberarBloqueo).
     if (bloqueosRef.current > 0) return;
-    const cambios = pendientesRef.current.splice(0);
+    const cambios = pendientesRef.current.splice(0).filter(change => collectionLoaded(coverageRef.current, change.coleccion));
     const actual = dbRef.current;
     if (cambios.length === 0 || !actual) return;
 
@@ -346,6 +353,12 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         // Never show or reuse another account’s private state during a new opening.
         pendientesRef.current = [];
         comprobanteRevisadoRef.current = null;
+        aplicarCobertura("none");
+        refreshFlightRef.current = null;
+        refrescandoRef.current = false;
+        panelRealtimeConfirmedRef.current = false;
+        refrescoPendienteRef.current = false;
+        setSincronizando(false);
         if (userRef.current && userRef.current.id !== id) {
           aplicarUsuario(null);
           aplicarDb(null);
@@ -406,12 +419,17 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           try {
             setLoadingPhase("inventory");
             ultimoIntentoCompletoRef.current = Date.now();
-            const cargada = await measureStartupStep(diagnose, "inventory", () => pullDb(progress => {
-              if (intentoSesionRef.current === intento) setInventoryProgress(progress);
-            }, controller.signal, diagnose), controller.signal);
+            const initialScope = progressiveLoading ? initialDownloadScope(window.location.pathname) : "full";
+            const progress = (value: InventoryLoadProgress) => {
+              if (intentoSesionRef.current === intento) setInventoryProgress(value);
+            };
+            const cargada = await measureStartupStep(diagnose, "inventory", () => initialScope === "panel"
+              ? pullDb(progress, controller.signal, diagnose, "panel")
+              : pullDb(progress, controller.signal, diagnose), controller.signal);
             if (intentoSesionRef.current !== intento) return failedOpening();
             setLoadingPhase("modules");
             aplicarDb(cargada);
+            aplicarCobertura(initialScope);
             finishInventory("success");
             guardadoSinConciliarRef.current = false;
           } catch (error) {
@@ -466,7 +484,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       void task.then(clear, clear);
       return task;
     },
-    [aplicarDb, aplicarUsuario, t, trackWorkspace],
+    [aplicarCobertura, aplicarDb, aplicarUsuario, t, trackWorkspace, progressiveLoading],
   );
 
   useEffect(() => {
@@ -518,7 +536,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
    * local; si la hubo (por ejemplo un serial recién escaneado que el servidor aún no
    * tenía), se descarta y se vuelve a intentar: así nunca borra lo que está en pantalla.
    */
-  const refrescar = useCallback(async () => {
+  const refrescarInterno = useCallback(async (requestFull = false) => {
     if (!userRef.current || refrescandoRef.current) return;
     refrescandoRef.current = true;
     setSincronizando(true);
@@ -533,18 +551,31 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           syncResult = "deferred";
           return;
         }
+        const extending = requestFull && coverageRef.current === "panel";
+        // Extend only after a successful panel catch-up on an authenticated realtime channel.
+        // Otherwise obtain a fresh full snapshot before exposing operational actions.
+        const scope: DownloadScope = extending
+          ? (panelRealtimeConfirmedRef.current && realtimeConectadoRef.current && !refrescoPendienteRef.current && !guardadoSinConciliarRef.current ? "deferred" : "full")
+          : coverageRef.current === "panel" ? "panel" : "full";
         refrescoPendienteRef.current = false;
         const versionInicial = versionRef.current;
+        const realtimeEpoch = realtimeEpochRef.current;
         const sesionInicial = intentoSesionRef.current;
         bloqueosRef.current += 1;
         let aplicada = false;
         const incident = startIncident("synchronization");
         try {
           ultimoIntentoCompletoRef.current = Date.now();
-          const servidor = await pullDb(undefined, descargaSesionRef.current?.signal);
+          const signal = descargaSesionRef.current?.signal;
+          const servidor = scope === "full" ? await pullDb(undefined, signal) : await pullDb(undefined, signal, undefined, scope);
           if (intentoSesionRef.current !== sesionInicial || !userRef.current) return;
+          // If realtime was lost during extension, retry with a complete snapshot instead of merging stale data.
+          if (scope === "deferred" && (!realtimeConectadoRef.current || !panelRealtimeConfirmedRef.current || realtimeEpochRef.current !== realtimeEpoch)) continue;
           if (versionRef.current === versionInicial && guardadosRef.current === 0) {
-            aplicarDb(servidor);
+            if (scope === "deferred" && !dbRef.current) return;
+            aplicarDb(scope === "deferred" ? mergeDeferredCollections(dbRef.current!, servidor) : servidor);
+            aplicarCobertura(scope === "panel" ? "panel" : "full");
+            panelRealtimeConfirmedRef.current = scope === "panel" && realtimeConectadoRef.current && realtimeEpochRef.current === realtimeEpoch;
             guardadoSinConciliarRef.current = false;
             fallosDescargaRef.current = 0;
             setSincronizacionPendiente(false);
@@ -557,6 +588,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           // o cuando el usuario regrese a la pestaña; no dejes el estado como "al día".
           if (intentoSesionRef.current !== sesionInicial || !userRef.current) return;
           refrescoPendienteRef.current = true;
+          panelRealtimeConfirmedRef.current = false;
           fallosDescargaRef.current = Math.min(5, fallosDescargaRef.current + 1);
           setSincronizacionPendiente(true);
           syncResult = typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error";
@@ -573,11 +605,41 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       syncResult = "deferred";
     } finally {
       finishSync(syncSession === intentoSesionRef.current ? syncResult : "cancelled");
-      if (syncSession === intentoSesionRef.current) observeSyncPending(refrescoPendienteRef.current || guardadoSinConciliarRef.current);
-      refrescandoRef.current = false;
-      setSincronizando(false);
+      if (syncSession === intentoSesionRef.current) {
+        observeSyncPending(refrescoPendienteRef.current || guardadoSinConciliarRef.current);
+        refrescandoRef.current = false;
+        setSincronizando(false);
+      }
     }
-  }, [aplicarDb, liberarBloqueo]);
+  }, [aplicarCobertura, aplicarDb, liberarBloqueo]);
+
+  const solicitarRefresco = useCallback((requestFull = false): Promise<void> => {
+    if (!userRef.current) return Promise.resolve();
+    const session = intentoSesionRef.current;
+    const existing = refreshFlightRef.current;
+    if (existing?.session === session) return existing.task;
+    const task = refrescarInterno(requestFull);
+    const flight = { session, task };
+    refreshFlightRef.current = flight;
+    const clear = () => { if (refreshFlightRef.current === flight) refreshFlightRef.current = null; };
+    void task.then(clear, clear);
+    return task;
+  }, [refrescarInterno]);
+  const refrescar = useCallback(() => solicitarRefresco(), [solicitarRefresco]);
+  const asegurarOperaciones = useCallback(async (): Promise<boolean> => {
+    const actor = userRef.current;
+    const session = intentoSesionRef.current;
+    const vigente = () => !!actor && userRef.current?.id === actor.id && intentoSesionRef.current === session;
+    if (!vigente()) return false;
+    if (coverageRef.current === "full") return true;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return false;
+    const pending = refreshFlightRef.current;
+    if (pending?.session === session) await pending.task;
+    if (!vigente()) return false;
+    if ((coverageRef.current as DataCoverage) === "full") return true;
+    await solicitarRefresco(true);
+    return vigente() && (coverageRef.current as DataCoverage) === "full";
+  }, [solicitarRefresco]);
 
   const refrescarAutomaticamente = useCallback(async (motivo: AutomaticRefreshReason) => {
     if (!userRef.current || refrescandoRef.current || !navigator.onLine) return;
@@ -689,7 +751,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
   const run: AppValue["run"] = useCallback(
     async (action, options) => {
-      if (!dbRef.current) throw new DomainError("errors.notReady");
+      if (!dbRef.current || coverageRef.current !== "full") throw new DomainError("errors.notReady");
       const actor = userRef.current;
       if (!actor) throw new DomainError("errors.notAuthenticated");
       const sesionInicial = intentoSesionRef.current;
@@ -698,6 +760,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       let operation: { actorId: string; key: string; storage: ReceiptStorage } | undefined;
       const verificarEscritura = () => {
         if (!vigente()) throw new DomainError("errors.notAuthenticated");
+        if (coverageRef.current !== "full") throw new DomainError("errors.notReady");
         if (guardadoSinConciliarRef.current) throw new DomainError("errors.saveFailed", {
           detalle: detalleTecnico("Hay un guardado pendiente de verificar. Reconecta y actualiza el inventario antes de continuar."),
         });
@@ -842,6 +905,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     const actor = userRef.current;
     if (!actor || sesionRef.current !== actor.id) throw new DomainError("errors.notAuthenticated");
     const session = intentoSesionRef.current;
+    if (coverageRef.current !== "full" && !await asegurarOperaciones()) throw new DomainError("errors.notReady");
+    if (session !== intentoSesionRef.current || userRef.current?.id !== actor.id) throw new DomainError("errors.notAuthenticated");
     const journal = currentOperationJournal(actor.id);
     const recoveryIncident = startIncident("recovery");
     const finishReceipt = startSyncMeasurement("receipt");
@@ -880,7 +945,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     } finally {
       soltar();
     }
-  }, [refrescar]);
+  }, [refrescar, asegurarOperaciones]);
 
   const reconocerOperacionPendiente = useCallback((operationId: string): boolean => {
     const actor = userRef.current;
@@ -974,6 +1039,11 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     cierreLocalRef.current = true;
     authIntentRef.current += 1;
     aperturaRef.current = null;
+    refreshFlightRef.current = null;
+    refrescandoRef.current = false;
+    panelRealtimeConfirmedRef.current = false;
+    aplicarCobertura("none");
+    setSincronizando(false);
     startupMeasurementRef.current?.("cancelled");
     startupMeasurementRef.current = null;
     endMonitoringSession();
@@ -1004,7 +1074,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     const closing = cierreRemotoRef.current;
     await closing;
     if (cierreRemotoRef.current === closing) cierreRemotoRef.current = null;
-  }, [aplicarDb, aplicarUsuario]);
+  }, [aplicarCobertura, aplicarDb, aplicarUsuario]);
 
   /** Comprueba el estado real del empleado y sincroniza el rol sin recargar la app. */
   const validarPerfilSesion = useCallback(async () => {
@@ -1065,6 +1135,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     const vigente = () => !cancelado && intentoSesionRef.current === intento &&
       sesionRef.current === user.id && userRef.current?.id === user.id;
     realtimeConectadoRef.current = false;
+    panelRealtimeConfirmedRef.current = false;
+    realtimeEpochRef.current += 1;
     observeRealtime("connecting");
     const respaldo = window.setInterval(() => {
       if (vigente() && !conectado && document.visibilityState === "visible") void refrescarAutomaticamente("fallback");
@@ -1095,7 +1167,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
           if (!vigente()) return;
           const estabaConectado = conectado;
           conectado = estado === "SUBSCRIBED";
+          if (estabaConectado !== conectado) realtimeEpochRef.current += 1;
           realtimeConectadoRef.current = conectado;
+          if (!conectado) panelRealtimeConfirmedRef.current = false;
           observeRealtime(conectado ? "connected" : estado === "CLOSED" ? "closed" : estado === "CHANNEL_ERROR" || estado === "TIMED_OUT" ? "degraded" : "connecting");
           // Realtime no reproduce eventos perdidos antes de reconectar.
           if (conectado && !estabaConectado) void refrescar();
@@ -1108,6 +1182,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     return () => {
       cancelado = true;
       realtimeConectadoRef.current = false;
+      panelRealtimeConfirmedRef.current = false;
+      realtimeEpochRef.current += 1;
       window.clearInterval(respaldo);
       desuscribir?.();
     };
@@ -1173,6 +1249,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   }, [startupPending, loadingPhase, abriendo, ready, user, db]);
 
   const startupValue = useMemo(() => ({ pending: startupPending, settle: startupSettled }), [startupPending, startupSettled]);
+  const moduleDataValue = useMemo(() => ({ coverage, ensureOperational: asegurarOperaciones }), [coverage, asegurarOperaciones]);
 
   if (user && !db) {
     return <LoadingScreen message={t("app.loadingInventory")} phase={loadingPhase} inventoryProgress={inventoryProgress} />;
@@ -1184,6 +1261,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
 
   return (
     <AppContext.Provider value={value}>
+      <ModuleDataContext.Provider value={moduleDataValue}>
       <StartupContext.Provider value={startupValue}>
       {children}
       {cargando ? (
@@ -1191,6 +1269,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       ) : null}
       <BusyIndicator active={guardando > 0} />
       </StartupContext.Provider>
+      </ModuleDataContext.Provider>
     </AppContext.Provider>
   );
 };

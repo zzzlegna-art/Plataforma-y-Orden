@@ -14,6 +14,7 @@ import { currentOperationJournal, saveWithOperationReceipt, recoverOperationRece
 import { getProductTechnicalSpecsForCategory } from "./product-specs";
 import { soloFecha } from "./dates";
 import { measureStartupStep, type StartupRecorder } from "./startup-diagnostics";
+import { collectionInScope, type DownloadScope } from "./module-data";
 import type {
   AuditLog,
   Brand,
@@ -867,8 +868,9 @@ export type InventoryLoadProgress = {
 };
 
 /** Carga completa del inventario desde el servidor. El observador es opcional. */
-export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => void, sessionSignal?: AbortSignal, diagnostic?: StartupRecorder): Promise<Db> => {
+export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => void, sessionSignal?: AbortSignal, diagnostic?: StartupRecorder, scope: DownloadScope = "full"): Promise<Db> => {
   const db = emptyDb();
+  const specifications = ESPECIFICACIONES.filter(spec => collectionInScope(scope, spec.coleccion));
   const destino = db as unknown as Record<string, unknown>;
   let completed = 0;
   let receivedRows = 0;
@@ -879,12 +881,12 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
   if (sessionSignal?.aborted) cancel();
   else sessionSignal?.addEventListener("abort", cancel, { once: true });
   const report = () => {
-    if (!signal.aborted) onProgress?.({ completed, total: ESPECIFICACIONES.length, receivedRows, readingSettings });
+    if (!signal.aborted) onProgress?.({ completed, total: specifications.length, receivedRows, readingSettings });
   };
   try {
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     report();
-    // La apertura inicial siempre descarga las colecciones completas y muestra
+    // Cada apertura descarga las colecciones de su alcance y muestra
     // progreso real. Si las huellas antes y después coinciden, prepara la caché
     // para no repetir esos historiales al establecer la primera suscripción.
     const cacheKey = sessionSignal;
@@ -893,7 +895,7 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     const histories: Partial<Record<HistoryCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown>; buckets?: BucketManifest }>> = {};
     await Promise.all(
-      ESPECIFICACIONES.map(async (s) => {
+      specifications.map(async (s) => {
         const finish = diagnostic?.(`collection:${s.coleccion}`);
         let pages = 0, rows = 0;
         try {
@@ -932,8 +934,11 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
       if (signal.aborted) throw new Error("Descarga de inventario cancelada");
       const finishCache = diagnostic?.("history-cache");
       try {
-        const next: HistoryCache = {};
+        // Keep only the untouched, session-scoped history entry from a previous partial read.
+        const next: HistoryCache = scope === "full" ? {} : { ...historyCache.get(cacheKey) };
         for (const key of ["movements", "serialesPrevios"] as const) {
+          if (!collectionInScope(scope, key)) continue;
+          delete next[key];
           const history = histories[key];
           if (!history) continue;
           const version = after?.[key];
@@ -960,9 +965,11 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
         throw error;
       }
     }
-    readingSettings = true;
-    report();
-    db.settings = await measureStartupStep(diagnostic, "settings", () => leerAjustes(signal), signal);
+    if (scope !== "deferred") {
+      readingSettings = true;
+      report();
+      db.settings = await measureStartupStep(diagnostic, "settings", () => leerAjustes(signal), signal);
+    }
     return db;
   } finally {
     // Cancelar también las solicitudes HTTP hermanas que sigan en vuelo tras un fallo.

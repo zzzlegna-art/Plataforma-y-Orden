@@ -996,6 +996,30 @@ describe("recepción inteligente y pedido Excel en una sola transacción", () =>
 });
 
 describe("pullDb · progreso real de descarga", () => {
+  it("lee solo las 13 colecciones del panel y después las 4 diferidas, sin repetir tablas ni ajustes", async () => {
+    const requests: string[] = [];
+    mocks.from.mockImplementation((table: string) => {
+      requests.push(table);
+      const q = { select: () => q, order: () => q, eq: () => q, abortSignal: () => q,
+        range: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
+      return q;
+    });
+    const progress = vi.fn();
+    await pullDb(progress, undefined, undefined, "panel");
+    const panel = [...requests];
+    expect(panel).toHaveLength(14);
+    expect(progress.mock.calls.at(-1)?.[0]).toMatchObject({completed:13,total:13,readingSettings:true});
+    expect(panel).toContain("bodega_settings");
+    requests.length = 0; progress.mockClear();
+    await pullDb(progress, undefined, undefined, "deferred");
+    expect(requests).toHaveLength(4);
+    expect(requests.every(table => !panel.includes(table))).toBe(true);
+    expect(progress.mock.calls.at(-1)?.[0]).toMatchObject({completed:4,total:4,readingSettings:false});
+    const union = [...panel, ...requests].sort();
+    requests.length = 0;
+    await pullDb();
+    expect([...requests].sort()).toEqual(union);
+  });
   it("registra las 17 colecciones sin cambiar consultas, resultados ni progreso", async () => {
     const requests: string[] = [];
     mocks.from.mockImplementation((tabla: string) => {
