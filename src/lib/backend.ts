@@ -1545,12 +1545,11 @@ export const controlFinalizar = async (productId: string, resumen: string): Prom
   );
 
 /** Lee el perfil actual. A diferencia de leerPerfil, conserva los errores de red para no confundirlos con una cuenta inactiva. */
-export const consultarPerfilSesion = async (userId: string) => {
-  const { data, error } = await nube
-    .from("bodega_profiles")
-    .select("*")
-    .eq("id", userId)
-    .maybeSingle();
+export const consultarPerfilSesion = async (userId: string, signal?: AbortSignal) => {
+  let query = nube.from("bodega_profiles").select("*").eq("id", userId);
+  if (signal) query = query.abortSignal(signal);
+  const { data, error } = await query.maybeSingle();
+  if (signal?.aborted) throw new Error("Verificación de sesión cancelada");
   if (error) {
     throw new Error(`No se pudo verificar el perfil: ${error.message}`);
   }

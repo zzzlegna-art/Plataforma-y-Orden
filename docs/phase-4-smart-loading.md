@@ -8,8 +8,11 @@ El diagnóstico de Administración registra en memoria, por sesión reconocida, 
 
 Para comparar antes/después: en una sesión de prueba con inventario representativo, registrar tiempo total, etapas, páginas/filas, módulo inicial y tráfico ya observado por el monitor. Repetir cierre e inicio, con red normal y lenta; usar la mediana de varias mediciones y distinguir el primer inicio de las navegaciones posteriores. No hay muestra real de la sesión del usuario en esta revisión.
 
+## 4.2 — Optimización del inicio de sesión
+
+Una sola apertura compartida verifica el perfil y descarga el inventario; el resultado del login refleja si realmente se pudo abrir. El intercambio de contraseña no repite la consulta previa del perfil. Los eventos de autenticación repetidos y el foco durante la carga no generan una apertura paralela. Se cancela la verificación ante cierre o cambio de sesión; las respuestas tardías no reabren la interfaz. No se reutiliza el perfil de una sesión anterior. Se mantiene la comprobación posterior al inventario y las revalidaciones periódicas / por Realtime. Se exige perfil activo, correspondiente al usuario autenticado. El inventario sigue completo antes de exponer operaciones; la carga selectiva queda para 4.3. No hay cambios de esquema, dependencias ni tráfico nuevo. La reducción de una consulta previa está comprobada por pruebas; todavía no hay tiempos reales de producción.
+
 ## Próximas subfases
-- 4.2 Optimizar autenticación y apertura, sin permitir cuentas inactivas.
 - 4.3 Carga por módulos; no abrir operaciones sobre inventario incompleto.
 - 4.4 Caché selectiva, aislada y verificable.
 - 4.5 Optimización de consultas Supabase.

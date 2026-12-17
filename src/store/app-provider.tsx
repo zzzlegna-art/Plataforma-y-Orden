@@ -27,7 +27,6 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   detalleTecnico,
   consultarPerfilSesion,
-  leerPerfil,
   pullDb,
   pullSerialSnapshots,
   SERIAL_SNAPSHOT_BATCH_LIMIT,
@@ -60,7 +59,19 @@ const observeLocalReceipt = (actorId: string) => {
 /** Las bitácoras se muestran con lo más reciente primero. */
 const AL_INICIO = new Set(["auditLogs", "movements"]);
 
-const esperar = (ms: number) => new Promise((resolver) => setTimeout(resolver, ms));
+const esperarPerfil = (signal: AbortSignal) => new Promise<void>(resolve => {
+  if (signal.aborted) { resolve(); return; }
+  const finish = () => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", finish);
+    resolve();
+  };
+  const timer = setTimeout(finish, 400);
+  signal.addEventListener("abort", finish, { once: true });
+});
+type LoginResult = Awaited<ReturnType<AppValue["login"]>>;
+type OpeningSession = { user: { id: string; email?: string | null } } | null;
+const failedOpening = (): LoginResult => ({ ok: false, error: "errors.loadFailed" });
 
 const traducirErrorAuth = (mensaje: string) => {
   const m = mensaje.toLowerCase();
@@ -79,19 +90,22 @@ const traducirErrorAuth = (mensaje: string) => {
  * El perfil lo crea un disparador del backend al registrarse; puede tardar unos
  * milisegundos en estar visible, así que se reintenta la lectura.
  */
-const buscarPerfil = async (userId: string) => {
+const buscarPerfil = async (userId: string, signal: AbortSignal) => {
   let errorFinal: unknown;
   for (let intento = 0; intento < 4; intento += 1) {
+    if (signal.aborted) throw new Error("Verificación de sesión cancelada");
     try {
       // No usar leerPerfil aquí: esa función convierte los errores de red en null,
       // indistinguible de un perfil inexistente. Un fallo temporal no debe cerrar sesión.
-      const perfil = await consultarPerfilSesion(userId);
+      const perfil = await consultarPerfilSesion(userId, signal);
+      if (signal.aborted) throw new Error("Verificación de sesión cancelada");
       errorFinal = undefined;
       if (perfil) return perfil;
     } catch (error) {
       errorFinal = error;
     }
-    if (intento < 3) await esperar(400);
+    if (signal.aborted) throw new Error("Verificación de sesión cancelada");
+    if (intento < 3) await esperarPerfil(signal);
   }
   if (errorFinal) throw errorFinal;
   return null;
@@ -218,6 +232,11 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   const dbRef = useRef<Db | null>(null);
   const userRef = useRef<Actor | null>(null);
   const sesionRef = useRef<string | null | undefined>(undefined);
+  const aperturaRef = useRef<{ id: string | null; task: Promise<LoginResult> } | null>(null);
+  const loginRef = useRef<{ credentialsPending: boolean } | null>(null);
+  const cierreRemotoRef = useRef<Promise<void> | null>(null);
+  // Changes only on explicit login/logout, invalidating queued auth callbacks and old getSession reads.
+  const authIntentRef = useRef(0);
   // Un cierre explícito no puede revertirse por una lectura de sesión atrasada.
   const cierreLocalRef = useRef(false);
   // Invalida cargas de sesión que terminen después de cerrar sesión o cambiar de usuario.
@@ -306,126 +325,146 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   );
 
   const abrirSesion = useCallback(
-    async (sesion: { user: { id: string; email?: string | null } } | null) => {
+    (sesion: OpeningSession): Promise<LoginResult> => {
       const id = sesion?.user?.id ?? null;
-      if (id && cierreLocalRef.current) return;
-      if (sesionRef.current === id) return;
-      startupMeasurementRef.current?.("cancelled");
-      startupMeasurementRef.current = null;
-      if (id) {
-        beginMonitoringSession();
-        if (typeof navigator !== "undefined") observeConnection(navigator.onLine);
-        observeSyncPending(false);
-      } else endMonitoringSession();
-      sesionRef.current = id;
-      const intento = ++intentoSesionRef.current;
-      descargaSesionRef.current?.abort();
-      const controller = new AbortController();
-      descargaSesionRef.current = controller;
-      ultimoIntentoCompletoRef.current = null;
-      fallosDescargaRef.current = 0;
-      realtimeConectadoRef.current = false;
-      setSincronizacionPendiente(false);
-
-      if (!id) {
-        startupAttemptRef.current = null;
-        setStartupPending(false);
-        setAbriendo(false);
-        aplicarUsuario(null);
-        aplicarDb(null);
-        return;
+      if (id && cierreLocalRef.current) return Promise.resolve(failedOpening());
+      if (sesionRef.current === id) {
+        const opening = aperturaRef.current;
+        if (opening?.id === id) return opening.task;
+        return Promise.resolve(id && userRef.current?.id === id && dbRef.current ? { ok: true } : failedOpening());
       }
-
-      startupAttemptRef.current = null;
-      setStartupPending(false);
-      setInventoryProgress(undefined);
-      setLoadingPhase("connection");
-      setAbriendo(true);
-      const finishMetric = startMeasurement("startup");
-      const diagnose = startupStageRecorder();
-      const finishTotal = diagnose("total");
-      let finishWorkspace: ReturnType<typeof diagnose> | undefined;
-      const finishStartup: ReturnType<typeof startMeasurement> = outcome => {
-        finishWorkspace?.(outcome);
-        finishTotal(outcome);
-        return finishMetric(outcome);
-      };
-      startupMeasurementRef.current = finishStartup;
-      try {
-        const perfil = await measureStartupStep(diagnose, "profile", () => buscarPerfil(id), controller.signal);
-        if (intentoSesionRef.current !== intento) return;
-        if (!perfil || perfil.is_active === false) {
-          await supabase.auth.signOut();
-          if (intentoSesionRef.current !== intento) return;
-          sesionRef.current = null;
+      const cargar = async (): Promise<LoginResult> => {
+        startupMeasurementRef.current?.("cancelled");
+        startupMeasurementRef.current = null;
+        if (id) {
+          beginMonitoringSession();
+          if (typeof navigator !== "undefined") observeConnection(navigator.onLine);
+          observeSyncPending(false);
+        } else endMonitoringSession();
+        sesionRef.current = id;
+        const intento = ++intentoSesionRef.current;
+        // Never show or reuse another account’s private state during a new opening.
+        pendientesRef.current = [];
+        comprobanteRevisadoRef.current = null;
+        if (userRef.current && userRef.current.id !== id) {
           aplicarUsuario(null);
           aplicarDb(null);
-          return;
+        }
+        descargaSesionRef.current?.abort();
+        const controller = new AbortController();
+        descargaSesionRef.current = controller;
+        ultimoIntentoCompletoRef.current = null;
+        fallosDescargaRef.current = 0;
+        realtimeConectadoRef.current = false;
+        setSincronizacionPendiente(false);
+
+        if (!id) {
+          startupAttemptRef.current = null;
+          setStartupPending(false);
+          setAbriendo(false);
+          aplicarUsuario(null);
+          aplicarDb(null);
+          return failedOpening();
         }
 
-        if (intentoSesionRef.current !== intento) return;
-        const actor: Actor = {
-          id,
-          email: String(perfil.email ?? sesion?.user.email ?? ""),
-          fullName: String(perfil.full_name ?? perfil.email ?? "Usuario"),
-          role: perfil.role === "admin" ? "admin" : "bodeguero",
+        startupAttemptRef.current = null;
+        setStartupPending(false);
+        setInventoryProgress(undefined);
+        setLoadingPhase("connection");
+        setAbriendo(true);
+        const finishMetric = startMeasurement("startup");
+        const diagnose = startupStageRecorder();
+        const finishTotal = diagnose("total");
+        let finishWorkspace: ReturnType<typeof diagnose> | undefined;
+        const finishStartup: ReturnType<typeof startMeasurement> = outcome => {
+          finishWorkspace?.(outcome);
+          finishTotal(outcome);
+          return finishMetric(outcome);
         };
-
-        const finishInventory = startSyncMeasurement("inventory");
+        startupMeasurementRef.current = finishStartup;
         try {
-          setLoadingPhase("inventory");
-          ultimoIntentoCompletoRef.current = Date.now();
-          const cargada = await measureStartupStep(diagnose, "inventory", () => pullDb(progress => {
-            if (intentoSesionRef.current === intento) setInventoryProgress(progress);
-          }, controller.signal, diagnose), controller.signal);
-          if (intentoSesionRef.current !== intento) return;
-          setLoadingPhase("modules");
-          aplicarDb(cargada);
-          finishInventory("success");
-          guardadoSinConciliarRef.current = false;
-        } catch (error) {
-          if (intentoSesionRef.current !== intento) return;
-          finishInventory(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
-          // Entrar con un inventario vacío o incompleto permitiría duplicar seriales:
-          // mejor volver al login con un aviso.
-          console.error("No se pudo cargar el inventario", error);
-          toast.error(t("errors.loadFailed"));
-          await supabase.auth.signOut();
-          if (intentoSesionRef.current === intento) {
+          const perfil = await measureStartupStep(diagnose, "profile", () => buscarPerfil(id, controller.signal), controller.signal);
+          if (intentoSesionRef.current !== intento) return failedOpening();
+          if (!perfil || perfil.id !== id || perfil.is_active !== true) {
+            cierreLocalRef.current = true;
             sesionRef.current = null;
             aplicarUsuario(null);
             aplicarDb(null);
+            try { await supabase.auth.signOut(); } catch { /* Access is already closed locally. */ }
+            return { ok: false, error: "errors.userInactive" };
           }
-          return;
-        }
-        if (intentoSesionRef.current !== intento) return;
-        // El primer módulo debe estar montado antes de finalizar el inicio.
-        if (trackWorkspace) {
-          finishWorkspace = diagnose("workspace");
-          startupAttemptRef.current = intento;
-          setStartupPending(true);
-        }
-        aplicarUsuario(actor);
-        observeLocalReceipt(actor.id);
-        if (!trackWorkspace) setLoadingPhase("finish");
-      } catch (error) {
-        // Si el perfil no se pudo consultar por un fallo temporal, deja la sesión
-        // reintentable. No confundas un error de red con una cuenta inactiva.
-        if (intentoSesionRef.current === intento) {
-          sesionRef.current = undefined;
-          console.error("No se pudo verificar el perfil de la sesión", error);
-          toast.error(t("errors.loadFailed"));
-        }
-      } finally {
-        if (intentoSesionRef.current === intento) {
-          if (!trackWorkspace || startupAttemptRef.current !== intento) {
-            finishStartup(userRef.current?.id === id && dbRef.current ? "success" : "error");
-            startupMeasurementRef.current = null;
+
+          if (intentoSesionRef.current !== intento) return failedOpening();
+          const actor: Actor = {
+            id,
+            email: String(perfil.email ?? sesion?.user.email ?? ""),
+            fullName: String(perfil.full_name ?? perfil.email ?? "Usuario"),
+            role: perfil.role === "admin" ? "admin" : "bodeguero",
+          };
+
+          const finishInventory = startSyncMeasurement("inventory");
+          try {
+            setLoadingPhase("inventory");
+            ultimoIntentoCompletoRef.current = Date.now();
+            const cargada = await measureStartupStep(diagnose, "inventory", () => pullDb(progress => {
+              if (intentoSesionRef.current === intento) setInventoryProgress(progress);
+            }, controller.signal, diagnose), controller.signal);
+            if (intentoSesionRef.current !== intento) return failedOpening();
+            setLoadingPhase("modules");
+            aplicarDb(cargada);
+            finishInventory("success");
+            guardadoSinConciliarRef.current = false;
+          } catch (error) {
+            if (intentoSesionRef.current !== intento) return failedOpening();
+            finishInventory(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
+            // Entrar con un inventario vacío o incompleto permitiría duplicar seriales:
+            // mejor volver al login con un aviso.
+            console.error("No se pudo cargar el inventario", error);
+            toast.error(t("errors.loadFailed"));
+            cierreLocalRef.current = true;
+            sesionRef.current = null;
+            aplicarUsuario(null);
+            aplicarDb(null);
+            try { await supabase.auth.signOut(); } catch { /* Access is already closed locally. */ }
+            return failedOpening();
           }
-          if (!userRef.current || sesionRef.current !== id) endMonitoringSession();
-          setAbriendo(false);
+          if (intentoSesionRef.current !== intento) return failedOpening();
+          // El primer módulo debe estar montado antes de finalizar el inicio.
+          if (trackWorkspace) {
+            finishWorkspace = diagnose("workspace");
+            startupAttemptRef.current = intento;
+            setStartupPending(true);
+          }
+          aplicarUsuario(actor);
+          observeLocalReceipt(actor.id);
+          if (!trackWorkspace) setLoadingPhase("finish");
+          return { ok: true };
+        } catch (error) {
+          // Si el perfil no se pudo consultar por un fallo temporal, deja la sesión
+          // reintentable. No confundas un error de red con una cuenta inactiva.
+          if (intentoSesionRef.current === intento) {
+            sesionRef.current = undefined;
+            console.error("No se pudo verificar el perfil de la sesión", error);
+            toast.error(t("errors.loadFailed"));
+          }
+          return failedOpening();
+        } finally {
+          if (intentoSesionRef.current === intento) {
+            if (!trackWorkspace || startupAttemptRef.current !== intento) {
+              finishStartup(userRef.current?.id === id && dbRef.current ? "success" : "error");
+              startupMeasurementRef.current = null;
+            }
+            if (!userRef.current || sesionRef.current !== id) endMonitoringSession();
+            setAbriendo(false);
+          }
         }
-      }
+      };
+      const task = cargar();
+      const current = { id, task };
+      aperturaRef.current = current;
+      const clear = () => { if (aperturaRef.current === current) aperturaRef.current = null; };
+      void task.then(clear, clear);
+      return task;
     },
     [aplicarDb, aplicarUsuario, t, trackWorkspace],
   );
@@ -434,10 +473,14 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     let cancelado = false;
 
     const intentoInicial = intentoSesionRef.current;
+    const authInicial = authIntentRef.current;
     const { data: suscripcion } = supabase.auth.onAuthStateChange((_evento, sesion) => {
+      // Explicit password exchange owns its result; the auth callback must not open it a second time.
+      if (loginRef.current?.credentialsPending || (_evento === "INITIAL_SESSION" && authIntentRef.current !== authInicial)) return;
+      const authIntent = authIntentRef.current;
       // Nunca llamar al cliente dentro del callback: se difiere al siguiente tick.
       setTimeout(() => {
-        if (cancelado) return;
+        if (cancelado || authIntentRef.current !== authIntent || loginRef.current?.credentialsPending) return;
         void abrirSesion(sesion).catch((error) => {
           // Evita promesas rechazadas sin manejar durante transiciones de Auth.
           console.error("No se pudo procesar el cambio de sesión", error);
@@ -448,7 +491,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     void supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (!cancelado && intentoSesionRef.current === intentoInicial && !cierreLocalRef.current) return abrirSesion(data.session);
+        if (!cancelado && authIntentRef.current === authInicial && intentoSesionRef.current === intentoInicial && !loginRef.current && !cierreLocalRef.current) return abrirSesion(data.session);
       })
       .catch((error) => console.error("No se pudo leer la sesión", error))
       .finally(() => {
@@ -854,7 +897,8 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   }, []);
 
   const reintentarSesionOInventario = useCallback(async (motivo: "online" | "foreground" | "focus") => {
-    if (cierreLocalRef.current) return;
+    if (cierreLocalRef.current || loginRef.current || (!userRef.current && aperturaRef.current?.id)) return;
+    const authIntent = authIntentRef.current;
     const intento = intentoSesionRef.current;
     if (userRef.current) {
       if (motivo === "online") await refrescar();
@@ -864,7 +908,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     try {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
-      if (data.session && !cierreLocalRef.current && intentoSesionRef.current === intento) await abrirSesion(data.session);
+      if (data.session && !loginRef.current && !cierreLocalRef.current && authIntentRef.current === authIntent && intentoSesionRef.current === intento) await abrirSesion(data.session);
     } catch (error) {
       console.warn("No se pudo reintentar la sesión tras recuperar la conexión.", error);
     }
@@ -892,26 +936,44 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
   }, [reintentarSesionOInventario]);
 
   const login = useCallback<AppValue["login"]>(async (email, password) => {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    if (error) return { ok: false, error: traducirErrorAuth(error.message) };
+    // Only one explicit password exchange at a time, including repeated submit events.
+    if (loginRef.current || userRef.current || aperturaRef.current?.id) return failedOpening();
+    const request = { credentialsPending: true };
+    loginRef.current = request;
+    const authIntent = ++authIntentRef.current;
+    try {
+      // An older remote sign-out must finish before a fresh password exchange starts.
+      if (cierreRemotoRef.current) await cierreRemotoRef.current;
+      if (authIntentRef.current !== authIntent) return failedOpening();
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (authIntentRef.current !== authIntent) {
+        // A local logout during password exchange must not restore access.
+        if (!error && cierreLocalRef.current) await supabase.auth.signOut();
+        return failedOpening();
+      }
+      if (error) return { ok: false, error: traducirErrorAuth(error.message) };
+      if (!data.session || !data.user || data.session.user.id !== data.user.id) return failedOpening();
 
-    const perfil = await leerPerfil(data.user.id);
-    if (!perfil || perfil.is_active === false) {
-      await supabase.auth.signOut();
-      return { ok: false, error: "errors.userInactive" };
+      request.credentialsPending = false;
+      cierreLocalRef.current = false;
+      // One authoritative profile check inside the shared opening; no preflight duplicate.
+      const result = await abrirSesion(data.session);
+      return authIntentRef.current === authIntent && (!result.ok || (userRef.current?.id === data.user.id && dbRef.current)) ? result : failedOpening();
+    } catch {
+      return failedOpening();
+    } finally {
+      if (loginRef.current === request) loginRef.current = null;
     }
-    cierreLocalRef.current = false;
-    // El evento de Auth pudo llegar durante la verificación del perfil.
-    await abrirSesion(data.session);
-    return { ok: true };
   }, [abrirSesion]);
 
   const logout = useCallback(async () => {
     // Una carga de sesión pendiente ya no debe poder volver a autenticar la interfaz.
     cierreLocalRef.current = true;
+    authIntentRef.current += 1;
+    aperturaRef.current = null;
     startupMeasurementRef.current?.("cancelled");
     startupMeasurementRef.current = null;
     endMonitoringSession();
@@ -929,12 +991,19 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
     // Ocultar datos antes de esperar una petición de red que podría no responder.
     aplicarUsuario(null);
     aplicarDb(null);
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) console.error("No se pudo invalidar la sesión remota", error.message);
-    } catch (error) {
-      console.error("No se pudo invalidar la sesión remota", error);
+    if (!cierreRemotoRef.current) {
+      cierreRemotoRef.current = (async () => {
+        try {
+          const { error } = await supabase.auth.signOut();
+          if (error) console.error("No se pudo invalidar la sesión remota", error.message);
+        } catch (error) {
+          console.error("No se pudo invalidar la sesión remota", error);
+        }
+      })();
     }
+    const closing = cierreRemotoRef.current;
+    await closing;
+    if (cierreRemotoRef.current === closing) cierreRemotoRef.current = null;
   }, [aplicarDb, aplicarUsuario]);
 
   /** Comprueba el estado real del empleado y sincroniza el rol sin recargar la app. */
@@ -954,7 +1023,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       }
 
       // Una fila invisible por RLS o una cuenta desactivada no puede conservar la sesión.
-      if (!perfil || perfil.is_active === false) {
+      if (!perfil || perfil.id !== actorInicial.id || perfil.is_active !== true) {
         toast.error(t("errors.userInactive"));
         await logout();
         return;

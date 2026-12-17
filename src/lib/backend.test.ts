@@ -129,6 +129,17 @@ describe("importarSerialesPreviosEnLote", () => {
 });
 
 describe("consultarPerfilSesion", () => {
+  it("vincula la consulta a la sesión para abortarla sin reintentos", async () => {
+    const controller = new AbortController();
+    const maybeSingle = vi.fn().mockImplementation(async () => { controller.abort(); return {data:null,error:null}; });
+    const abortSignal = vi.fn().mockReturnValue({maybeSingle});
+    const eq = vi.fn().mockReturnValue({abortSignal});
+    const select = vi.fn().mockReturnValue({eq});
+    mocks.from.mockReturnValue({select} as never);
+    await expect(consultarPerfilSesion("worker-1",controller.signal)).rejects.toThrow("Verificación de sesión cancelada");
+    expect(abortSignal).toHaveBeenCalledWith(controller.signal);
+    expect(maybeSingle).toHaveBeenCalledTimes(1);
+  });
   it("lee el perfil actual de la cuenta autenticada", async () => {
     const perfil = {
       id: "worker-1",
