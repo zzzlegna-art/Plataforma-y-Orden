@@ -11,6 +11,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { rpc: mocks.rpc, from: mocks.from, channel: vi.fn(), removeChannel: vi.fn() },
 }));
 
+import { createStartupDiagnostics } from "./startup-diagnostics";
 import { createOrder } from "./actions/orders";
 import {
   calcularPasos,
@@ -984,6 +985,27 @@ describe("recepción inteligente y pedido Excel en una sola transacción", () =>
 });
 
 describe("pullDb · progreso real de descarga", () => {
+  it("registra las 17 colecciones sin cambiar consultas, resultados ni progreso", async () => {
+    const requests: string[] = [];
+    mocks.from.mockImplementation((tabla: string) => {
+      requests.push(tabla);
+      const query = { select: () => query, order: () => query, eq: () => query, abortSignal: () => query,
+        range: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
+      return query;
+    });
+    const progress = vi.fn();
+    const original = await pullDb(progress);
+    const originalRequests = [...requests];
+    const originalProgress = [...progress.mock.calls];
+    requests.length = 0;
+    progress.mockClear();
+    const diagnostic = createStartupDiagnostics();
+    expect(await pullDb(progress, undefined, diagnostic.recorder())).toEqual(original);
+    expect(requests).toEqual(originalRequests);
+    expect(progress.mock.calls).toEqual(originalProgress);
+    expect(diagnostic.summary().filter(s => s.stage.startsWith("collection:"))).toHaveLength(17);
+    expect(diagnostic.summary().find(s=>s.stage==="collection:units")).toMatchObject({pages:1,rows:0,outcome:"success"});
+  });
   it("publica grupos completados y filas recibidas solo al resolver consultas", async () => {
     let release!: (value: { data: unknown[]; error: null }) => void;
     const delayed = new Promise<{ data: unknown[]; error: null }>(resolve => { release = resolve; });

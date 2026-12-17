@@ -3,8 +3,11 @@ import { assessOfficialUsage, createEgressMonitor, declaredResponseBytes, type U
 import { createSyncMonitor, type SyncKind, type SyncResult, type RealtimeState } from "./sync-monitor";
 import { classifyHttpIncident, createIncidentJournal, moduleForPath, type IncidentKind } from "./incident-journal";
 
+import { createStartupDiagnostics, type StartupRecorder } from "./startup-diagnostics";
+
 /** Only memory for the active authenticated session in this browser tab. */
 const monitor = createPerformanceMonitor();
+const startup = createStartupDiagnostics();
 const incidents = createIncidentJournal();
 const sync = createSyncMonitor();
 const egress = createEgressMonitor();
@@ -24,8 +27,8 @@ const notifySessionChange = () => {
   }
 };
 let officialReading: UsageReading | null = null;
-export const beginMonitoringSession = () => { monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; active = true; notifySessionChange(); };
-export const endMonitoringSession = () => { active = false; monitor.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; notifySessionChange(); };
+export const beginMonitoringSession = () => { monitor.reset(); startup.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; active = true; notifySessionChange(); };
+export const endMonitoringSession = () => { active = false; monitor.reset(); startup.reset(); incidents.reset(); sync.reset(); egress.reset(); officialReading = null; notifySessionChange(); };
 export const monitoringSummary = () => monitor.summary();
 export const incidentSummary = () => incidents.summary();
 export const synchronizationSummary = () => sync.summary();
@@ -41,6 +44,7 @@ export const clearOfficialUsageReading = () => { officialReading = null; };
 export const monitoringSnapshot = (now = Date.now()) => ({
   capturedAt: now,
   performance: monitoringSummary(),
+  startup: startup.summary(),
   incidents: incidentSummary(),
   synchronization: synchronizationSummary(),
   egress: egressSummary(),
@@ -66,6 +70,7 @@ const currentModule = () => {
 };
 export const startIncident = (source: MonitorOperation, module: MonitorOperation | null = currentModule()) =>
   active ? incidents.begin(source, module) : (_kind: IncidentKind) => false;
+export const startupStageRecorder = (): StartupRecorder => active ? startup.recorder() : () => () => false;
 export const startMeasurement = (operation: MonitorOperation) =>
   active ? monitor.begin(operation) : (_outcome: MonitorOutcome) => false;
 

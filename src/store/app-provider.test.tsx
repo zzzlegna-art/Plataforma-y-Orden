@@ -512,5 +512,7 @@ describe("Inicio real de NEXORA", () => {
     await waitFor(() => expect(screen.getByTestId("startup-phase").textContent).toBe("modules"));
     rerender(<AppProvider trackWorkspace><RouteHarness mounted={true}/></AppProvider>);
     await waitFor(() => expect(screen.queryByTestId("startup-phase")).toBeNull());
+    expect(monitoringSnapshot().startup.map(s => s.stage)).toEqual(["total", "profile", "inventory", "workspace"]);
+    expect(monitoringSnapshot().startup.every(s => s.outcome === "success")).toBe(true);
   });
 });

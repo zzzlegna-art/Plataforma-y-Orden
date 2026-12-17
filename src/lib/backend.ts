@@ -13,6 +13,7 @@ import { DomainError, emptyDb } from "./db";
 import { currentOperationJournal, saveWithOperationReceipt, recoverOperationReceipt, type ReceiptStorage } from "./operation-receipts";
 import { getProductTechnicalSpecsForCategory } from "./product-specs";
 import { soloFecha } from "./dates";
+import { measureStartupStep, type StartupRecorder } from "./startup-diagnostics";
 import type {
   AuditLog,
   Brand,
@@ -866,7 +867,7 @@ export type InventoryLoadProgress = {
 };
 
 /** Carga completa del inventario desde el servidor. El observador es opcional. */
-export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => void, sessionSignal?: AbortSignal): Promise<Db> => {
+export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => void, sessionSignal?: AbortSignal, diagnostic?: StartupRecorder): Promise<Db> => {
   const db = emptyDb();
   const destino = db as unknown as Record<string, unknown>;
   let completed = 0;
@@ -888,62 +889,80 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
     // para no repetir esos historiales al establecer la primera suscripción.
     const cacheKey = sessionSignal;
     const cached = !onProgress && cacheKey ? historyCache.get(cacheKey) : undefined;
-    const before = cacheKey ? await readHistoryVersions(signal) : null;
+    const before = cacheKey ? await measureStartupStep(diagnostic, "history-before", () => readHistoryVersions(signal), signal) : null;
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     const histories: Partial<Record<HistoryCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown>; buckets?: BucketManifest }>> = {};
     await Promise.all(
       ESPECIFICACIONES.map(async (s) => {
-        const key = isHistory(s.coleccion) ? s.coleccion : undefined;
-        const entry = key && before ? cached?.[key] : undefined;
-        const reused = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
-        let partial: unknown[] | null = null;
-        let buckets = reused ? entry?.buckets : undefined;
-        if (key && before && entry?.buckets && !reused) {
-          const delta = await readHistoryDelta(key, entry.buckets, before[key], signal);
-          if (delta) {
-            partial = mergeHistoryDelta(key, entry, delta);
-            if (partial) buckets = delta.buckets;
+        const finish = diagnostic?.(`collection:${s.coleccion}`);
+        let pages = 0, rows = 0;
+        try {
+          const key = isHistory(s.coleccion) ? s.coleccion : undefined;
+          const entry = key && before ? cached?.[key] : undefined;
+          const reused = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
+          let partial: unknown[] | null = null;
+          let buckets = reused ? entry?.buckets : undefined;
+          if (key && before && entry?.buckets && !reused) {
+            const delta = await readHistoryDelta(key, entry.buckets, before[key], signal);
+            if (delta) {
+              partial = mergeHistoryDelta(key, entry, delta);
+              if (partial) buckets = delta.buckets;
+            }
           }
+          const filas = reused && entry ? entry.rows : partial ??
+            await leerColeccion(s, onProgress || diagnostic ? count => {
+              if (diagnostic) { pages++; rows += count; }
+              if (onProgress) { receivedRows += count; report(); }
+            } : undefined, signal);
+          if (key && before) histories[key] = { rows: filas, reused: reused || partial !== null, spec: s, buckets };
+          // Las filas crudas de la caché no se exponen: se crean objetos de dominio nuevos.
+          destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
+          completed += 1;
+          report();
+          finish?.(signal.aborted ? "cancelled" : "success", { pages, rows });
+        } catch (error) {
+          finish?.(signal.aborted ? "cancelled" : "error", { pages, rows });
+          throw error;
         }
-        const filas = reused && entry ? entry.rows : partial ??
-          await leerColeccion(s, onProgress ? count => { receivedRows += count; report(); } : undefined, signal);
-        if (key && before) histories[key] = { rows: filas, reused: reused || partial !== null, spec: s, buckets };
-        // Las filas crudas de la caché no se exponen: se crean objetos de dominio nuevos.
-        destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
-        completed += 1;
-        report();
       }),
     );
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     if (cacheKey) {
-      const after = before ? await readHistoryVersions(signal) : null;
+      const after = before ? await measureStartupStep(diagnostic, "history-after", () => readHistoryVersions(signal), signal) : null;
       if (signal.aborted) throw new Error("Descarga de inventario cancelada");
-      const next: HistoryCache = {};
-      for (const key of ["movements", "serialesPrevios"] as const) {
-        const history = histories[key];
-        if (!history) continue;
-        const version = after?.[key];
-        const stable = Boolean(before && version && sameHistoryVersion(before[key], version));
-        if (!stable && history.reused) {
-          // Cambió durante la sincronización o no pudo comprobarse: volver a leerlo.
-          const rows = await leerColeccion(history.spec, undefined, signal);
-          destino[key] = rows.map((fila) => history.spec.desdeFila(fila as Fila));
-        } else if (stable && version && completeHistoryRows(history.rows, version)) {
-          let buckets = history.buckets;
-          if (!buckets && version.count > 0) {
-            const manifest = await readHistoryDelta(key, {}, version, signal);
-            if (manifest && rowsMatchBuckets(history.rows, manifest.buckets, version)) buckets = manifest.buckets;
+      const finishCache = diagnostic?.("history-cache");
+      try {
+        const next: HistoryCache = {};
+        for (const key of ["movements", "serialesPrevios"] as const) {
+          const history = histories[key];
+          if (!history) continue;
+          const version = after?.[key];
+          const stable = Boolean(before && version && sameHistoryVersion(before[key], version));
+          if (!stable && history.reused) {
+            // Cambió durante la sincronización o no pudo comprobarse: volver a leerlo.
+            const rows = await leerColeccion(history.spec, undefined, signal);
+            destino[key] = rows.map((fila) => history.spec.desdeFila(fila as Fila));
+          } else if (stable && version && completeHistoryRows(history.rows, version)) {
+            let buckets = history.buckets;
+            if (!buckets && version.count > 0) {
+              const manifest = await readHistoryDelta(key, {}, version, signal);
+              if (manifest && rowsMatchBuckets(history.rows, manifest.buckets, version)) buckets = manifest.buckets;
+            }
+            next[key] = { version, rows: history.rows, buckets };
           }
-          next[key] = { version, rows: history.rows, buckets };
         }
+        // No persistir al disco ni compartir entre usuarios o sesiones.
+        if (signal.aborted) throw new Error("Descarga de inventario cancelada");
+        historyCache.set(cacheKey, next);
+        finishCache?.("success");
+      } catch (error) {
+        finishCache?.(signal.aborted ? "cancelled" : "error");
+        throw error;
       }
-      // No persistir al disco ni compartir entre usuarios o sesiones.
-      if (signal.aborted) throw new Error("Descarga de inventario cancelada");
-      historyCache.set(cacheKey, next);
     }
     readingSettings = true;
     report();
-    db.settings = await leerAjustes(signal);
+    db.settings = await measureStartupStep(diagnostic, "settings", () => leerAjustes(signal), signal);
     return db;
   } finally {
     // Cancelar también las solicitudes HTTP hermanas que sigan en vuelo tras un fallo.

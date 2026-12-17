@@ -43,7 +43,8 @@ import { shouldAutoRefresh, type AutomaticRefreshReason } from "@/lib/automatic-
 import type { Actor, Db } from "@/lib/types";
 import { AppContext, type AppValue } from "./contexts";
 import { StartupContext } from "./startup-context";
-import { beginMonitoringSession, endMonitoringSession, clearOfficialUsageReading, startMeasurement, startIncident, startSyncMeasurement, observeConnection, observeRealtime, observeSyncPending, observeReceiptPending } from "@/lib/monitor-session";
+import { measureStartupStep } from "@/lib/startup-diagnostics";
+import { beginMonitoringSession, endMonitoringSession, clearOfficialUsageReading, startMeasurement, startIncident, startSyncMeasurement, startupStageRecorder, observeConnection, observeRealtime, observeSyncPending, observeReceiptPending } from "@/lib/monitor-session";
 
 /** Inventario vacío mientras no hay sesión: las rutas privadas no se muestran. */
 const DB_VACIA = emptyDb();
@@ -340,10 +341,18 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
       setInventoryProgress(undefined);
       setLoadingPhase("connection");
       setAbriendo(true);
-      const finishStartup = startMeasurement("startup");
+      const finishMetric = startMeasurement("startup");
+      const diagnose = startupStageRecorder();
+      const finishTotal = diagnose("total");
+      let finishWorkspace: ReturnType<typeof diagnose> | undefined;
+      const finishStartup: ReturnType<typeof startMeasurement> = outcome => {
+        finishWorkspace?.(outcome);
+        finishTotal(outcome);
+        return finishMetric(outcome);
+      };
       startupMeasurementRef.current = finishStartup;
       try {
-        const perfil = await buscarPerfil(id);
+        const perfil = await measureStartupStep(diagnose, "profile", () => buscarPerfil(id), controller.signal);
         if (intentoSesionRef.current !== intento) return;
         if (!perfil || perfil.is_active === false) {
           await supabase.auth.signOut();
@@ -366,9 +375,9 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         try {
           setLoadingPhase("inventory");
           ultimoIntentoCompletoRef.current = Date.now();
-          const cargada = await pullDb(progress => {
+          const cargada = await measureStartupStep(diagnose, "inventory", () => pullDb(progress => {
             if (intentoSesionRef.current === intento) setInventoryProgress(progress);
-          }, controller.signal);
+          }, controller.signal, diagnose), controller.signal);
           if (intentoSesionRef.current !== intento) return;
           setLoadingPhase("modules");
           aplicarDb(cargada);
@@ -392,6 +401,7 @@ export const AppProvider = ({ children, trackWorkspace = false }: { children: Re
         if (intentoSesionRef.current !== intento) return;
         // El primer módulo debe estar montado antes de finalizar el inicio.
         if (trackWorkspace) {
+          finishWorkspace = diagnose("workspace");
           startupAttemptRef.current = intento;
           setStartupPending(true);
         }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { beginMonitoringSession, endMonitoringSession, monitoringSnapshot, observeConnection, setOfficialUsageReading, startMeasurement } from "@/lib/monitor-session";
+import { beginMonitoringSession, endMonitoringSession, monitoringSnapshot, observeConnection, setOfficialUsageReading, startMeasurement, startupStageRecorder } from "@/lib/monitor-session";
 import { MonitoringTab } from "./MonitoringTab";
 import { parseManualReading } from "./monitoring-format";
 
@@ -12,6 +12,18 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(now); beginMonitoringSes
 afterEach(() => { cleanup(); endMonitoringSession(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("Monitoreo administrativo local", () => {
+  it("muestra diagnóstico del inicio y lo limpia en la siguiente sesión", () => {
+    const record = startupStageRecorder();
+    record("total")("success");
+    record("collection:units")("success", {pages:2, rows:15});
+    render(<MonitoringTab />);
+    const diagnostic = screen.getByRole("region",{name:"Diagnóstico del inicio de sesión"});
+    expect(within(diagnostic).getByText("Unidades")).toBeTruthy();
+    expect(within(diagnostic).getByText("15")).toBeTruthy();
+    act(() => { endMonitoringSession(); beginMonitoringSession(); });
+    expect(screen.queryByText("Unidades")).toBeNull();
+    expect(screen.getByText("No hay etapas registradas de este inicio.")).toBeTruthy();
+  });
   it("distingue ausencia de datos de consumo cero", () => {
     render(<MonitoringTab />);
     expect(screen.getByText("Sin lectura registrada")).toBeTruthy();
