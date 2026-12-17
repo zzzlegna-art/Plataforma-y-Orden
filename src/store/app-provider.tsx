@@ -256,6 +256,7 @@ export const AppProvider = ({ children, trackWorkspace = false, progressiveLoadi
   const versionRef = useRef(0);
   const refrescandoRef = useRef(false);
   const refreshFlightRef = useRef<{ session: number; task: Promise<void> } | null>(null);
+  const operationalFlightRef = useRef<{ session: number; task: Promise<boolean> } | null>(null);
   const panelRealtimeConfirmedRef = useRef(false);
   const realtimeEpochRef = useRef(0);
   const ultimoIntentoCompletoRef = useRef<number | null>(null);
@@ -355,6 +356,7 @@ export const AppProvider = ({ children, trackWorkspace = false, progressiveLoadi
         comprobanteRevisadoRef.current = null;
         aplicarCobertura("none");
         refreshFlightRef.current = null;
+        operationalFlightRef.current = null;
         refrescandoRef.current = false;
         panelRealtimeConfirmedRef.current = false;
         refrescoPendienteRef.current = false;
@@ -626,19 +628,28 @@ export const AppProvider = ({ children, trackWorkspace = false, progressiveLoadi
     return task;
   }, [refrescarInterno]);
   const refrescar = useCallback(() => solicitarRefresco(), [solicitarRefresco]);
-  const asegurarOperaciones = useCallback(async (): Promise<boolean> => {
+  const asegurarOperaciones = useCallback((): Promise<boolean> => {
     const actor = userRef.current;
     const session = intentoSesionRef.current;
     const vigente = () => !!actor && userRef.current?.id === actor.id && intentoSesionRef.current === session;
-    if (!vigente()) return false;
-    if (coverageRef.current === "full") return true;
-    if (typeof navigator !== "undefined" && !navigator.onLine) return false;
-    const pending = refreshFlightRef.current;
-    if (pending?.session === session) await pending.task;
-    if (!vigente()) return false;
-    if ((coverageRef.current as DataCoverage) === "full") return true;
-    await solicitarRefresco(true);
-    return vigente() && (coverageRef.current as DataCoverage) === "full";
+    if (!vigente()) return Promise.resolve(false);
+    if (coverageRef.current === "full") return Promise.resolve(true);
+    if (typeof navigator !== "undefined" && !navigator.onLine) return Promise.resolve(false);
+    const existing = operationalFlightRef.current;
+    if (existing?.session === session) return existing.task;
+    const task = (async () => {
+      const pending = refreshFlightRef.current;
+      if (pending?.session === session) await pending.task;
+      if (!vigente()) return false;
+      if (coverageRef.current === "full") return true;
+      await solicitarRefresco(true);
+      return vigente() && (coverageRef.current as DataCoverage) === "full";
+    })();
+    const flight = { session, task };
+    operationalFlightRef.current = flight;
+    const clear = () => { if (operationalFlightRef.current === flight) operationalFlightRef.current = null; };
+    void task.then(clear, clear);
+    return task;
   }, [solicitarRefresco]);
 
   const refrescarAutomaticamente = useCallback(async (motivo: AutomaticRefreshReason) => {
@@ -1040,6 +1051,7 @@ export const AppProvider = ({ children, trackWorkspace = false, progressiveLoadi
     authIntentRef.current += 1;
     aperturaRef.current = null;
     refreshFlightRef.current = null;
+    operationalFlightRef.current = null;
     refrescandoRef.current = false;
     panelRealtimeConfirmedRef.current = false;
     aplicarCobertura("none");
