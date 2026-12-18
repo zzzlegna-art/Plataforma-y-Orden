@@ -77,7 +77,7 @@ describe("panel premium sin cambiar la barra lateral", () => {
     expect(screen.getByRole("heading", { name: "Rendimiento de pedidos" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Prioridades de garantías" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Gestionar garantías/ }).getAttribute("href")).toBe("/garantias");
-    expect(screen.getByRole("status").textContent).toContain("No hay garantías abiertas");
+    expect(screen.getByText("No hay garantías abiertas que requieran seguimiento.").getAttribute("role")).toBe("status");
     expect(screen.getByRole("link", { name: /Consultar seriales/ }).getAttribute("href")).toBe("/seriales");
   });
 
@@ -90,12 +90,13 @@ describe("panel premium sin cambiar la barra lateral", () => {
     expect(screen.getByLabelText("Gráfica de estado de operaciones")).toBeTruthy();
   });
 
-  it("dibuja entradas, salidas y asignaciones con líneas uniformes y áreas separadas", () => {
+  it("dibuja entradas, salidas y asignaciones con líneas uniformes y áreas separadas", async () => {
     const { container } = open();
     const chart = container.querySelector(".nx-dashboard-block--movement .nx-movement-chart");
     expect(container.querySelector(".nx-movement-premium")).toBeTruthy();
     expect(container.querySelectorAll(".nx-movement-legend")).toHaveLength(3);
     expect(chart).toBeTruthy();
+    await screen.findAllByTestId("inventory-curve");
     const curves = [...(chart?.querySelectorAll('[data-testid="inventory-curve"]') ?? [])];
     expect(curves).toHaveLength(3);
     expect(curves.map((el) => el.getAttribute("data-key")).sort()).toEqual([

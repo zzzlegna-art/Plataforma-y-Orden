@@ -1,3 +1,5 @@
+import { exportSubtitle, exportCompanyName, exportSubtitleEquipos, exportSubtitlePedidos } from "./export-meta";
+export { exportSubtitle, exportCompanyName, exportSubtitleEquipos, exportSubtitlePedidos } from "./export-meta";
 import { createCatalogImageLoader } from "./product-image";
 /**
  * Exportación PDF y Excel con identidad visual Nexora.
@@ -145,26 +147,10 @@ const dibujarPies = (doc: jsPDF, title: string, margin = 24) => {
 };
 
 /** Subtítulo estándar de los reportes: fecha de generación y total. */
-export const exportSubtitle = (count: number, note?: string) => {
-  const when = new Intl.DateTimeFormat("es-MX", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date());
-  const plural = count === 1 ? "registro" : "registros";
-  return `Generado el ${when} · ${count} ${plural}${note ? ` · ${note}` : ""}`;
-};
+
 
 /** Nombre consistente en los documentos: sustituye valores genéricos por la marca Nexora. */
-export const exportCompanyName = (value?: string | null): string => {
-  const name = value?.trim();
-  if (!name || ["mi empresa", "my company", "your company"].includes(name.toLowerCase())) {
-    return "NEXORA";
-  }
-  return name;
-};
+
 
 export interface PdfExportOptions {
   title: string;
@@ -404,18 +390,7 @@ export const exportOrderSerialRelationPdf = ({
 };
 
 /** Subtítulo de los reportes de garantías: fecha, nota opcional y equipos. */
-export const exportSubtitleEquipos = (count: number, note?: string) => {
-  const when = new Intl.DateTimeFormat("es-MX", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(new Date());
-  const equipos = count === 1 ? "1 equipo" : `${count} equipos`;
-  return `Generado el ${when}${note ? ` · ${note}` : ""} · ${equipos}`;
-};
+
 
 /** Un equipo dentro del reporte de garantías recibidas. */
 export interface WarrantyCard {
@@ -553,17 +528,7 @@ export const exportWarrantyPdf = ({
 };
 
 /** Subtítulo del historial de pedidos: fecha y cantidad de pedidos. */
-export const exportSubtitlePedidos = (count: number) => {
-  const when = new Intl.DateTimeFormat("es", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date());
-  const plural = count === 1 ? "1 pedido" : `${count} pedidos`;
-  return `Generado el ${when} · ${plural}`;
-};
+
 
 /** Una referencia de un pedido con sus seriales (para el historial en PDF). */
 export interface PedidoHistorialLinea {

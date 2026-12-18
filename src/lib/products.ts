@@ -16,7 +16,10 @@ export const esProductoRepuesto = (db: Db, product?: Product): boolean => {
   if (!product) return false;
   if (product.categoria === "repuesto") return true;
   if (product.categoria) return false;
-  const category = db.categories.find((item) => item.id === product.categoryId);
+  // The current Db no longer has categories; tolerate legacy snapshots without changing their classification.
+  const legacy = db as Db & { categories?: { id: string; name?: string }[] };
+  const categoryId = (product as Product & { categoryId?: string }).categoryId;
+  const category = categoryId ? legacy.categories?.find((item) => item.id === categoryId) : undefined;
   return /accesorio|repuesto/i.test(category?.name ?? "");
 };
 

@@ -50,7 +50,7 @@ import {
   exportSubtitleEquipos,
   exportWarrantyPdf,
   type WarrantyCard,
-} from "@/lib/export";
+} from "@/lib/export-on-demand";
 import { esCodigoInterno, generarCodigoInterno } from "@/lib/imei";
 import { garantiaSinImeiPendiente } from "@/lib/warranty-pending-imei";
 import { imprimirEtiquetas } from "@/lib/print-labels";

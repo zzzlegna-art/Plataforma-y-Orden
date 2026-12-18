@@ -46,7 +46,7 @@ import {
   serializarImeiPedido,
   unidadesLibres,
 } from "@/lib/actions/orders";
-import { exportOrderSerialRelationPdf } from "@/lib/export";
+import { exportOrderSerialRelationPdf } from "@/lib/export-on-demand";
 import { formatDate, todayIso } from "@/lib/format";
 
 import { findUnitBySerial, getOrderView } from "@/lib/selectors";

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { clearOfficialUsageReading, monitoringSessionVersion, monitoringSnapshot, setOfficialUsageReading, subscribeMonitoringSession } from "@/lib/monitor-session";
 import { EGRESS_LIMIT_BYTES, EGRESS_TARGET_BYTES, type UsageLevel } from "@/lib/egress-monitor";
+import { STARTUP_LABELS } from "@/lib/startup-diagnostics";
 import type { IncidentKind } from "@/lib/incident-journal";
 import { formatCount, formatGB, formatLatency, formatMoment, formatTraffic, operationLabel, parseManualReading } from "./monitoring-format";
 import "./monitoring.css";
@@ -41,7 +42,9 @@ function MonitoringSessionView() {
     document.addEventListener("visibilitychange", refresh);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
   }, []);
-  const { usage, egress, synchronization: sync, incidents, performance } = snapshot;
+  const { usage, egress, synchronization: sync, incidents, performance, startup } = snapshot;
+  const startupTotal = startup.find(sample => sample.stage === "total");
+  const startupStages = startup.filter(sample => sample.stage !== "total");
   const measured = performance.filter(item => item.count > 0);
   const request = performance.find(item => item.operation === "server-request");
   const budget = usage.status === "current";
@@ -78,6 +81,11 @@ function MonitoringSessionView() {
         <div><dt><Database aria-hidden="true" />Sincronización</dt><dd>{pendingLabel(sync.pending)}</dd><small>{formatCount(sync.syncing)} en curso · {formatCount(sync.saving)} guardados en curso</small></div>
         <div><dt><AlertTriangle aria-hidden="true" />Incidencias agrupadas</dt><dd>{formatCount(incidents.length)}</dd><small>Hasta 60 grupos recientes</small></div>
       </dl>
+
+      <section className="nx-monitor-section" aria-label="Diagnóstico del inicio de sesión">
+        <div className="nx-monitor-heading"><div><h3>Diagnóstico del inicio de sesión</h3><p>Desde la sesión reconocida hasta que el primer módulo está listo. No incluye la autenticación previa.</p></div><strong>{startupTotal ? formatLatency(startupTotal.durationMs) : "Sin medición"}</strong></div>
+        {startupStages.length ? <><p className="nx-monitor-note">Las colecciones se descargan en paralelo: sus tiempos no se suman. Las filas y páginas son las recibidas durante esta descarga; las colecciones que se solicitan después del inicio no forman parte de esta medición (no equivalen a cero filas).</p><details className="nx-monitor-entry"><summary>Ver tiempos por etapa y colección</summary><div className="nx-monitor-table"><table><thead><tr><th scope="col">Etapa</th><th scope="col">Duración</th><th scope="col">Páginas</th><th scope="col">Filas</th><th scope="col">Estado</th></tr></thead><tbody>{startupStages.map(sample => <tr key={sample.stage}><th scope="row">{STARTUP_LABELS[sample.stage]}</th><td>{formatLatency(sample.durationMs)}</td><td>{sample.pages === undefined ? "—" : formatCount(sample.pages)}</td><td>{sample.rows === undefined ? "—" : formatCount(sample.rows)}</td><td>{({success:"Completada",error:"Error",cancelled:"Cancelada",offline:"Sin conexión"})[sample.outcome]}</td></tr>)}</tbody></table></div></details></> : <p className="nx-monitor-note">No hay etapas registradas de este inicio.</p>}
+      </section>
 
       <section className="nx-monitor-section nx-monitor-budget" aria-label="Presupuesto mensual de tráfico">
         <div className="nx-monitor-heading"><div><h3>Presupuesto mensual de tráfico</h3><p>Egreso sin caché de la organización · Objetivo {formatGB(EGRESS_TARGET_BYTES)}</p></div><span className="nx-monitor-status" data-tone={budget ? usage.level === "within-target" ? "good" : usage.level === "warning" || usage.level === "high" ? "warning" : "danger" : "neutral"}>{statusText}</span></div>

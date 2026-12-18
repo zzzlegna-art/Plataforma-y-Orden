@@ -3,7 +3,7 @@ import { DomainError } from "../db";
 import { errorDeImei, esCodigoInterno } from "../imei";
 import { normalizarColor, variantePorColor } from "../color-variants";
 import { esProductoRepuesto, mayoristaGroupDeProducto } from "../products";
-import { matchesOrderReference, conditionFromReference, type OrderExcelRow } from "../order-excel";
+import { matchesOrderReference, conditionFromReference, type OrderExcelRow } from "../order-excel-rules";
 import { crearPedidoRapidoPorSeriales, previewQuickOrderUnit, type QuickOrderSerialInput } from "./orders-quick";
 import { createReception, addReceptionItem, confirmReception } from "./receptions";
 import { requirePermission } from "./guards";

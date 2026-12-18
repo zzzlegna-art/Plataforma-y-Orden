@@ -4,6 +4,7 @@ import { StartupSettled } from "./store/startup-context";
 import { measureModule, startIncident } from "./lib/monitor-session";
 import type { MonitorOperation } from "./lib/performance-monitor";
 
+import { RequireModuleData } from "./components/auth/require-module-data";
 import { RequireAuth, RequirePermission } from "./components/auth/require-auth";
 import { RequireSupplierReception } from "./components/auth/require-supplier-reception";
 import { AppLayout } from "./components/layout/app-layout";
@@ -14,7 +15,7 @@ import NotFound from "./pages/NotFound";
 // El marcador queda dentro de Suspense: no se monta mientras el import o la página suspendan.
 const startupPage = (operation: MonitorOperation, load: () => Promise<{ default: ComponentType }>) => lazy(async () => {
   const { default: Page } = await measureModule(operation, load);
-  return { default: function StartupPage() { return <><Page /><StartupSettled /></>; } };
+  return { default: function StartupPage() { return <RequireModuleData panel={operation === "module-panel"}><Page /><StartupSettled /></RequireModuleData>; } };
 });
 
 const StartupRouteError = () => {

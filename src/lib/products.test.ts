@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { emptyDb } from "./db";
-import { mayoristaGroupDeProducto, tiposProductoOrdenados } from "./products";
-import type { Db } from "./types";
+import { esProductoRepuesto, mayoristaGroupDeProducto, tiposProductoOrdenados } from "./products";
+import type { Db, Product } from "./types";
 
 const now = new Date().toISOString();
 
@@ -18,6 +18,18 @@ const conTipos = (): Db => {
 
 const producto = (categoria: string) => ({
   id: "p1", sku: "S", name: "X", categoria, minStock: 0, isActive: true, createdAt: now, updatedAt: now,
+});
+
+describe("compatibilidad de productos sin tipo", () => {
+  it("no falla cuando el Db actual no tiene categorías antiguas", () => {
+    const untyped = {...producto(""),categoria:undefined};
+    expect(esProductoRepuesto(conTipos(),untyped)).toBe(false);
+    expect(mayoristaGroupDeProducto(conTipos(),untyped)).toBe("celulares");
+  });
+  it("conserva la detección de categorías de instantáneas legacy", () => {
+    const db = {...conTipos(),categories:[{id:"old",name:"Repuestos"}]};
+    expect(esProductoRepuesto(db,{...producto(""),categoria:undefined,categoryId:"old"} as Product & {categoryId:string})).toBe(true);
+  });
 });
 
 describe("mayoristaGroupDeProducto", () => {

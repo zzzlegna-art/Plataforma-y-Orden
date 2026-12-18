@@ -1,0 +1,120 @@
+name: Nexora - smart loading validation
+on:
+  push:
+    branches: ["optimization/phase-4-smart-loading"]
+permissions:
+  contents: read
+jobs:
+  smart-loading:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm install --global pnpm@8.6.12
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/generate-brand-assets.mjs
+      - run: pnpm exec vitest run src/lib/module-data.test.ts src/components/auth/require-module-data.test.tsx src/router-lazy-loading.test.tsx src/lib/startup-diagnostics.test.ts src/lib/backend.test.ts src/lib/monitoring-security.test.ts src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/lib/incident-journal.test.ts src/lib/sync-monitor.test.ts src/lib/egress-monitor.test.ts src/store/app-provider.test.tsx src/pages/administracion/MonitoringTab.test.tsx src/pages/administracion/index.test.tsx src/lib/lazy-barcode-decoder.test.ts src/lib/export-on-demand.test.ts src/pages/panel/premium-panel.test.tsx src/lib/phase-47-load-benchmark.test.ts
+      - run: node --test scripts/check-module-bundles.node-tests.mjs
+      - run: pnpm check
+        if: always()
+      - run: pnpm test
+        if: always()
+      - run: pnpm audit --prod --audit-level moderate
+        if: always()
+  catalog-cache-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nexora_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: nexora_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexora_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: nexora_test_only
+      PGDATABASE: nexora_ci
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check authorization and invalidation in a disposable database
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/phase_44_catalog_fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213152244_nexora_history_fingerprints.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261218001020_nexora_catalog_fingerprints.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/phase_44_catalog_assertions.sql
+  bundle-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 11db6548a9d89156efcbead8691dddfe69d44811
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm install --global pnpm@8.6.12
+      - name: Share identical graph instrument with baseline
+        run: cp candidate/scripts/build-validation-bundle.mjs baseline/scripts/build-validation-bundle.mjs
+      - name: Build baseline (4.5)
+        working-directory: baseline
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/generate-brand-assets.mjs
+          node scripts/build-validation-bundle.mjs
+      - name: Build candidate (4.7)
+        working-directory: candidate
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/generate-brand-assets.mjs
+          node scripts/build-validation-bundle.mjs
+      - name: Compare JavaScript delivery per module
+        run: node candidate/scripts/check-module-bundles.mjs baseline/dist candidate/dist
+  production-data-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d56e95dc3a5273d3a601dbf0ce1efaa1a305f892
+          path: production-baseline
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm install --global pnpm@8.6.12
+      - name: Copy identical synthetic network fixture
+        run: |
+          cp candidate/src/lib/phase-47-benchmark-fixture.ts production-baseline/src/lib/
+          cp candidate/scripts/phase-47-production-baseline.fixture.ts production-baseline/src/lib/phase-47-production-baseline.test.ts
+      - name: Execute exact production backend with synthetic data
+        working-directory: production-baseline
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run src/lib/phase-47-production-baseline.test.ts

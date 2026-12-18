@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { useTranslation } from "react-i18next";
 import "./administracion-premium.css";
 import "./administracion-executive.css";
@@ -9,13 +10,13 @@ import { useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/shared/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePermissions } from "@/hooks/use-permissions";
-import Proveedores from "../proveedores";
-import { AuditTab } from "./AuditTab";
-import { CatalogsTab } from "./CatalogsTab";
-import { DataTab } from "./DataTab";
-import { UsersTab } from "./UsersTab";
-import { RolesTab } from "./RolesTab";
-import { MonitoringTab } from "./MonitoringTab";
+const Proveedores = lazy(() => import("../proveedores"));
+const AuditTab = lazy(() => import("./AuditTab").then((module) => ({ default: module.AuditTab })));
+const CatalogsTab = lazy(() => import("./CatalogsTab").then((module) => ({ default: module.CatalogsTab })));
+const DataTab = lazy(() => import("./DataTab").then((module) => ({ default: module.DataTab })));
+const UsersTab = lazy(() => import("./UsersTab").then((module) => ({ default: module.UsersTab })));
+const RolesTab = lazy(() => import("./RolesTab").then((module) => ({ default: module.RolesTab })));
+const MonitoringTab = lazy(() => import("./MonitoringTab").then((module) => ({ default: module.MonitoringTab })));
 
 /**
  * Administración unificada. Personal de bodega administra proveedores sin acceder
@@ -89,15 +90,15 @@ const Administracion = () => {
           ) : null}
           {isAdmin ? (
             <>
-              <TabsContent value="users"><UsersTab /></TabsContent>
-              <TabsContent value="roles"><RolesTab /></TabsContent>
-              <TabsContent value="catalogs"><CatalogsTab /></TabsContent>
-              <TabsContent value="audit"><AuditTab /></TabsContent>
-              <TabsContent value="data"><DataTab /></TabsContent>
+              <TabsContent value="users">{activeTab === "users" ? <UsersTab /> : null}</TabsContent>
+              <TabsContent value="roles">{activeTab === "roles" ? <RolesTab /> : null}</TabsContent>
+              <TabsContent value="catalogs">{activeTab === "catalogs" ? <CatalogsTab /> : null}</TabsContent>
+              <TabsContent value="audit">{activeTab === "audit" ? <AuditTab /> : null}</TabsContent>
+              <TabsContent value="data">{activeTab === "data" ? <DataTab /> : null}</TabsContent>
               <TabsContent value="monitoring">{activeTab === "monitoring" ? <MonitoringTab /> : null}</TabsContent>
             </>
           ) : null}
-          <TabsContent value="suppliers"><Proveedores embedded /></TabsContent>
+          <TabsContent value="suppliers">{activeTab === "suppliers" ? <Proveedores embedded /> : null}</TabsContent>
         </section>
       </Tabs>
     </div>
