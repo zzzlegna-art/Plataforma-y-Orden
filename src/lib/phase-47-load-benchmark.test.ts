@@ -35,7 +35,7 @@ describe("4.7 · comparación reproducible de descarga inicial y ampliación", (
     for (const receptionRows of [0, 1350]) {
       it("mide " + network.name + " con recepción de " + receptionRows + " filas sintéticas", async () => {
         vi.useFakeTimers();
-        vi.setSystemTime(new Date(date));
+        vi.setSystemTime(new Date("2026-12-01T10:00:00.000Z"));
         const fullTrace = buildFixture(mocks, network, receptionRows);
         const complete = await measure("full", fullTrace, new AbortController());
         const trace = buildFixture(mocks, network, receptionRows);
