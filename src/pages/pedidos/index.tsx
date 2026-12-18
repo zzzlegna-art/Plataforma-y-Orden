@@ -26,7 +26,7 @@ import {
   exportPdf,
   exportSubtitle,
   exportSubtitlePedidos,
-} from "@/lib/export";
+} from "@/lib/export-on-demand";
 import { formatDate, todayIso } from "@/lib/format";
 import { getOrderViews, type OrderView } from "@/lib/selectors";
 import type { OrderStatus } from "@/lib/types";

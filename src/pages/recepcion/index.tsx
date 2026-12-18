@@ -50,7 +50,7 @@ import {
   exportPedidosHistorialExcel,
   exportPedidosHistorialPdf,
   exportSubtitle,
-} from "@/lib/export";
+} from "@/lib/export-on-demand";
 import { formatDate, formatDateTime, todayIso } from "@/lib/format";
 import { imprimirEtiquetas } from "@/lib/print-labels";
 import { cn } from "@/lib/utils";

@@ -73,7 +73,7 @@ import {
   exportProductCatalogPdf,
   exportSubtitle,
   type CatalogExportProgress,
-} from "@/lib/export";
+} from "@/lib/export-on-demand";
 import { descargarCsv } from "@/lib/csv";
 import { getProductTechnicalSpecFieldsForCategory } from "@/lib/product-specs";
 import { variantePorColor } from "@/lib/color-variants";

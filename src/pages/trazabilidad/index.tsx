@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import "./trazabilidad-premium.css";
 import "./trazabilidad-intelligence.css";
 import { Archive, History, ScanLine, Unlock } from "lucide-react";
@@ -7,10 +8,10 @@ import { useTranslation } from "react-i18next";
 import { RequirePermission } from "@/components/auth/require-auth";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/use-permissions";
-import LiberarSeriales from "@/pages/liberar";
-import HistorialSerial from "@/pages/seriales";
-import SerialesPrevios from "@/pages/seriales-previos";
-import Unidades from "@/pages/unidades";
+const LiberarSeriales = lazy(() => import("@/pages/liberar"));
+const HistorialSerial = lazy(() => import("@/pages/seriales"));
+const SerialesPrevios = lazy(() => import("@/pages/seriales-previos"));
+const Unidades = lazy(() => import("@/pages/unidades"));
 
 type SerialTab = "seriales" | "historial" | "previos" | "liberar";
 

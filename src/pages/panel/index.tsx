@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
@@ -20,18 +20,7 @@ import {
   Users,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+
 
 import { OrderStatusBadge, UnitStatusBadge, WarrantyStatusBadge } from "@/components/shared/status-badge";
 import { PageHeader } from "@/components/shared/page-header";
@@ -58,9 +47,13 @@ import { RankChart } from "./rank-chart";
 import "./panel-premium.css";
 import "./movement-premium.css";
 import "./dashboard-refined.css";
-import { MovementChartTooltip, MOVEMENT_SERIES } from "./movement-chart-tooltip";
+import { MOVEMENT_SERIES } from "./movement-chart-tooltip";
 
 import { rankDatumsDeClientes, rankDatumsDeProductos, type RankDatum } from "@/lib/dashboard-charts";
+
+const MovementAreaChart = lazy(() => import("./analytics-charts").then((module) => ({ default: module.MovementAreaChart })));
+const OperationsPieChart = lazy(() => import("./analytics-charts").then((module) => ({ default: module.OperationsPieChart })));
+const ChartLoading = () => <div role="status" className="flex h-full items-center justify-center text-xs text-muted-foreground">Cargando gráfica…</div>;
 
 /** Panel general: indicadores, rankings y alertas operativas. */
 const Panel = () => {
@@ -391,49 +384,7 @@ const Panel = () => {
           </div>
           <div className="nx-movement-chart-surface">
             <div className="nx-movement-chart" role="img" aria-label="Gráfica de entradas, asignaciones a pedidos y salidas físicas de inventario">
-              <ResponsiveContainer width="100%" height="100%" debounce={150}>
-                <AreaChart data={movementChartData} margin={{ top: 12, right: 18, left: 2, bottom: 5 }}>
-                  <defs>
-                    <linearGradient id="movementEntriesPremiumFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--nx-movement-cyan)" stopOpacity={0.22} />
-                      <stop offset="100%" stopColor="var(--nx-movement-cyan)" stopOpacity={0.035} />
-                    </linearGradient>
-                    <linearGradient id="movementAssignmentsPremiumFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--nx-movement-amber)" stopOpacity={0.08} />
-                      <stop offset="100%" stopColor="var(--nx-movement-amber)" stopOpacity={0.035} />
-                    </linearGradient>
-                    <linearGradient id="movementExitsPremiumFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--nx-movement-violet)" stopOpacity={0.14} />
-                      <stop offset="100%" stopColor="var(--nx-movement-violet)" stopOpacity={0.035} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid vertical={false} stroke="var(--nx-movement-grid)" strokeDasharray="3 7" />
-                  <XAxis dataKey="label" interval={Math.max(0, Math.ceil(movementChartData.length / 8) - 1)}
-                    tickLine={false} axisLine={false} tickMargin={13}
-                    tick={{ fontSize: 11, fontWeight: 500, fill: "var(--nx-movement-muted)" }} />
-                  <YAxis allowDecimals={false} width={56} tickLine={false} axisLine={false}
-                    tickMargin={8} padding={{ top: 6, bottom: 9 }}
-                    tick={{ fontSize: 11, fontWeight: 500, fill: "var(--nx-movement-muted)" }} />
-                  <Tooltip content={<MovementChartTooltip />}
-                    cursor={{ stroke: "var(--nx-movement-guide)", strokeWidth: 1, strokeDasharray: "4 6" }} />
-                  {/* Las tres curvas mantienen el conjunto de datos y su semántica original. */}
-                  <Area type="monotone" dataKey="asignaciones" name="Asignaciones"
-                    stroke="var(--nx-movement-amber)" strokeWidth={3.6} strokeLinecap="round" strokeLinejoin="round"
-                    dot={false} isAnimationActive={false}
-                    fill="url(#movementAssignmentsPremiumFill)"
-                    activeDot={{ r: 5, fill: "var(--nx-movement-amber)", stroke: "var(--nx-movement-ring)", strokeWidth: 3 }} />
-                  <Area type="monotone" dataKey="entradas" name="Entradas"
-                    stroke="var(--nx-movement-cyan)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round"
-                    dot={false} isAnimationActive={false}
-                    fill="url(#movementEntriesPremiumFill)"
-                    activeDot={{ r: 5, fill: "var(--nx-movement-cyan)", stroke: "var(--nx-movement-ring)", strokeWidth: 3 }} />
-                  <Area type="monotone" dataKey="salidas" name="Salidas"
-                    stroke="var(--nx-movement-violet)" strokeWidth={2.75} strokeLinecap="round" strokeLinejoin="round"
-                    dot={false} isAnimationActive={false}
-                    fill="url(#movementExitsPremiumFill)"
-                    activeDot={{ r: 5, fill: "var(--nx-movement-violet)", stroke: "var(--nx-movement-ring)", strokeWidth: 3 }} />
-                </AreaChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<ChartLoading />}><MovementAreaChart data={movementChartData} /></Suspense>
             </div>
           </div>
           <div className="nx-movement-footer">
@@ -460,26 +411,7 @@ const Panel = () => {
           </div>
           <div className="nx-operations-chart-layout">
             <div className="nx-operations-donut" role="img" aria-label="Gráfica de estado de operaciones">
-              <ResponsiveContainer width="100%" height="100%" debounce={150}>
-                <PieChart>
-                  <Pie data={operationalChartData} dataKey="value" nameKey="name" cx="50%" cy="50%"
-                    innerRadius="66%" outerRadius="87%" paddingAngle={2} stroke="none">
-                    {operationalChartData.map((item) => <Cell key={item.name} fill={item.color} />)}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: "1px solid hsl(var(--border))",
-                      background: "hsl(var(--popover))",
-                      color: "hsl(var(--popover-foreground))",
-                      fontSize: 12,
-                    }}
-                    itemStyle={{ color: "hsl(var(--popover-foreground))" }}
-                    labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 700 }}
-                    formatter={(value, name) => [formatNumber(Number(value)), String(name)]}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+              <Suspense fallback={<ChartLoading />}><OperationsPieChart data={operationalChartData} /></Suspense>
               <div className="nx-operations-chart-center">
                 <strong>Resumen</strong>
                 <span>operativo</span>

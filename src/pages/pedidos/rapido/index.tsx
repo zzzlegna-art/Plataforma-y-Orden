@@ -24,7 +24,7 @@ import type { Product } from "@/lib/types";
 import { mayoristaGroupDeProducto, esProductoRepuesto } from "@/lib/products";
 import { normalizarColor, variantePorColor } from "@/lib/color-variants";
 
-import { parseOrderExcel, downloadOrderExcelTemplate, MAX_ORDER_EXCEL_BYTES, matchesOrderReference, conditionFromReference, type OrderExcelRow } from "@/lib/order-excel";
+import { MAX_ORDER_EXCEL_BYTES, matchesOrderReference, conditionFromReference, type OrderExcelRow } from "@/lib/order-excel-rules";
 
 import "./pedido-rapido.css";
 import "./quick-emerald.css";
@@ -233,6 +233,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
     setPhysicalConfirmed(false);setMissingChecks({});
     try {
       if (!/\.xlsx$/i.test(file.name) || file.size > MAX_ORDER_EXCEL_BYTES) throw new Error("Selecciona un archivo .xlsx de hasta 2 MB.");
+      const { parseOrderExcel } = await import("@/lib/order-excel");
       const rows = parseOrderExcel(await file.arrayBuffer());
       setExcelFilter("all");
       if(!saveExcel(file.name,rows))throw new Error("No se pudo proteger el Excel localmente. Revisa el almacenamiento.");
@@ -588,7 +589,7 @@ const PedidoRapidoEditor = ({ draftKey }: { draftKey: string | null }) => {
             <div className="flex items-center gap-3"><Package size={20} aria-hidden="true"/><div><strong>Recepción automática activada</strong><p className="text-xs text-muted-foreground">Los IMEI nuevos se reciben en bodega y se asignan al pedido al confirmar. Los existentes se usan si están disponibles.</p></div></div>
           </div>
           <div className="nx-excel-intake">
-            <div className="nx-excel-tile"><Download size={22}/><h3>Plantilla inteligente</h3><p>Cinco pestañas, desplegables, resumen y colores automáticos. Pega solo valores para conservar las validaciones.</p><Button type="button" variant="outline" onClick={() => { try { downloadOrderExcelTemplate(db.products.filter(product => product.isActive && !esProductoRepuesto(db,product)).map(product => ({name:product.name,sku:product.sku,colors:(product.colorVariants ?? []).map(v => v.color),swatches:(product.colorVariants ?? []).map(v => ({color:v.color,hex:v.swatchHex}))})).sort((a,b) => a.name.localeCompare(b.name,"es"))); } catch { toast.error("No se pudo descargar la plantilla."); } }}><Download size={16}/> Descargar plantilla</Button></div>
+            <div className="nx-excel-tile"><Download size={22}/><h3>Plantilla inteligente</h3><p>Cinco pestañas, desplegables, resumen y colores automáticos. Pega solo valores para conservar las validaciones.</p><Button type="button" variant="outline" onClick={async () => { try { const { downloadOrderExcelTemplate } = await import("@/lib/order-excel"); downloadOrderExcelTemplate(db.products.filter(product => product.isActive && !esProductoRepuesto(db,product)).map(product => ({name:product.name,sku:product.sku,colors:(product.colorVariants ?? []).map(v => v.color),swatches:(product.colorVariants ?? []).map(v => ({color:v.color,hex:v.swatchHex}))})).sort((a,b) => a.name.localeCompare(b.name,"es"))); } catch { toast.error("No se pudo descargar la plantilla."); } }}><Download size={16}/> Descargar plantilla</Button></div>
             <div className="nx-excel-tile"><FileSpreadsheet size={22}/><h3>Cargar pedido</h3><p>Selecciona tu Excel .xlsx de hasta 2 MB. No necesitas volver a escribir nombres si solo tienes IMEI.</p><label className="block text-xs font-medium"><span className="sr-only">Archivo Excel</span><Input type="file" accept=".xlsx" disabled={confirming || excelReading || Boolean(pendingSerial || colorBatch)} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void readExcel(file); }} /></label></div>
           </div>
           {excelName && <div className="nx-excel-file"><div className="min-w-0"><strong className="break-all">{excelName}</strong><p className="text-xs text-muted-foreground">Archivo cargado · revisión previa</p></div><Button type="button" variant="ghost" size="sm" disabled={excelReading || confirming} onClick={() => { if(saveExcel("",[]))setExcelError(""); }}>Quitar archivo</Button></div>}

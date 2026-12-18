@@ -18,7 +18,7 @@ jobs:
       - run: npm install --global pnpm@8.6.12
       - run: pnpm install --frozen-lockfile
       - run: node scripts/generate-brand-assets.mjs
-      - run: pnpm exec vitest run src/lib/module-data.test.ts src/components/auth/require-module-data.test.tsx src/router-lazy-loading.test.tsx src/lib/startup-diagnostics.test.ts src/lib/backend.test.ts src/lib/monitoring-security.test.ts src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/lib/incident-journal.test.ts src/lib/sync-monitor.test.ts src/lib/egress-monitor.test.ts src/store/app-provider.test.tsx src/pages/administracion/MonitoringTab.test.tsx src/pages/administracion/index.test.tsx
+      - run: pnpm exec vitest run src/lib/module-data.test.ts src/components/auth/require-module-data.test.tsx src/router-lazy-loading.test.tsx src/lib/startup-diagnostics.test.ts src/lib/backend.test.ts src/lib/monitoring-security.test.ts src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/lib/incident-journal.test.ts src/lib/sync-monitor.test.ts src/lib/egress-monitor.test.ts src/store/app-provider.test.tsx src/pages/administracion/MonitoringTab.test.tsx src/pages/administracion/index.test.tsx src/lib/lazy-barcode-decoder.test.ts src/lib/export-on-demand.test.ts
       - run: pnpm check
         if: always()
       - run: pnpm test
@@ -58,3 +58,34 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213152244_nexora_history_fingerprints.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261218001020_nexora_catalog_fingerprints.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/phase_44_catalog_assertions.sql
+  bundle-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 11db6548a9d89156efcbead8691dddfe69d44811
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm install --global pnpm@8.6.12
+      - name: Build baseline (4.5)
+        working-directory: baseline
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/generate-brand-assets.mjs
+          pnpm exec vite build --manifest
+      - name: Build candidate (4.6)
+        working-directory: candidate
+        run: |
+          pnpm install --frozen-lockfile
+          node scripts/generate-brand-assets.mjs
+          pnpm exec vite build --manifest
+      - name: Compare JavaScript delivery per module
+        run: node candidate/scripts/check-module-bundles.mjs baseline/dist candidate/dist

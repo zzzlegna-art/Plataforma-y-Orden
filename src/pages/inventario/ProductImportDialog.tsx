@@ -18,11 +18,9 @@ import { createProduct, generarSkuProducto, type ProductInput } from "@/lib/acti
 import { descargarCsv } from "@/lib/csv";
 import {
   MAX_PRODUCT_CSV_IMPORT_BYTES,
-  parseProductCsv,
-  parseProductWorkbook,
   ProductCsvImportError,
   type ProductCsvRow,
-} from "@/lib/product-csv-import";
+} from "@/lib/product-import-types";
 import { getProductTechnicalSpecFieldsForCategory } from "@/lib/product-specs";
 import { getProductCsvFeatureCategoryIssue } from "@/lib/product-csv-features";
 import { etiquetaTipoProducto } from "@/lib/products";
@@ -80,6 +78,7 @@ export const ProductImportDialog = ({ trigger }: { trigger: React.ReactNode }) =
   const { db } = useStore();
   const runAction = useRunAction();
   const inputRef = useRef<HTMLInputElement>(null);
+  const fileGeneration = useRef(0);
   const [open, setOpen] = useState(false);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<ProductCsvRow[]>([]);
@@ -157,6 +156,7 @@ export const ProductImportDialog = ({ trigger }: { trigger: React.ReactNode }) =
   const invalidCount = preparedRows.filter((item) => item.status === "invalid").length;
 
   const reset = () => {
+    fileGeneration.current += 1;
     setFileName("");
     setRows([]);
     setFileError("");
@@ -172,6 +172,7 @@ export const ProductImportDialog = ({ trigger }: { trigger: React.ReactNode }) =
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
+    const generation = ++fileGeneration.current;
     // Permite volver a seleccionar el mismo archivo después de corregirlo o de un error.
     input.value = "";
     setFileError("");
@@ -191,12 +192,15 @@ export const ProductImportDialog = ({ trigger }: { trigger: React.ReactNode }) =
     }
 
     try {
+      const { parseProductCsv, parseProductWorkbook } = await import("@/lib/product-csv-import");
       const parsed = isCsv
         ? parseProductCsv(await file.text())
         : parseProductWorkbook(await file.arrayBuffer());
+      if (generation !== fileGeneration.current) return;
       setRows(parsed);
       setFileName(file.name);
     } catch (error) {
+      if (generation !== fileGeneration.current) return;
       const message = error instanceof ProductCsvImportError
         ? error.message
         : t("productImport.readFailed");

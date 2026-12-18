@@ -32,8 +32,13 @@ Se sustituye SELECT * por la proyección explícita de los campos utilizados en 
 
 Todas las colecciones completas se descargan con páginas de hasta 1.000 filas, usando el UUID de la última fila como cursor en lugar de OFFSET creciente. Se mantiene el orden cronológico de movimientos, recepción y asignaciones, reconstruido al final con microsegundos y desempate UUID. La auditoría mantiene su límite de 500 filas y orden descendente desde el servidor. El cursor se comprueba en cada página que participa en la paginación; un cursor inválido/repetido o una fecha inválida detiene la carga. El cursor evita desplazamientos por bajas detrás de la posición, pero no convierte varias lecturas en una transacción única; se mantiene la reconciliación Realtime y el guardado optimista. Las consultas frescas independientes comienzan mientras se verifican huellas de catálogos e historiales; las dependientes esperan la comprobación, sin añadir solicitudes HTTP. Sin cambios de esquema, RLS o dependencias. Pendiente medir latencia y egreso en la validación integral 4.7. Producción no se modifica en esta subfase.
 
+## 4.6 — Reducir tamaño de módulos
+
+Se divide el motor de exportaciones PDF y Excel, el analizador de importación de productos, el lector de Excel de pedidos y el lector ZXing de cámara. Las utilidades de validación y metadatos permanecen disponibles sin descargar motores de archivos. La carga de documentos ocurre al solicitar la operación; la captura manual y el detector nativo no necesitan ZXing. La cámara invalida resultados al cerrarse y los fallos de descarga son recuperables. Las pestañas de Administración y Seriales cargan únicamente el componente seleccionado después de comprobar permisos. Las gráficas de Panel se cargan en un límite Suspense propio, sin bloquear los indicadores operativos; se conservan datos, series y diseño. No se cambia Supabase, RLS ni el almacenamiento.
+
+La comparación reproducible de los builds Vite usa el manifiesto para sumar archivos JavaScript (únicos, con sus imports estáticos) por ruta, en bytes originales y comprimidos gzip. Se usa la fase 4.5 como referencia fija. Los resultados del build no equivalen a tiempos reales de inicio ni a egreso de Supabase; esas métricas quedan para 4.7. La primera apertura de cada función aplazada puede tardar algo más. Producción no se modifica hasta 4.8.
+
 ## Próximas subfases
-- 4.6 Reducir tamaño de módulos.
 - 4.7 Validación integral y comparación de línea base.
 - 4.8 Despliegue a producción.
 

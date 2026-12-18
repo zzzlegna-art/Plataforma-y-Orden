@@ -12,35 +12,13 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import {
-  BarcodeFormat,
-  BinaryBitmap,
-  DecodeHintType,
-  HTMLCanvasElementLuminanceSource,
-  HybridBinarizer,
-  MultiFormatReader,
-} from "@zxing/library";
+import { createLazyBarcodeDecoder } from "@/lib/lazy-barcode-decoder";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { candidatoCamara } from "@/lib/imei";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-
-const HINTS = new Map<DecodeHintType, unknown>();
-HINTS.set(DecodeHintType.POSSIBLE_FORMATS, [
-  BarcodeFormat.EAN_13,
-  BarcodeFormat.EAN_8,
-  BarcodeFormat.CODE_128,
-  BarcodeFormat.CODE_39,
-  BarcodeFormat.CODE_93,
-  BarcodeFormat.ITF,
-  BarcodeFormat.CODABAR,
-  BarcodeFormat.QR_CODE,
-  BarcodeFormat.DATA_MATRIX,
-]);
-// Busca más a fondo en cada fotograma (mejora la lectura en bodega/local).
-HINTS.set(DecodeHintType.TRY_HARDER, true);
 
 type ScanControls = { stop: () => void };
 
@@ -163,18 +141,6 @@ const getFrameArea = (video: HTMLVideoElement, frame: HTMLElement | null) => {
   const sh = Math.min(frameBox.height / scale, video.videoHeight - sy);
   if (sw < 16 || sh < 16) return null;
   return { sx, sy, sw, sh };
-};
-
-/** Lee un código de barras desde un canvas con ZXing; null si no hay ninguno legible. */
-const decodeCanvas = (reader: MultiFormatReader, canvas: HTMLCanvasElement): string | null => {
-  try {
-    const bitmap = new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(canvas)));
-    return reader.decode(bitmap, HINTS).getText();
-  } catch {
-    return null;
-  } finally {
-    reader.reset();
-  }
 };
 
 let audioContext: AudioContext | null = null;
@@ -568,7 +534,10 @@ export const SerialScanInput = ({
         // a un canvas y se lee con el detector nativo (o ZXing si el navegador no lo tiene).
         const native = createNativeDetector();
         let useNative = Boolean(native);
-        const zxing = new MultiFormatReader();
+        const readFallback = createLazyBarcodeDecoder(
+          () => active,
+          () => toast.error("No se pudo cargar el lector de códigos. Puedes seguir con OCR o captura manual."),
+        );
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d", { willReadFrequently: true });
         let busy = false;
@@ -625,7 +594,7 @@ export const SerialScanInput = ({
                     useNative = false;
                     return null;
                   })
-              : Promise.resolve(decodeCanvas(zxing, canvas));
+              : readFallback(canvas);
           void read
             .then(async (text) => {
               if (!active) return;
