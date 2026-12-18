@@ -18,7 +18,8 @@ jobs:
       - run: npm install --global pnpm@8.6.12
       - run: pnpm install --frozen-lockfile
       - run: node scripts/generate-brand-assets.mjs
-      - run: pnpm exec vitest run src/lib/module-data.test.ts src/components/auth/require-module-data.test.tsx src/router-lazy-loading.test.tsx src/lib/startup-diagnostics.test.ts src/lib/backend.test.ts src/lib/monitoring-security.test.ts src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/lib/incident-journal.test.ts src/lib/sync-monitor.test.ts src/lib/egress-monitor.test.ts src/store/app-provider.test.tsx src/pages/administracion/MonitoringTab.test.tsx src/pages/administracion/index.test.tsx src/lib/lazy-barcode-decoder.test.ts src/lib/export-on-demand.test.ts src/pages/panel/premium-panel.test.tsx
+      - run: pnpm exec vitest run src/lib/module-data.test.ts src/components/auth/require-module-data.test.tsx src/router-lazy-loading.test.tsx src/lib/startup-diagnostics.test.ts src/lib/backend.test.ts src/lib/monitoring-security.test.ts src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/lib/incident-journal.test.ts src/lib/sync-monitor.test.ts src/lib/egress-monitor.test.ts src/store/app-provider.test.tsx src/pages/administracion/MonitoringTab.test.tsx src/pages/administracion/index.test.tsx src/lib/lazy-barcode-decoder.test.ts src/lib/export-on-demand.test.ts src/pages/panel/premium-panel.test.tsx src/lib/phase-47-load-benchmark.test.ts
+      - run: node --test scripts/check-module-bundles.node-tests.mjs
       - run: pnpm check
         if: always()
       - run: pnpm test
@@ -75,17 +76,19 @@ jobs:
         with:
           node-version: "22"
       - run: npm install --global pnpm@8.6.12
+      - name: Share identical graph instrument with baseline
+        run: cp candidate/scripts/build-validation-bundle.mjs baseline/scripts/build-validation-bundle.mjs
       - name: Build baseline (4.5)
         working-directory: baseline
         run: |
           pnpm install --frozen-lockfile
           node scripts/generate-brand-assets.mjs
-          pnpm exec vite build --manifest
-      - name: Build candidate (4.6)
+          node scripts/build-validation-bundle.mjs
+      - name: Build candidate (4.7)
         working-directory: candidate
         run: |
           pnpm install --frozen-lockfile
           node scripts/generate-brand-assets.mjs
-          pnpm exec vite build --manifest
+          node scripts/build-validation-bundle.mjs
       - name: Compare JavaScript delivery per module
         run: node candidate/scripts/check-module-bundles.mjs baseline/dist candidate/dist
