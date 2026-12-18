@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -77,7 +77,7 @@ describe("panel premium sin cambiar la barra lateral", () => {
     expect(screen.getByRole("heading", { name: "Rendimiento de pedidos" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Prioridades de garantías" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Gestionar garantías/ }).getAttribute("href")).toBe("/garantias");
-    expect(within(screen.getByRole("region", { name: "Prioridades de garantías" })).getByRole("status").textContent).toContain("No hay garantías abiertas");
+    expect(screen.getByText("No hay garantías abiertas que requieran seguimiento.").getAttribute("role")).toBe("status");
     expect(screen.getByRole("link", { name: /Consultar seriales/ }).getAttribute("href")).toBe("/seriales");
   });
 
