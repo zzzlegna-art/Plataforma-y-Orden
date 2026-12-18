@@ -24,8 +24,15 @@ Se amplía la verificación de huellas que ya utiliza la descarga a cinco colecc
 
 La caché de catálogo se limita a 5.000 filas y 2 MiB de JSON por colección; no se persiste en disco, no se comparte con otra sesión y se borra al cancelar la sesión. Se copian las filas incluidas sus estructuras anidadas y se comprueba unicidad y recuento antes de guardarlas. La apertura con progreso continúa leyendo datos frescos. El RPC existente añade cinco huellas bajo los permisos RLS del usuario, sin añadir una llamada HTTP ni enviar filas. La migración es de solo lectura y no cambia políticas, datos ni permisos de las tablas. Las pruebas SQL en PostgreSQL aislado verificaron autorización, RLS y cambios de huella por altas, ediciones y bajas. Se debe aplicar la migración antes del despliegue de fase 4.8; hasta entonces, producción conserva su comportamiento anterior. No se atribuyen ahorros mensuales ni tiempos reales sin medición.
 
+## 4.5 — Optimización de consultas Supabase
+
+El esquema actual se verificó por metadatos de solo lectura: las 17 colecciones usan UUID primarios indexados. Las tablas grandes estimadas en las estadísticas del servidor son movimientos (~26.122), unidades (~15.132), seriales previos (~8.273) y asignaciones (~6.430). No son conteos exactos de stock. El listado de columnas del modelo se contrastó con el esquema actual, incluyendo las columnas de control físico, devoluciones, colores y reembolsos.
+
+Se sustituye SELECT * por la proyección explícita de los campos utilizados en las 17 colecciones, consulta de perfil, ajustes y fotos agrupadas por IMEI. Se excluye device_email de unidades (no forma parte del dominio) y se pide solo company_name de ajustes. No se elimina ninguna columna de la base. Las consultas utilizan los filtros existentes y los mismos permisos. El beneficio de bytes depende de los campos omitidos; no se estima un ahorro mensual sin medirlo.
+
+Todas las colecciones completas se descargan con páginas de hasta 1.000 filas, usando el UUID de la última fila como cursor en lugar de OFFSET creciente. Se mantiene el orden cronológico de movimientos, recepción y asignaciones, reconstruido al final con microsegundos y desempate UUID. La auditoría mantiene su límite de 500 filas y orden descendente desde el servidor. El cursor se comprueba en cada página que participa en la paginación; un cursor inválido/repetido o una fecha inválida detiene la carga. El cursor evita desplazamientos por bajas detrás de la posición, pero no convierte varias lecturas en una transacción única; se mantiene la reconciliación Realtime y el guardado optimista. Las consultas frescas independientes comienzan mientras se verifican huellas de catálogos e historiales; las dependientes esperan la comprobación, sin añadir solicitudes HTTP. Sin cambios de esquema, RLS o dependencias. Pendiente medir latencia y egreso en la validación integral 4.7. Producción no se modifica en esta subfase.
+
 ## Próximas subfases
-- 4.5 Optimización de consultas Supabase.
 - 4.6 Reducir tamaño de módulos.
 - 4.7 Validación integral y comparación de línea base.
 - 4.8 Despliegue a producción.

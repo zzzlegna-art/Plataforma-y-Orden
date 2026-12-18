@@ -155,7 +155,7 @@ describe("consultarPerfilSesion", () => {
 
     await expect(consultarPerfilSesion("worker-1")).resolves.toEqual(perfil);
     expect(mocks.from).toHaveBeenCalledWith("bodega_profiles");
-    expect(select).toHaveBeenCalledWith("*");
+    expect(select).toHaveBeenCalledWith("id,email,full_name,role,is_active,created_at");
     expect(eq).toHaveBeenCalledWith("id", "worker-1");
   });
 
@@ -934,7 +934,7 @@ describe("traducirErrorServidor · duplicado dentro de una recepción", () => {
 });
 
 describe("orden de seriales al recibir o serializar (no por un id interno al azar)", () => {
-  it("receptionItems y orderItemUnits se piden ascendentes por fecha (el más viejo primero); otras colecciones siguen pidiéndose descendentes", async () => {
+  it("usa el UUID para las colecciones completas y conserva el orden SQL de la bitácora acotada", async () => {
     const ordenesPedidos: Record<string, unknown[]> = {};
     mocks.from.mockImplementation((tabla: string) => {
       const llamadasTabla: unknown[] = [];
@@ -954,19 +954,12 @@ describe("orden de seriales al recibir o serializar (no por un id interno al aza
 
     await pullDb();
 
-    expect(ordenesPedidos["bodega_reception_items"]).toContainEqual({
-      columna: "created_at",
-      opciones: { ascending: true },
-    });
-    expect(ordenesPedidos["bodega_order_item_units"]).toContainEqual({
-      columna: "created_at",
-      opciones: { ascending: true },
-    });
-    // Una bitácora (que sí quiere lo más nuevo arriba) no cambió: sigue descendente.
-    expect(ordenesPedidos["bodega_movements"]).toContainEqual({
-      columna: "created_at",
-      opciones: { ascending: false },
-    });
+    for (const table of ["bodega_reception_items", "bodega_order_item_units", "bodega_movements", "bodega_units"])
+      expect(ordenesPedidos[table]).toEqual([{ columna: "id", opciones: { ascending: true } }]);
+    expect(ordenesPedidos["bodega_audit_logs"]).toEqual([
+      { columna: "created_at", opciones: { ascending: false } },
+      { columna: "id", opciones: { ascending: true } },
+    ]);
   });
 });
 
@@ -1120,7 +1113,7 @@ describe("pullDb · cancelación de descargas", () => {
     });
     mocks.from.mockClear();
     const loading = pullDb(progress, controller.signal);
-    // La comprobación de versiones precede a la lectura de tablas.
+    // Las tablas independientes comienzan mientras se comprueban las versiones.
     await Promise.resolve();
     await Promise.resolve();
     expect(signals.length).toBeGreaterThan(1);
@@ -1648,5 +1641,140 @@ describe("pullDb · caché selectiva de catálogos (4.4)", () => {
     await pullDb(undefined, session.signal, undefined, "full");
     expect(reads.bodega_products).toBe(1);
     expect(reads.bodega_units).toBe(2);
+  });
+});
+
+describe("pullDb · optimización de consultas (4.5)", () => {
+  const id = (i: number) => "00000000-0000-4000-8000-" + i.toString(16).padStart(12, "0");
+  type Row = Record<string, unknown> & { id: string };
+  type Request = { table: string; fields: string; order: string[]; cursor?: string; start?: number; end?: number };
+  const fixture = (tables: Record<string, Row[]> = {}, alter?: (req: Request, page: Row[]) => Row[]) => {
+    const requests: Request[] = [];
+    mocks.from.mockImplementation((table: string) => {
+      const req: Request = { table, fields: "", order: [] };
+      requests.push(req);
+      const query = {
+        select: (fields: string) => { req.fields = fields; return query; },
+        order: (column: string, opts: { ascending: boolean }) => { req.order.push(column + ":" + opts.ascending); return query; },
+        gt: (column: string, cursor: string) => { expect(column).toBe("id"); req.cursor = cursor; return query; },
+        eq: () => query, abortSignal: () => query,
+        range: async (start: number, end: number) => {
+          req.start = start; req.end = end;
+          let rows = (tables[table] ?? []).filter(row => !req.cursor || row.id > req.cursor);
+          if (req.order[0] === "id:true") rows = [...rows].sort((a, b) => a.id < b.id ? -1 : 1);
+          const page = rows.slice(start, end + 1);
+          return { data: alter ? alter(req, page) : page, error: null };
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return query;
+    });
+    return requests;
+  };
+  const rows = (count: number): Row[] => Array.from({length: count}, (_, i) => ({
+    id: id(i + 1), serial: String(i + 1), received_at: ahora, created_at: ahora,
+  }));
+
+  it("recorre 2001 unidades por cursor UUID sin OFFSET ni pérdida de filas", async () => {
+    const original = rows(2001);
+    const requests = fixture({ bodega_units: original });
+    const result = await pullDb();
+    expect(result.units.map(u=>u.id)).toEqual(original.map(r=>r.id));
+    expect(requests.filter(r=>r.table==="bodega_units").map(r=>[r.cursor, r.start, r.end]))
+      .toEqual([[undefined,0,999],[id(1000),0,999],[id(2000),0,999]]);
+  });
+
+  it("termina correctamente ante un múltiplo exacto de 1000 sin duplicar filas", async () => {
+    const original = rows(2000);
+    const requests = fixture({ bodega_previous_serials: original });
+    const result = await pullDb();
+    expect(result.serialesPrevios.map(s=>s.id)).toEqual(original.map(r=>r.id));
+    expect(requests.filter(r=>r.table==="bodega_previous_serials").map(r=>r.cursor))
+      .toEqual([undefined,id(1000),id(2000)]);
+  });
+
+  it("una baja detrás del cursor no desplaza las filas todavía no descargadas", async () => {
+    const original = rows(1500);
+    const tables = { bodega_units: [...original] };
+    const requests = fixture(tables, (req,page) => {
+      if(req.table==="bodega_units" && !req.cursor) tables.bodega_units.shift();
+      return page;
+    });
+    const result = await pullDb();
+    // El borrado ya leído corresponde a Realtime; no perder la siguiente unidad por OFFSET.
+    expect(result.units.map(u=>u.id)).toEqual(original.map(r=>r.id));
+    expect(requests.filter(r=>r.table==="bodega_units")).toHaveLength(2);
+  });
+
+  it("rechaza una segunda página repetida y no publica carga incompleta", async () => {
+    const source = rows(1500);
+    const requests = fixture({ bodega_units: source }, (req,page) =>
+      req.table==="bodega_units" && req.cursor ? source.slice(0,1000) : page);
+    await expect(pullDb()).rejects.toThrow("Cursor de paginación inválido en bodega_units");
+    expect(requests.filter(r=>r.table==="bodega_units")).toHaveLength(2);
+    expect(requests.some(r=>r.table==="bodega_settings")).toBe(false);
+  });
+
+  it("no inicia la página siguiente después de cancelar la sesión", async () => {
+    const session = new AbortController();
+    const requests = fixture({ bodega_units: rows(1500) });
+    mocks.rpc.mockResolvedValue({data:null,error:null});
+    await expect(pullDb(p=>{ if(p.receivedRows>=1000) session.abort(); },session.signal))
+      .rejects.toThrow("Descarga de inventario cancelada");
+    expect(requests.filter(r=>r.table==="bodega_units")).toHaveLength(1);
+  });
+
+  it("mantiene fecha, microsegundos y desempates UUID en movimientos y asignaciones", async () => {
+    const sample = [
+      {id:id(1),created_at:"2026-09-21T12:00:00.000200+00:00"},
+      {id:id(2),created_at:"2026-09-21T12:00:00.000100+00:00"},
+      {id:id(3),created_at:"2026-09-21T07:00:00.000200-05:00"},
+      {id:id(4),created_at:"2026-09-21T12:00:00.000300Z"},
+    ];
+    const requests = fixture({ bodega_movements:sample,bodega_order_item_units:sample,bodega_reception_items:sample,
+      bodega_audit_logs:rows(600) });
+    const result = await pullDb();
+    expect(result.movements.map(m=>m.id)).toEqual([id(4),id(1),id(3),id(2)]);
+    expect(result.orderItemUnits.map(u=>u.id)).toEqual([id(2),id(1),id(3),id(4)]);
+    expect(result.receptionItems.map(u=>u.id)).toEqual([id(2),id(1),id(3),id(4)]);
+    expect(result.auditLogs).toHaveLength(500);
+    expect(requests.filter(r=>r.table==="bodega_audit_logs")).toMatchObject([{start:0,end:499,order:["created_at:false","id:true"]}]);
+  });
+
+  it("solicita columnas explícitas y mantiene campos de control físico, colores e historial", async () => {
+    const requests = fixture();
+    await pullDb();
+    await consultarPerfilSesion(id(1));
+    await pullSerialSnapshot("350000000000001");
+    expect(requests.every(r=>r.fields && !r.fields.includes("*"))).toBe(true);
+    const fields = (table:string) => requests.find(r=>r.table===table)!.fields.split(",");
+    expect(fields("bodega_units")).toEqual(["id","product_id","serial","color","unit_condition","status","reception_id","location","notes","previous_serials","received_at","created_by","checked_at","checked_by"]);
+    expect(fields("bodega_products")).toEqual(expect.arrayContaining(["image_url","technical_specs","color_variants","control_started_at","control_started_by"]));
+    expect(fields("bodega_warranties")).toEqual(expect.arrayContaining(["replacement_unit_id","reembolso_monto","reembolso_pagado_at"]));
+    expect(fields("bodega_previous_serials")).toEqual(expect.arrayContaining(["archivo_origen","hoja_origen","fila_origen","notas"]));
+    expect(fields("bodega_settings")).toEqual(["company_name"]);
+    const snapshot = requests.at(-1)!.fields;
+    expect(snapshot).toContain("assignments:bodega_order_item_units!bodega_order_item_units_unit_id_fkey(");
+    expect(snapshot).toContain("order:bodega_orders!bodega_order_items_order_id_fkey(");
+    expect(snapshot).toContain("product:bodega_products!bodega_units_product_id_fkey(");
+    expect(snapshot).not.toContain("device_email");
+  });
+
+  it("comienza consultas independientes sin esperar las huellas y mantiene las dependientes bloqueadas", async () => {
+    const requests = fixture();
+    let release!: (v: {data:unknown,error:null})=>void;
+    const pending = new Promise<{data:unknown,error:null}>(resolve=>{release=resolve;});
+    const versions = {movements:{count:0,token:"a".repeat(64)},serialesPrevios:{count:0,token:"b".repeat(64)}};
+    mocks.rpc.mockResolvedValue({data:versions,error:null}).mockImplementationOnce(()=>pending);
+    const session = new AbortController();
+    const loading = pullDb(undefined,session.signal);
+    expect(requests.some(r=>r.table==="bodega_units")).toBe(true);
+    expect(requests.some(r=>r.table==="bodega_orders")).toBe(true);
+    expect(requests.some(r=>r.table==="bodega_movements")).toBe(false);
+    expect(requests.some(r=>r.table==="bodega_products")).toBe(false);
+    release({data:versions,error:null});
+    await loading;
+    expect(requests.some(r=>r.table==="bodega_movements")).toBe(true);
+    expect(mocks.rpc.mock.calls.filter(([name])=>name==="nexora_history_fingerprints")).toHaveLength(2);
   });
 });

@@ -40,6 +40,7 @@ type Fila = Record<string, unknown>;
 
 type Consulta = {
   eq: (columna: string, valor: string) => Consulta;
+  gt: (columna: string, valor: string) => Consulta;
   in: (columna: string, valores: string[]) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
   order: (columna: string, opciones?: { ascending?: boolean }) => Consulta;
   abortSignal: (signal: AbortSignal) => Consulta;
@@ -83,6 +84,8 @@ type Coleccion = Exclude<keyof Db, "version" | "settings">;
 type Spec<T> = {
   coleccion: Coleccion;
   tabla: string;
+  /** Campos consumidos por desdeFila (también los de solo lectura). */
+  columnas: string;
   /** Cuántas filas se traen como máximo (para bitácoras muy largas). */
   tope?: number;
   orden?: string;
@@ -125,6 +128,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<ProductType>({
     coleccion: "productTypes",
     tabla: "bodega_product_types",
+    columnas: "id,key,name,mayorista_group,created_at",
     borrable: true,
     aFila: (t) => ({
       id: t.id,
@@ -144,6 +148,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Brand>({
     coleccion: "brands",
     tabla: "bodega_brands",
+    columnas: "id,name,created_at",
     borrable: true,
     aFila: (b) => ({ id: b.id, name: b.name, created_at: b.createdAt }),
     desdeFila: (f) => ({
@@ -155,6 +160,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Product>({
     coleccion: "products",
     tabla: "bodega_products",
+    columnas: "id,sku,name,description,image_url,color_variants,categoria,technical_specs,brand_id,tipo_repuesto,min_stock,is_active,created_at,updated_at,control_started_at,control_started_by",
     borrable: true,
     aFila: (p) => ({
       id: p.id,
@@ -206,6 +212,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Customer>({
     coleccion: "customers",
     tabla: "bodega_customers",
+    columnas: "id,name,categoria_mayorista,tax_id,contact_name,email,phone,address,notes,is_active,created_at",
     borrable: true,
     aFila: (c) => ({
       id: c.id,
@@ -238,6 +245,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Order>({
     coleccion: "orders",
     tabla: "bodega_orders",
+    columnas: "id,code,customer_id,status,order_date,delivery_date,notes,created_by,created_at,updated_at",
     borrable: true,
     aFila: (o) => ({
       id: o.id,
@@ -269,6 +277,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<OrderItem>({
     coleccion: "orderItems",
     tabla: "bodega_order_items",
+    columnas: "id,order_id,product_id,quantity,unit_condition,color",
     borrable: true,
     aFila: (i) => ({
       id: i.id,
@@ -290,6 +299,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<OrderItemUnit>({
     coleccion: "orderItemUnits",
     tabla: "bodega_order_item_units",
+    columnas: "id,order_item_id,unit_id,created_at",
     borrable: true,
     // Igual que con receptionItems: en el orden en que se fueron serializando, no por un
     // identificador interno al azar.
@@ -311,6 +321,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Reception>({
     coleccion: "receptions",
     tabla: "bodega_receptions",
+    columnas: "id,code,supplier_id,reference,status,received_at,confirmed_at,notes,created_by,created_at",
     borrable: true,
     aFila: (r) => ({
       id: r.id,
@@ -340,6 +351,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<ReceptionItem>({
     coleccion: "receptionItems",
     tabla: "bodega_reception_items",
+    columnas: "id,reception_id,product_id,serial,color,unit_condition,created_at",
     borrable: true,
     // Se muestran en el orden en que se escanearon (no por un identificador interno al azar):
     // sin esto, cada vez que la pantalla se sincronizaba de nuevo con el servidor, la lista se
@@ -368,6 +380,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Unit>({
     coleccion: "units",
     tabla: "bodega_units",
+    columnas: "id,product_id,serial,color,unit_condition,status,reception_id,location,notes,previous_serials,received_at,created_by,checked_at,checked_by",
     borrable: true,
     aFila: (u) => ({
       id: u.id,
@@ -405,6 +418,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<StockMovement>({
     coleccion: "movements",
     tabla: "bodega_movements",
+    columnas: "id,product_id,unit_id,type,quantity,reference_type,reference_id,notes,created_by,created_at",
     // La interfaz toma los primeros N (getMovementRows): deben ser los más recientes.
     orden: "created_at",
     soloAlta: true,
@@ -437,6 +451,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Technician>({
     coleccion: "tecnicos",
     tabla: "bodega_technicians",
+    columnas: "id,nombre,activo,created_at",
     borrable: true,
     aFila: (t) => ({ id: t.id, nombre: t.nombre, activo: t.activo !== false, created_at: t.createdAt }),
     desdeFila: (f) => ({
@@ -449,6 +464,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<Warranty>({
     coleccion: "warranties",
     tabla: "bodega_warranties",
+    columnas: "id,code,unit_id,product_id,customer_id,order_id,tecnico_id,reason,status,diagnostico,resolucion,replacement_unit_id,received_at,resolved_at,notes,imei_manual,referencia_manual,cliente_manual,fecha_venta_manual,reembolso_acordado,reembolso_monto,reembolso_metodo,reembolso_referencia,reembolso_pagado_at,created_by",
     borrable: true,
     aFila: (w) => ({
       id: w.id,
@@ -510,6 +526,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<WarrantyEvent>({
     coleccion: "warrantyEvents",
     tabla: "bodega_warranty_events",
+    columnas: "id,warranty_id,status,notes,created_by,created_at",
     // Historial: la base (migración 0013) solo permite agregar. Nunca se modifica ni se borra.
     soloAlta: true,
     borrable: false,
@@ -533,6 +550,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<SerialPrevio>({
     coleccion: "serialesPrevios",
     tabla: "bodega_previous_serials",
+    columnas: "id,serial,referencia,cliente,fecha_venta,archivo_origen,hoja_origen,fila_origen,notas,created_by,created_at",
     borrable: true,
     aFila: (s) => ({
       id: s.id,
@@ -566,6 +584,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<User>({
     coleccion: "users",
     tabla: "bodega_profiles",
+    columnas: "id,email,full_name,role,is_active,created_at",
     // El perfil no se borra desde la app: las cuentas se activan o desactivan.
     borrable: false,
     aFila: (u) => ({
@@ -588,6 +607,7 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   spec<AuditLog>({
     coleccion: "auditLogs",
     tabla: "bodega_audit_logs",
+    columnas: "id,user_id,user_email,action,entity,entity_id,details,created_at",
     tope: 500,
     orden: "created_at",
     soloAlta: true,
@@ -618,30 +638,57 @@ const ESPECIFICACIONES: Spec<unknown>[] = [
   }),
 ];
 
-const leerColeccion = async (s: Spec<unknown>, onPage: ((count: number) => void) | undefined, signal: AbortSignal): Promise<unknown[]> => {
-  const tamano = 1000;
-  const tope = s.tope ?? Number.MAX_SAFE_INTEGER;
-  const filas: Fila[] = [];
+const columnasDe = (collection: Coleccion): string => {
+  const spec = ESPECIFICACIONES.find(s => s.coleccion === collection);
+  if (!spec) throw new Error("Colección desconocida");
+  return spec.columnas;
+};
 
-  for (let desde = 0; desde < tope; desde += tamano) {
-    // No seguir solicitando páginas de una descarga que ya falló en otra tabla.
+// Las tablas no acotadas tienen un UUID primario indexado e inmutable.
+// Un cursor por ID permite saltar las filas ya leídas sin OFFSET. Los grupos
+// cronológicos se ordenan una sola vez en memoria al terminar. La auditoría
+// conserva el ORDER BY del servidor y su tope (500), no un subconjunto al azar.
+const PAGE_SIZE = 1000;
+const UUID_CURSOR = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const leerColeccion = async (s: Spec<unknown>, onPage: ((count: number) => void) | undefined, signal: AbortSignal): Promise<unknown[]> => {
+  const filas: Fila[] = [];
+  const limited = s.tope !== undefined;
+  let cursor: string | undefined;
+  for (;;) {
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
-    const hasta = Math.min(desde + tamano, tope) - 1;
-    // Orden total y estable: sin él, las filas que cambian entre una página y la
-    // siguiente pueden repetirse o saltarse.
-    let consulta = nube.from(s.tabla).select("*");
-    if (s.orden) consulta = consulta.order(s.orden, { ascending: s.ordenAscendente ?? false });
+    const size = limited ? Math.min(PAGE_SIZE, s.tope! - filas.length) : PAGE_SIZE;
+    if (size <= 0) break;
+    let consulta = nube.from(s.tabla).select(s.columnas);
+    if (limited && s.orden) consulta = consulta.order(s.orden, { ascending: s.ordenAscendente ?? false });
     consulta = consulta.order("id", { ascending: true });
-    const { data, error } = await consulta.abortSignal(signal).range(desde, hasta);
+    if (cursor) consulta = consulta.gt("id", cursor);
+    const { data, error } = await consulta.abortSignal(signal).range(0, size - 1);
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
-    if (error) {
-      // Un inventario incompleto es peor que ninguno: se aborta la carga completa.
-      throw new Error(`No se pudo leer ${s.tabla}: ${error.message}`);
+    if (error) throw new Error(`No se pudo leer ${s.tabla}: ${error.message}`);
+    if (!Array.isArray(data) || data.length > size) throw new Error(`Página inválida de ${s.tabla}`);
+    const pagina = data as Fila[];
+    // Validar cada página que participa en la paginación por cursor, incluida la
+    // última: un cursor repetido, desordenado o inválido no puede publicar una
+    // descarga parcial ni hacer que el bucle siga solicitando la misma página.
+    if (cursor || (pagina.length === size && (!limited || filas.length + size < s.tope!))) {
+      let previous = cursor;
+      for (const row of pagina) {
+        const id = row?.id;
+        if (typeof id !== "string" || !UUID_CURSOR.test(id) || (previous !== undefined && id <= previous)) {
+          throw new Error(`Cursor de paginación inválido en ${s.tabla}`);
+        }
+        previous = id;
+      }
+      cursor = previous;
     }
-    const pagina = (data ?? []) as Fila[];
     filas.push(...pagina);
     onPage?.(pagina.length);
-    if (pagina.length < tamano) break;
+    if (pagina.length < size || (limited && filas.length >= s.tope!)) break;
+  }
+  if (!limited && s.orden === "created_at") {
+    const ordered = sortRowsByCreatedAt(filas, s.ordenAscendente === true);
+    if (!ordered) throw new Error(`Fecha inválida en ${s.tabla}`);
+    return ordered;
   }
   return filas;
 };
@@ -649,7 +696,7 @@ const leerColeccion = async (s: Spec<unknown>, onPage: ((count: number) => void)
 const leerAjustes = async (signal: AbortSignal): Promise<Db["settings"]> => {
   const { data, error } = await nube
     .from("bodega_settings")
-    .select("*")
+    .select("company_name")
     .eq("id", "default")
     .abortSignal(signal)
     .maybeSingle();
@@ -670,7 +717,7 @@ export interface SerialSnapshot {
   orders: Order[];
 }
 
-const SERIAL_SNAPSHOT_SELECT = "*,product:bodega_products!bodega_units_product_id_fkey(*),assignments:bodega_order_item_units!bodega_order_item_units_unit_id_fkey(*,line:bodega_order_items!bodega_order_item_units_order_item_id_fkey(*,order:bodega_orders!bodega_order_items_order_id_fkey(*)))";
+const SERIAL_SNAPSHOT_SELECT = `${columnasDe("units")},product:bodega_products!bodega_units_product_id_fkey(${columnasDe("products")}),assignments:bodega_order_item_units!bodega_order_item_units_unit_id_fkey(${columnasDe("orderItemUnits")},line:bodega_order_items!bodega_order_item_units_order_item_id_fkey(${columnasDe("orderItems")},order:bodega_orders!bodega_order_items_order_id_fkey(${columnasDe("orders")})))`;
 
 /** Límite compartido con los avisos entre pestañas; los lotes grandes mantienen
  * la resincronización completa existente. */
@@ -862,7 +909,7 @@ const rowsMatchBuckets = (rows: unknown[], buckets: BucketManifest, expected: Hi
 };
 
 // PostgreSQL conserva hasta seis decimales en timestamptz; Date.parse conserva tres.
-const movementTime = (row: unknown): { millis: number; remainder: number } | null => {
+const rowTimestamp = (row: unknown): { millis: number; remainder: number } | null => {
   const value = (row as Fila).created_at;
   if (typeof value !== "string") return null;
   const match = value.match(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.(\d{1,6}))?(?:Z|[+-]\d{2}(?::?\d{2})?)$/);
@@ -873,6 +920,21 @@ const movementTime = (row: unknown): { millis: number; remainder: number } | nul
   return { millis, remainder: Number((match[1] ?? "").padEnd(6, "0").slice(3)) };
 };
 
+const compareId = (a: unknown, b: unknown) => {
+  const x = String((a as Fila).id), y = String((b as Fila).id);
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/** El desempate UUID y los microsegundos reproducen el orden ORIGINAL de SQL. */
+const sortRowsByCreatedAt = (rows: unknown[], ascending: boolean): unknown[] | null => {
+  const dated = rows.map(row => ({ row, time: rowTimestamp(row) }));
+  if (dated.some(item => item.time === null)) return null;
+  const direction = ascending ? 1 : -1;
+  dated.sort((a, b) => direction * (a.time!.millis - b.time!.millis ||
+    a.time!.remainder - b.time!.remainder) || compareId(a.row, b.row));
+  return dated.map(item => item.row);
+};
+
 const mergeHistoryDelta = (collection: HistoryCollection, entry: HistoryEntry, delta: HistoryDelta): unknown[] | null => {
   if (!entry.buckets || !delta.rows || !rowsMatchBuckets(entry.rows, entry.buckets, entry.version)) return null;
   // Una partición que desaparece también se elimina; las demás se reemplazan enteras.
@@ -881,17 +943,8 @@ const mergeHistoryDelta = (collection: HistoryCollection, entry: HistoryEntry, d
   if (delta.rows.some(row => { const key = bucketOf(row); return !key || !delta.buckets[key] || unchanged(key); })) return null;
   const merged = [...kept, ...delta.rows];
   if (!rowsMatchBuckets(merged, delta.buckets, delta.version)) return null;
-  const compareId = (a: unknown, b: unknown) => {
-    const x = String((a as Fila).id), y = String((b as Fila).id);
-    return x < y ? -1 : x > y ? 1 : 0;
-  };
   if (collection === "serialesPrevios") return merged.sort(compareId);
-  // Mantener exactamente el orden del servidor: fecha descendente y UUID ascendente.
-  const dated = merged.map(row => ({ row, time: movementTime(row) }));
-  if (dated.some(item => item.time === null)) return null;
-  dated.sort((a, b) => b.time!.millis - a.time!.millis ||
-    b.time!.remainder - a.time!.remainder || compareId(a.row, b.row));
-  return dated.map(item => item.row);
+  return sortRowsByCreatedAt(merged, false);
 };
 
 /** Progreso observado de la descarga, no estima el número total de filas ni el tiempo. */
@@ -926,15 +979,19 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
     // catálogos en refrescos posteriores de esa misma sesión.
     const cacheKey = sessionSignal;
     const cached = !onProgress && cacheKey ? historyCache.get(cacheKey) : undefined;
-    const before = cacheKey ? await measureStartupStep(diagnostic, "history-before", () => readHistoryVersions(signal), signal) : null;
+    // Las colecciones frescas no dependen de la huella: iniciar esas consultas
+    // en paralelo con la verificación, sin añadir llamadas a Supabase.
+    const beforePromise = cacheKey ? measureStartupStep(diagnostic, "history-before", () => readHistoryVersions(signal), signal) : null;
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     const histories: Partial<Record<VerifiedCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown>; buckets?: BucketManifest }>> = {};
     await Promise.all(
       specifications.map(async (s) => {
+        const key = isHistory(s.coleccion) || isCatalog(s.coleccion) ? s.coleccion : undefined;
+        const before = key && beforePromise ? await beforePromise : null;
+        if (signal.aborted) throw new Error("Descarga de inventario cancelada");
         const finish = diagnostic?.(`collection:${s.coleccion}`);
         let pages = 0, rows = 0;
         try {
-          const key = isHistory(s.coleccion) || isCatalog(s.coleccion) ? s.coleccion : undefined;
           const entry = key && before ? cached?.[key] : undefined;
           const matches = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
           const catalogCopy = matches && key && isCatalog(key) && entry ? protectedCatalogRows(entry.rows) : null;
@@ -965,6 +1022,7 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
         }
       }),
     );
+    const before = await beforePromise;
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     if (cacheKey) {
       const after = before ? await measureStartupStep(diagnostic, "history-after", () => readHistoryVersions(signal), signal) : null;
@@ -1598,7 +1656,7 @@ export const controlFinalizar = async (productId: string, resumen: string): Prom
 
 /** Lee el perfil actual. A diferencia de leerPerfil, conserva los errores de red para no confundirlos con una cuenta inactiva. */
 export const consultarPerfilSesion = async (userId: string, signal?: AbortSignal) => {
-  let query = nube.from("bodega_profiles").select("*").eq("id", userId);
+  let query = nube.from("bodega_profiles").select(columnasDe("users")).eq("id", userId);
   if (signal) query = query.abortSignal(signal);
   const { data, error } = await query.maybeSingle();
   if (signal?.aborted) throw new Error("Verificación de sesión cancelada");
