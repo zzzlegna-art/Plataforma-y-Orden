@@ -735,10 +735,36 @@ export const pullSerialSnapshots = async (serials: string[]): Promise<SerialSnap
 
 type HistoryCollection = "movements" | "serialesPrevios";
 type HistoryVersion = { count: number; token: string };
-type HistoryVersions = Record<HistoryCollection, HistoryVersion>;
+const CATALOG_COLLECTIONS = ["productTypes", "brands", "products", "customers", "tecnicos"] as const;
+type CatalogCollection = (typeof CATALOG_COLLECTIONS)[number];
+type VerifiedCollection = HistoryCollection | CatalogCollection;
+type HistoryVersions = Record<HistoryCollection, HistoryVersion> & Partial<Record<CatalogCollection, HistoryVersion>>;
+const VERIFIED_COLLECTIONS = ["movements", "serialesPrevios", ...CATALOG_COLLECTIONS] as const;
+const isCatalog = (collection: Coleccion): collection is CatalogCollection =>
+  (CATALOG_COLLECTIONS as readonly Coleccion[]).includes(collection);
+const MAX_CATALOG_ROWS = 5000;
+const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
+
+/** Cache only bounded JSON snapshots; never expose their nested values to the domain. */
+const protectedCatalogRows = (rows: unknown[]): unknown[] | null => {
+  if (rows.length > MAX_CATALOG_ROWS) return null;
+  try {
+    const encoder = new TextEncoder();
+    let bytes = 2;
+    const copies: unknown[] = [];
+    for (const row of rows) {
+      const json = JSON.stringify(row);
+      if (typeof json !== "string") return null;
+      bytes += encoder.encode(json).byteLength + 1;
+      if (bytes > MAX_CATALOG_BYTES) return null;
+      copies.push(JSON.parse(json));
+    }
+    return copies;
+  } catch { return null; }
+};
 type BucketManifest = Record<string, HistoryVersion>;
 type HistoryEntry = { version: HistoryVersion; rows: unknown[]; buckets?: BucketManifest };
-type HistoryCache = Partial<Record<HistoryCollection, HistoryEntry>>;
+type HistoryCache = Partial<Record<VerifiedCollection, HistoryEntry>>;
 const historyCache = new WeakMap<AbortSignal, HistoryCache>();
 
 const isHistory = (collection: Coleccion): collection is HistoryCollection =>
@@ -759,7 +785,16 @@ const readHistoryVersions = async (signal: AbortSignal): Promise<HistoryVersions
       if (!value || !Number.isSafeInteger(value.count) || value.count < 0 ||
         typeof value.token !== "string" || !/^[a-f0-9]{64}$/.test(value.token)) return null;
     }
-    return versions as HistoryVersions;
+    // Older servers return only histories. Missing or malformed optional
+    // catalog versions disable reuse individually without blocking fresh reads.
+    const validated: HistoryVersions = {
+      movements: versions.movements!, serialesPrevios: versions.serialesPrevios!,
+    };
+    for (const key of CATALOG_COLLECTIONS) {
+      const value = versions[key];
+      if (validVersion(value)) validated[key] = value;
+    }
+    return validated;
   } catch {
     // Un RPC no instalado, una red transitoria o permisos diferentes nunca bloquean la lectura normal.
     return null;
@@ -887,36 +922,38 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
     report();
     // Cada apertura descarga las colecciones de su alcance y muestra
-    // progreso real. Si las huellas antes y después coinciden, prepara la caché
-    // para no repetir esos historiales al establecer la primera suscripción.
+    // progreso real. Las huellas coincidentes permiten reutilizar historiales y
+    // catálogos en refrescos posteriores de esa misma sesión.
     const cacheKey = sessionSignal;
     const cached = !onProgress && cacheKey ? historyCache.get(cacheKey) : undefined;
     const before = cacheKey ? await measureStartupStep(diagnostic, "history-before", () => readHistoryVersions(signal), signal) : null;
     if (signal.aborted) throw new Error("Descarga de inventario cancelada");
-    const histories: Partial<Record<HistoryCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown>; buckets?: BucketManifest }>> = {};
+    const histories: Partial<Record<VerifiedCollection, { rows: unknown[]; reused: boolean; spec: Spec<unknown>; buckets?: BucketManifest }>> = {};
     await Promise.all(
       specifications.map(async (s) => {
         const finish = diagnostic?.(`collection:${s.coleccion}`);
         let pages = 0, rows = 0;
         try {
-          const key = isHistory(s.coleccion) ? s.coleccion : undefined;
+          const key = isHistory(s.coleccion) || isCatalog(s.coleccion) ? s.coleccion : undefined;
           const entry = key && before ? cached?.[key] : undefined;
-          const reused = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
+          const matches = Boolean(key && before && entry && sameHistoryVersion(entry.version, before[key]));
+          const catalogCopy = matches && key && isCatalog(key) && entry ? protectedCatalogRows(entry.rows) : null;
+          const reused = matches && (!key || !isCatalog(key) || catalogCopy !== null);
           let partial: unknown[] | null = null;
           let buckets = reused ? entry?.buckets : undefined;
-          if (key && before && entry?.buckets && !reused) {
+          if (key && isHistory(key) && before && entry?.buckets && !reused) {
             const delta = await readHistoryDelta(key, entry.buckets, before[key], signal);
             if (delta) {
               partial = mergeHistoryDelta(key, entry, delta);
               if (partial) buckets = delta.buckets;
             }
           }
-          const filas = reused && entry ? entry.rows : partial ??
+          const filas = reused && entry ? (catalogCopy ?? entry.rows) : partial ??
             await leerColeccion(s, onProgress || diagnostic ? count => {
               if (diagnostic) { pages++; rows += count; }
               if (onProgress) { receivedRows += count; report(); }
             } : undefined, signal);
-          if (key && before) histories[key] = { rows: filas, reused: reused || partial !== null, spec: s, buckets };
+          if (key && before?.[key]) histories[key] = { rows: filas, reused: reused || partial !== null, spec: s, buckets };
           // Las filas crudas de la caché no se exponen: se crean objetos de dominio nuevos.
           destino[s.coleccion] = filas.map((fila) => s.desdeFila(fila as Fila));
           completed += 1;
@@ -934,9 +971,9 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
       if (signal.aborted) throw new Error("Descarga de inventario cancelada");
       const finishCache = diagnostic?.("history-cache");
       try {
-        // Keep only the untouched, session-scoped history entry from a previous partial read.
+        // Keep only untouched session-scoped entries from a previous partial read.
         const next: HistoryCache = scope === "full" ? {} : { ...historyCache.get(cacheKey) };
-        for (const key of ["movements", "serialesPrevios"] as const) {
+        for (const key of VERIFIED_COLLECTIONS) {
           if (!collectionInScope(scope, key)) continue;
           delete next[key];
           const history = histories[key];
@@ -948,6 +985,11 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
             const rows = await leerColeccion(history.spec, undefined, signal);
             destino[key] = rows.map((fila) => history.spec.desdeFila(fila as Fila));
           } else if (stable && version && completeHistoryRows(history.rows, version)) {
+            if (isCatalog(key)) {
+              const rows = protectedCatalogRows(history.rows);
+              if (rows) next[key] = { version, rows };
+              continue;
+            }
             let buckets = history.buckets;
             if (!buckets && version.count > 0) {
               const manifest = await readHistoryDelta(key, {}, version, signal);
@@ -958,6 +1000,9 @@ export const pullDb = async (onProgress?: (progress: InventoryLoadProgress) => v
         }
         // No persistir al disco ni compartir entre usuarios o sesiones.
         if (signal.aborted) throw new Error("Descarga de inventario cancelada");
+        if (!historyCache.has(cacheKey)) {
+          cacheKey.addEventListener("abort", () => historyCache.delete(cacheKey), { once: true });
+        }
         historyCache.set(cacheKey, next);
         finishCache?.("success");
       } catch (error) {

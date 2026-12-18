@@ -18,8 +18,13 @@ El inicio normal (Panel) descarga 13 colecciones necesarias para sus indicadores
 
 La cobertura es de sesión y explícita: no se interpreta una colección no solicitada como vacía. Las escrituras y recuperación requieren cobertura completa; los fallos dejan disponible el Panel y permiten reintentar. Las respuestas de sesiones anteriores se cancelan/ignoran, las actualizaciones en vivo de colecciones no cargadas no se publican y durante la extensión se concilian los eventos acumulados. No hay cambios de esquema ni dependencias. Una ampliación con huellas de historial necesita verificarlas; si Realtime no está conciliado se prioriza una descarga completa de seguridad. No se promete un máximo de tráfico sin mediciones de uso reales. La validación también cubre un caso previo de productos sin tipo en una base sin categorías legacy, evitando una excepción en el Panel. Este primer corte es deliberadamente conservador: no se divide la base operativa por pantallas hasta garantizar sus dependencias cruzadas.
 
+## 4.4 — Caché selectiva, aislada y verificable
+
+Se amplía la verificación de huellas que ya utiliza la descarga a cinco colecciones estables: tipos de producto, marcas, referencias, clientes y técnicos. En una actualización posterior se reutilizan únicamente las colecciones con igual recuento y huella antes y después de la lectura. Si cambian, falta la huella, falla la comprobación o existe un total incoherente, se descarga desde el servidor. Un servidor anterior a la migración sigue funcionando con lecturas normales de catálogos. El inventario y los seriales operativos, pedidos, recepciones, garantías, usuarios, auditoría y ajustes mantienen su lectura fresca. Los dos historiales conservan su lógica de versiones y deltas.
+
+La caché de catálogo se limita a 5.000 filas y 2 MiB de JSON por colección; no se persiste en disco, no se comparte con otra sesión y se borra al cancelar la sesión. Se copian las filas incluidas sus estructuras anidadas y se comprueba unicidad y recuento antes de guardarlas. La apertura con progreso continúa leyendo datos frescos. El RPC existente añade cinco huellas bajo los permisos RLS del usuario, sin añadir una llamada HTTP ni enviar filas. La migración es de solo lectura y no cambia políticas, datos ni permisos de las tablas. Se necesita validar con la base aislada y aplicar la migración antes del despliegue de fase 4.8; hasta entonces, producción conserva su comportamiento anterior. No se atribuyen ahorros mensuales ni tiempos reales sin medición.
+
 ## Próximas subfases
-- 4.4 Caché selectiva, aislada y verificable.
 - 4.5 Optimización de consultas Supabase.
 - 4.6 Reducir tamaño de módulos.
 - 4.7 Validación integral y comparación de línea base.

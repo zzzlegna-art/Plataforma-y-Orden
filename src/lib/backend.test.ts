@@ -1525,3 +1525,128 @@ describe("guardados de negocio con comprobante persistente", () => {
     expect(readOperationReceipt(journal.storage, journal.key)).toBeNull();
   });
 });
+
+describe("pullDb · caché selectiva de catálogos (4.4)", () => {
+  const tables = {
+    productTypes: "bodega_product_types", brands: "bodega_brands", products: "bodega_products",
+    customers: "bodega_customers", tecnicos: "bodega_technicians",
+  } as const;
+  const version = (token = "a", count = 1) => ({ count, token: token.repeat(64) });
+  const fingerprints = () => ({
+    movements: version("b", 0), serialesPrevios: version("c", 0),
+    productTypes: version(), brands: version(), products: version(),
+    customers: version(), tecnicos: version(),
+  });
+  const fixture = () => {
+    const reads: Record<string, number> = {};
+    const rows: Record<string, unknown[]> = Object.fromEntries(Object.values(tables).map(table => [
+      table, [{ id: table, name: "Original", created_at: ahora, updated_at: ahora }],
+    ]));
+    rows.bodega_products = [{ id: "p1", name: "Original", sku: "P1", created_at: ahora, updated_at: ahora,
+      color_variants: [{ color: "Azul" }] }];
+    mocks.from.mockImplementation((table: string) => {
+      const query = {
+        order: () => query, eq: () => query, abortSignal: () => query,
+        range: async (start: number, end: number) => {
+          reads[table] = (reads[table] ?? 0) + 1;
+          return { data: (rows[table] ?? []).slice(start, end + 1), error: null };
+        },
+        maybeSingle: async () => ({ data: null, error: null }),
+      };
+      return { select: () => query };
+    });
+    mocks.rpc.mockResolvedValue({ data: fingerprints(), error: null });
+    return { reads, rows };
+  };
+  const serve = (data: unknown) => mocks.rpc.mockResolvedValue({ data, error: null });
+
+  it("evita cinco lecturas repetidas sin añadir solicitudes de huellas", async () => {
+    const { reads } = fixture();
+    const session = new AbortController();
+    await pullDb(vi.fn(), session.signal);
+    const result = await pullDb(undefined, session.signal);
+    for (const table of Object.values(tables)) expect(reads[table]).toBe(1);
+    for (const table of ["bodega_units", "bodega_orders", "bodega_warranties", "bodega_receptions"])
+      expect(reads[table]).toBe(2);
+    expect(result.products[0].name).toBe("Original");
+    expect(mocks.rpc.mock.calls.filter(([name]) => name === "nexora_history_fingerprints")).toHaveLength(4);
+  });
+  it("no comparte datos mutables entre el catálogo y las lecturas del dominio", async () => {
+    fixture();
+    const session = new AbortController();
+    const first = await pullDb(undefined, session.signal);
+    first.products[0].colorVariants![0].color = "Mutación local";
+    const second = await pullDb(undefined, session.signal);
+    expect(second.products[0].colorVariants![0].color).toBe("Azul");
+    second.products[0].colorVariants![0].color = "Otra mutación";
+    expect((await pullDb(undefined, session.signal)).products[0].colorVariants![0].color).toBe("Azul");
+  });
+  it("actualiza solamente el catálogo cuya versión cambió", async () => {
+    const { reads, rows } = fixture();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    rows.bodega_products = [{ id: "p1", name: "Actualizado", sku: "P1" }];
+    serve({ ...fingerprints(), products: version("d") });
+    const result = await pullDb(undefined, session.signal);
+    expect(result.products[0].name).toBe("Actualizado");
+    expect(reads.bodega_products).toBe(2);
+    expect(reads.bodega_brands).toBe(1);
+  });
+  it("descarta la caché cuando cambia la versión durante la lectura", async () => {
+    const { reads, rows } = fixture();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    rows.bodega_products = [{ id: "p1", name: "Actualizado", sku: "P1" }];
+    mocks.rpc.mockResolvedValueOnce({ data: fingerprints(), error: null })
+      .mockResolvedValueOnce({ data: { ...fingerprints(), products: version("d") }, error: null });
+    expect((await pullDb(undefined, session.signal)).products[0].name).toBe("Actualizado");
+    expect(reads.bodega_products).toBe(2);
+  });
+  it("lee de nuevo si el servidor no tiene las nuevas huellas o devuelve una inválida", async () => {
+    const { reads } = fixture();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    serve({ ...fingerprints(), products: { count: 1, token: "bad" } });
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_products).toBe(2);
+    expect(reads.bodega_brands).toBe(1);
+    serve({ movements: version("b", 0), serialesPrevios: version("c", 0) });
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_products).toBe(3);
+    expect(reads.bodega_brands).toBe(2);
+  });
+  it("no conserva catálogos incompletos, con IDs repetidos o de tamaño excesivo", async () => {
+    const { reads, rows } = fixture();
+    rows.bodega_products = [{ id: "p1", name: "x".repeat(2 * 1024 * 1024) }];
+    rows.bodega_brands = [{ id: "b1" }, { id: "b1" }];
+    serve({ ...fingerprints(), brands: version("a", 2), customers: version("a", 2) });
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    await pullDb(undefined, session.signal);
+    expect(reads.bodega_products).toBe(2);
+    expect(reads.bodega_brands).toBe(2);
+    expect(reads.bodega_customers).toBe(2);
+    expect(reads.bodega_technicians).toBe(1);
+  });
+  it("no comparte caché al cerrar sesión ni entre sesiones simultáneas", async () => {
+    const { reads } = fixture();
+    const session = new AbortController();
+    await pullDb(undefined, session.signal);
+    await pullDb(undefined, new AbortController().signal);
+    expect(reads.bodega_products).toBe(2);
+    session.abort();
+    await expect(pullDb(undefined, session.signal)).rejects.toThrow(/cancelada/);
+    await pullDb(undefined, new AbortController().signal);
+    expect(reads.bodega_products).toBe(3);
+  });
+  it("la ampliación de módulos diferidos conserva la caché del panel sin leer sus catálogos", async () => {
+    const { reads } = fixture();
+    const session = new AbortController();
+    await pullDb(vi.fn(), session.signal, undefined, "panel");
+    await pullDb(undefined, session.signal, undefined, "deferred");
+    expect(reads.bodega_products).toBe(1);
+    await pullDb(undefined, session.signal, undefined, "full");
+    expect(reads.bodega_products).toBe(1);
+    expect(reads.bodega_units).toBe(2);
+  });
+});

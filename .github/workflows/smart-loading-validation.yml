@@ -25,3 +25,47 @@ jobs:
         if: always()
       - run: pnpm audit --prod --audit-level moderate
         if: always()
+  catalog-cache-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: nexora_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: nexora_test_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexora_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: nexora_test_only
+      PGDATABASE: nexora_ci
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - name: Generate migration with Supabase CLI (isolated, no linked project)
+        run: |
+          npx --yes supabase@2.81.3 migration new nexora_catalog_fingerprints
+          migration=$(find supabase/migrations -name '*_nexora_catalog_fingerprints.sql')
+          test -n "$migration"
+          echo "GENERATED_MIGRATION=$migration"
+          cp supabase/tests/phase_44_catalog_definition.sql "$migration"
+          echo "CATALOG_MIGRATION=$migration" >> "$GITHUB_ENV"
+      - name: Check authorization and invalidation in a disposable database
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/phase_44_catalog_fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213152244_nexora_history_fingerprints.sql
+          psql -X -v ON_ERROR_STOP=1 -f "$CATALOG_MIGRATION"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/tests/phase_44_catalog_assertions.sql
