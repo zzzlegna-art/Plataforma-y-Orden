@@ -18,7 +18,7 @@ jobs:
       - run: npm install --global pnpm@8.6.12
       - run: pnpm install --frozen-lockfile
       - run: node scripts/generate-brand-assets.mjs
-      - run: pnpm exec vitest run src/lib/module-data.test.ts src/components/auth/require-module-data.test.tsx src/router-lazy-loading.test.tsx src/lib/startup-diagnostics.test.ts src/lib/backend.test.ts src/lib/monitoring-security.test.ts src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/lib/incident-journal.test.ts src/lib/sync-monitor.test.ts src/lib/egress-monitor.test.ts src/store/app-provider.test.tsx src/pages/administracion/MonitoringTab.test.tsx src/pages/administracion/index.test.tsx src/lib/lazy-barcode-decoder.test.ts src/lib/export-on-demand.test.ts
+      - run: pnpm exec vitest run src/lib/module-data.test.ts src/components/auth/require-module-data.test.tsx src/router-lazy-loading.test.tsx src/lib/startup-diagnostics.test.ts src/lib/backend.test.ts src/lib/monitoring-security.test.ts src/lib/performance-monitor.test.ts src/lib/monitor-session.test.ts src/lib/incident-journal.test.ts src/lib/sync-monitor.test.ts src/lib/egress-monitor.test.ts src/store/app-provider.test.tsx src/pages/administracion/MonitoringTab.test.tsx src/pages/administracion/index.test.tsx src/lib/lazy-barcode-decoder.test.ts src/lib/export-on-demand.test.ts src/pages/panel/premium-panel.test.tsx
       - run: pnpm check
         if: always()
       - run: pnpm test
