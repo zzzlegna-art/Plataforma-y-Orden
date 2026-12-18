@@ -52,20 +52,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: "22"
-      - name: Generate migration with Supabase CLI (isolated, no linked project)
-        run: |
-          npx --yes supabase@2.81.3 migration new nexora_catalog_fingerprints
-          migration=$(find supabase/migrations -name '*_nexora_catalog_fingerprints.sql')
-          test -n "$migration"
-          echo "GENERATED_MIGRATION=$migration"
-          cp supabase/tests/phase_44_catalog_definition.sql "$migration"
-          echo "CATALOG_MIGRATION=$migration" >> "$GITHUB_ENV"
       - name: Check authorization and invalidation in a disposable database
         run: |
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/phase_44_catalog_fixture.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213152244_nexora_history_fingerprints.sql
-          psql -X -v ON_ERROR_STOP=1 -f "$CATALOG_MIGRATION"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261218001020_nexora_catalog_fingerprints.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/tests/phase_44_catalog_assertions.sql
