@@ -92,3 +92,29 @@ jobs:
           node scripts/build-validation-bundle.mjs
       - name: Compare JavaScript delivery per module
         run: node candidate/scripts/check-module-bundles.mjs baseline/dist candidate/dist
+  production-data-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: d56e95dc3a5273d3a601dbf0ce1efaa1a305f892
+          path: production-baseline
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "22"
+      - run: npm install --global pnpm@8.6.12
+      - name: Copy identical synthetic network fixture
+        run: |
+          cp candidate/src/lib/phase-47-benchmark-fixture.ts production-baseline/src/lib/
+          cp candidate/scripts/phase-47-production-baseline.fixture.ts production-baseline/src/lib/phase-47-production-baseline.test.ts
+      - name: Execute exact production backend with synthetic data
+        working-directory: production-baseline
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec vitest run src/lib/phase-47-production-baseline.test.ts
